@@ -1,0 +1,10 @@
+{
+  "bundle": "knowledge",
+  "actor": "human:acemagex",
+  "pinsKey": "pins",
+  "handoff": "/now.md",
+  "githubBacklog": {
+    "repo": "acemagex/Fuzzbury",
+    "claimCommand": "node tools/task.js new <issue#>"
+  }
+}

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Blocks likely secrets, and commits made directly on main (the very first commit excepted).
+# Turned on with: git config core.hooksPath .githooks
+if git rev-parse -q --verify HEAD >/dev/null && [ "$(git symbolic-ref -q HEAD)" = "refs/heads/main" ]; then
+  echo "main changes only through a pull request. Take an issue: node tools/task.js new <issue#>" >&2
+  exit 1
+fi
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/secret-scan.ps1 -Staged

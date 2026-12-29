@@ -1,0 +1,34 @@
+---
+title: Goals and Decisions
+summary: What the author wants Fuzzbury to be, and everything they have decided. Only the author changes it.
+kind: spec
+status: active
+updated: 2026-12-29
+---
+
+# Goals and decisions
+
+Only the author changes a decision here. The delegator writes it down, with its date.
+
+## The aim
+
+"A TOTALLY FREE, content complete, pet game, with a library of species, decor, cosmetics, games, and all the expected content."
+
+It grows out of Leia, a small pixel pet the author loved. That game stays as it is; Fuzzbury is new.
+
+## Decided on 2026-12-29
+
+- **Name:** Fuzzbury.
+- **Pets:** several pet slots, each pet with a home of its own. Pets can meet in a shared area.
+- **Pace:** everything is introduced and unlocked step by step.
+- **Where it plays:** straight from a web page, Android, iPhone and iPad, Windows and Mac, Steam, Roblox, and a dead simple install for devices like Raspberry Pis. One account connects them all.
+- **Money:** only a popup at the very start. One click skips it, and it stays until the player supports the game. "That's the entire monetization I want." No ads, and nothing in the game is for sale.
+- **Supporter switch:** supporting once turns the popup off for the whole account. App stores sell it through their own purchase; Ko-fi and Patreon work elsewhere. Roblox can't honour money paid elsewhere, so it sells its own for Robux. The stores' costs and cuts are fine.
+- **Nothing personal is collected, from anyone.** Players have a username they choose and a friend code they can share.
+- **Usernames** are typed freely, with a filter.
+- **Friends:** a code adds a friend to a list, and friends can visit each other's pets. There is no public way to visit everyone.
+- **Children:** the game has an age check and parental controls. The controls must be set for anyone under 18, and social features are off by default.
+- **Art and sound:** Claude makes them, and the author approves. The author may replace anything.
+- **Merging:** the delegator merges finished work once the checks are green, with a separate review for risky changes, and tells the author after. Anything that reaches players needs the author's yes.
+- **The repository is private.**
+- **Not yet:** the weekly reserve runs.

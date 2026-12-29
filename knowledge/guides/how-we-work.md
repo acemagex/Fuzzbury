@@ -1,0 +1,44 @@
+---
+title: How We Work
+summary: From an issue to merged work, what a good issue holds, and what the delegator does.
+kind: guide
+status: active
+updated: 2026-12-29
+covers:
+  - tools/task.js
+  - tools/check.js
+---
+
+# How we work
+
+## One issue, start to finish
+
+1. `node tools/task.js new <issue#>` claims it, and makes `.tasks/<issue#>` on a branch of its own.
+2. Work and commit there, in small commits. The first commit's title becomes the pull request's title, and the commit texts its description.
+3. Fix the pages your change makes wrong, `knowledge/now.md` too if the focus changed.
+4. `node tools/task.js pr <issue#>` checks, pushes and opens the pull request.
+5. Tell the delegator: what is done, what was tested and how, what isn't, and every problem you met.
+
+Work you find along the way becomes a new issue. It doesn't slip into this one.
+
+## A good issue
+
+What should be true when it is done, how to tell, which pages to read, and what to leave alone. `agent-ready` means that nothing in it needs the author first.
+
+| Label | Meaning |
+|---|---|
+| `agent-ready` | free to take |
+| `in-progress` | taken; `tools/task.js` sets and removes it |
+| `needs-author` | waits for a choice, an account or a device of the author's |
+
+Milestones are the build order: Engine test, Core game, Content, Online, Release.
+
+## The delegator
+
+The session the author runs the project from.
+
+- Turns the author's words into decisions in [Goals](../goals.md) and into issues.
+- Hands issues to nested sessions, side by side where they don't touch the same files. Each gets the issue number, and the pages to read.
+- Brings their questions to the author, and answers back.
+- Merges with `node tools/task.js merge <issue#>`, and tells the author what is new.
+- Asks for a separate review first when a change touches accounts, saves, children, payments or anything that could lose a pet.

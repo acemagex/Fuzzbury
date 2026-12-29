@@ -1,0 +1,61 @@
+// The one check to run before a pull request; GitHub runs the same.
+//
+//   node tools/check.js
+//
+// 1. Knowledge pages: format, links, every page listed (tools/check-knowledge.ps1)
+// 2. Secrets in every tracked file (tools/secret-scan.ps1)
+// 3. Size limits, so that instructions and pages stay short
+// 4. Nothing personal: no path with a user name in it
+// The game's own tests join here once there is a game.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { spawnSync, execFileSync } = require('child_process');
+
+const root = path.dirname(__dirname);
+const KB = 1024;
+// What every session loads, all together. Move detail into a knowledge page instead of raising it.
+const ALWAYS_LOADED = ['AGENTS.md', 'CLAUDE.md', 'knowledge/lessons/core.md'];
+const ALWAYS_LOADED_MAX = 7 * KB;
+const PAGE_MAX = 10 * KB;
+const NOW_MAX = 2 * KB;
+
+const problems = [];
+const size = (file) => Buffer.byteLength(fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n'));
+
+function script(name) {
+  const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join('tools', name)], { cwd: root, encoding: 'utf8' });
+  const said = ((r.stdout || '') + (r.stderr || '')).trim();
+  if (said) console.log(said);
+  if (r.status !== 0) problems.push(`${name} failed${r.error ? ': ' + r.error.message : ''}`);
+}
+
+// Tracked files, and new ones that git doesn't ignore: a page counts before it is committed.
+const files = execFileSync('git', ['-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
+  .split('\n').filter((f) => f && fs.existsSync(path.join(root, f)));
+if (!files.includes('AGENTS.md')) problems.push('git listed no AGENTS.md, so the file list is wrong');
+
+script('check-knowledge.ps1');
+script('secret-scan.ps1');
+
+const loaded = ALWAYS_LOADED.reduce((sum, f) => sum + size(f), 0);
+console.log(`loaded into every session: ${loaded} of ${ALWAYS_LOADED_MAX} bytes`);
+if (loaded > ALWAYS_LOADED_MAX) problems.push(`${ALWAYS_LOADED.join(', ')} together are ${loaded} bytes; the limit is ${ALWAYS_LOADED_MAX}`);
+
+for (const f of files.filter((f) => f.startsWith('knowledge/') && f.endsWith('.md') && !f.includes('/archive/'))) {
+  const max = f === 'knowledge/now.md' ? NOW_MAX : PAGE_MAX;
+  if (size(f) > max) problems.push(`${f} is ${size(f)} bytes; the limit is ${max}. Split it, or cut it down`);
+}
+
+const personal = /[A-Za-z]:[\\/]Users[\\/](?!<user>)[^\\/\s"'`]+|\/(?:home|Users)\/(?!<user>)[a-z][\w.-]+\//;
+for (const f of files.filter((f) => /\.(md|js|json|lua|html|css|yml|ps1|sh|txt|toml)$/.test(f) && f !== 'tools/check.js')) {
+  fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((line, i) => {
+    if (personal.test(line)) problems.push(`${f}:${i + 1} holds a path with a user name; write <user> or a relative path`);
+  });
+}
+
+if (problems.length) {
+  console.error(`\n${problems.length} problem(s):\n` + problems.map((p) => '  - ' + p).join('\n'));
+  process.exit(1);
+}
+console.log('All checks passed.');

@@ -1,0 +1,30 @@
+# Working folders of single issues, builds, and what is only about one PC
+/.tasks/
+/build/
+/dist/
+/local/
+/CLAUDE.local.md
+node_modules/
+
+# Keys for signing and uploading. They never belong in git.
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
+.env*
+
+# Claude Code: personal settings, session folders, status files
+/.claude/settings.local.json
+/.claude/knowledge.local.json
+/.claude/routing.local.json
+/.claude/routing-decisions.jsonl
+/.claude/routing-log.md
+/.claude/worktrees/
+/.claude/previews/
+/.claude/launch.json
+/.claude/*.status.json
+/.claude/session-meter.html
+
+*.bak
+*.old
