@@ -11,4 +11,5 @@ updated: 2026-12-29
 | Page | Read it when you |
 |---|---|
 | [Architecture](architecture.md) | write code, or decide where something belongs |
+| [Pocket boards](pocket-boards.md) | work on the version for small Waveshare touch boards |
 | [Platforms](platforms.md) | build for a platform, or need a store's rules, costs or waiting times |

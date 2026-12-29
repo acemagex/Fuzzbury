@@ -12,13 +12,14 @@ A proposal. The [engine](../decisions/0002-engine.md) isn't settled, and none of
 
 ## The one rule
 
-**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, and on Roblox.
+**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, on a [pocket board](pocket-boards.md) and on Roblox.
 
 | Folder | What it holds |
 |---|---|
-| `core/` | the rules, in plain Lua 5.1 |
+| `core/` | the rules, in the plain Lua that 5.1, 5.5, LuaJIT and Roblox's Luau all understand |
 | `content/` | species, decor, outfits and minigames, as tables of data |
 | `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE |
+| `pocket/` | the small player for pocket boards, in C |
 | `art/`, `sound/` | the sources that images and sounds are made from |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |
 

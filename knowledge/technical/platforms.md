@@ -13,16 +13,18 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 ## Order of release
 
 1. Web page, Windows and Mac download, Raspberry Pi: no store decides there.
-2. Android
-3. iPhone and iPad
-4. Steam
-5. Roblox
+2. [Pocket boards](pocket-boards.md): installed from our own web page, once the main game stands
+3. Android
+4. iPhone and iPad
+5. Steam
+6. Roblox
 
 ## What each one takes
 
 | Platform | Costs | Before the first release |
 |---|---|---|
 | Web page | a domain | nothing |
+| Pocket boards | nothing, apart from a board to test on | its own version, sharing the rules and the art |
 | Android | $25 once | a new personal account needs a test with 12 people for 14 days |
 | iPhone and iPad | $99 a year | building needs a Mac; an app must be more than a repackaged website |
 | Steam | $100 for each game | 21 days between paying and releasing |
