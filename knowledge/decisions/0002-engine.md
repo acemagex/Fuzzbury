@@ -30,4 +30,6 @@ updated: 2026-12-29
 | Android | it installs and runs |
 | Raspberry Pi Zero 2 W with a 480x320 screen | at least 20 pictures a second, without a desktop |
 
-**If the Pi fails,** it can get a lighter program of its own that shares the rules in `core/`. **If the web page fails,** the choice is open again, since playing in the browser is a must.
+**Whatever wins,** it can't run on the [pocket boards](../technical/pocket-boards.md). They get a small player of their own, which shares the rules in `core/`.
+
+**If the Pi fails,** that small player is its way out too. **If the web page fails,** the choice is open again, since playing in the browser is a must.
