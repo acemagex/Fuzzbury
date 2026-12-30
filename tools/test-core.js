@@ -24,6 +24,7 @@ const LUAS = [
 
 // LuaJIT comes with LÖVE 11.5: FUZZBURY_LOVE = path of lovec.exe, or local/tools/love-11.5/ in the main folder.
 // A task's folder has no local/tools/ of its own; git lists the main folder first.
+// It needs tests/core/love/ as its first argument: with any other file it shows an error window and waits.
 function love() {
   if (process.env.FUZZBURY_LOVE) return process.env.FUZZBURY_LOVE;
   const r = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8' });
@@ -65,7 +66,7 @@ function test(lua, program, file) {
 function difference(one, other) {
   const at = one.story.findIndex((line, i) => line !== other.story[i]);
   if (at < 0 && one.story.length === other.story.length) return null;
-  return `the same lives end differently on ${one.name} and ${other.name}:\n      ${one.story[at]}\n      ${other.story[at]}`;
+  return `the same lives end differently on ${one.name} and ${other.name}:\n      ${one.story[at] || "(no more)"}\n      ${other.story[at] || "(no more)"}`;
 }
 
 // Prints what happened. Gives the problems, and the names of the Luas that weren't tested.
