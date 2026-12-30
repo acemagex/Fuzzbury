@@ -30,3 +30,7 @@ covers:
 - LÖVE 11.3 from Ubuntu 22.04 crashed with our game on ARM within a second ("Segmentation fault", cause unknown), 11.4 and 11.5 run. Ask `apt-cache policy love` for the version before installing. (2026-12-30)
 - Ubuntu's small container image leaves out manual pages, and LÖVE's package fails to install without its own: remove `/etc/dpkg/dpkg.cfg.d/excludes` first. (2026-12-30)
 - A script that comes in through `curl … | bash` is read from where a program usually listens. A question has to read from `/dev/tty`, and everything stands in functions that the last line calls, so that half a download does nothing. (2026-12-30)
+
+**Mac**
+
+- The results of a Mac run hold the finished app with LÖVE inside (9 MB) next to the pictures. Fetching them all is a download to this PC, which needs the author's yes; reading the run's log isn't. (2026-12-30)
