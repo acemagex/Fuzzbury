@@ -41,26 +41,36 @@ ask_the_keeper() {
   fi
 }
 
-engine_is_here() {
-  case $(love --version 2> /dev/null) in "LOVE 11."*) return 0 ;; esac
-  return 1
+# With LÖVE 11.3 the game crashes within seconds, tried on a 64-bit ARM Linux.
+good_engine() { case $1 in 11.[4-9]*) return 0 ;; *) return 1 ;; esac; }
+
+engine_is_here() { good_engine "$(love --version 2> /dev/null | sed -n 's/^LOVE //p')"; }
+
+no_engine() { stop "Fuzzbury needs LÖVE 11.4 or 11.5, and this computer's software source has $1." "A newer system brings it. For a Raspberry Pi: https://www.raspberrypi.com/software/"; }
+
+# Shows what a program said only if it failed.
+quietly() {
+  local log
+  log=$(mktemp)
+  if ! "$@" > "$log" 2>&1; then
+    tail -n 5 "$log" >&2
+    rm -f "$log"
+    return 1
+  fi
+  rm -f "$log"
 }
 
 get_the_engine() {
   if engine_is_here; then say "1 of 3  The engine: here already"; return; fi
   command -v apt-get > /dev/null || stop "Fuzzbury needs LÖVE 11, and this line can only get it on Debian, Ubuntu and the Raspberry Pi." "Please install \"love\" with this computer's own software program first."
   say "1 of 3  The engine: getting LÖVE, a few MB. This takes a minute."
-  local log
-  log=$(mktemp)
   # Another program may be busy installing, as on the first day of a new computer; so it waits for its turn.
-  if ! { keeper apt-get -o DPkg::Lock::Timeout=300 update \
-      && keeper env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends love; } > "$log" 2>&1; then
-    tail -n 5 "$log" >&2
-    rm -f "$log"
-    stop "The engine couldn't be installed. Is this computer online?"
-  fi
-  rm -f "$log"
-  engine_is_here || stop "This computer's software source has another LÖVE than Fuzzbury needs: $(love --version 2>&1 | head -n 1)"
+  local found apt=(apt-get -o DPkg::Lock::Timeout=300)
+  quietly keeper "${apt[@]}" update || stop "The computer's software source can't be reached. Is this computer online?"
+  found=$(LC_ALL=C apt-cache policy love | sed -n 's/^ *Candidate: //p')
+  if ! good_engine "$found"; then no_engine "${found:-none}"; fi
+  quietly keeper env DEBIAN_FRONTEND=noninteractive "${apt[@]}" install -y --no-install-recommends love || stop "The engine couldn't be installed."
+  engine_is_here || no_engine "$(love --version 2>&1 | head -n 1)"
 }
 
 unpack() { base64 -d > "$new/$1" || stop "\"$1\" couldn't be written. Is the disk full?"; }

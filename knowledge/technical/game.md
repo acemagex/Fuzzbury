@@ -24,7 +24,7 @@ node tools/game.js web       the web page, into build/web/
 node tools/desktop.js        what a player on a PC, a Raspberry Pi or a Mac gets: desktop.md
 ```
 
-It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberry Pi brings its own LÖVE, 11.3 or later, so use nothing that came after 11.3.
+It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberry Pi brings its own LÖVE, 11.4 or 11.5, so use nothing that is new in 11.5.
 
 ## How it is built
 

@@ -3,7 +3,7 @@ name: desktop
 # Makes the builds for a Raspberry Pi or a Mac and tries them, where this PC can't. Started by hand only:
 #
 #   gh workflow run desktop.yml -f what=pi              the line for the Raspberry Pi, on its system of today
-#   gh workflow run desktop.yml -f what=pi-before       the same on the system before that, and on an older Linux
+#   gh workflow run desktop.yml -f what=pi-before       the same on the system before that, and on computers without a desktop
 #   gh workflow run desktop.yml -f what=mac             the app for the Mac. A minute there counts ten times
 #
 # Pictures, notes and what was made are the run's artifact. Nothing is published.
