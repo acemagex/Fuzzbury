@@ -437,6 +437,7 @@ function endAndStart() {
 
 // An earlier test app, signed with the same key, has a pet; then this one comes as an update.
 function update() {
+  if (app.older_page < result.device.page) return 'could not be tried: the older app was not made for the memory pages of this Android';
   adb('uninstall', app.app);
   shell('bmgr enable false'); // else Android puts the last backup back
   install([OLDER]);

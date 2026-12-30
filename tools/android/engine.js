@@ -35,6 +35,7 @@ const root = path.join(__dirname, '..', '..');
 const out = path.join(root, 'build', 'android-engine');
 const sdk = process.env.ANDROID_HOME;
 const ndk = path.join(sdk, 'ndk', NDK);
+const llvm = (name) => path.join(ndk, 'toolchains', 'llvm', 'prebuilt', 'linux-x86_64', 'bin', 'llvm-' + name);
 
 function run(program, args, more) {
   return execFileSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28, ...more });
@@ -51,7 +52,7 @@ function source(what, folder) {
 
 // How a library is laid out: the page size it is made for, and the other libraries it needs.
 function layout(file) {
-  const read = run(path.join(ndk, 'toolchains', 'llvm', 'prebuilt', 'linux-x86_64', 'bin', 'llvm-readelf'), ['-lWd', file]);
+  const read = run(llvm('readelf'), ['-lWd', file]);
   const loads = [...read.matchAll(/^\s*LOAD\s.*\s0x([0-9a-f]+)$/gm)].map((m) => parseInt(m[1], 16));
   if (!loads.length) throw new Error('unreadable: ' + file);
   return { page: Math.min(...loads), needs: [...read.matchAll(/\(NEEDED\).*\[(.*)\]/g)].map((m) => m[1]) };
@@ -95,9 +96,10 @@ function main() {
     fs.mkdirSync(to, { recursive: true });
     libraries[processor] = {};
     for (const name of names) {
-      fs.copyFileSync(path.join(from, name), path.join(to, name));
-      const found = layout(path.join(from, name));
-      libraries[processor][name] = { bytes: fs.statSync(path.join(from, name)).size, ...found };
+      const file = path.join(to, name);
+      run(llvm('strip'), ['--strip-unneeded', '-o', file, path.join(from, name)]); // the C++ library brings 8 MB for debugging
+      const found = layout(file);
+      libraries[processor][name] = { bytes: fs.statSync(file).size, ...found };
       if (found.needs.includes('libSDL2.so')) throw new Error(`${processor}/${name} needs libSDL2.so`);
       // Android has pages of 16 KB only on processors of 64 bits.
       if (found.page < PAGE && processor.includes('64')) throw new Error(`${processor}/${name} is laid out for pages of ${found.page} bytes`);
@@ -114,4 +116,5 @@ function main() {
   fs.rmSync(work, { recursive: true, force: true });
 }
 
-main();
+module.exports = { layout };
+if (require.main === module) main();

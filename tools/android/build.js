@@ -24,6 +24,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const art = require('../art.js');
 const { zip, filesIn } = require('../game.js');
+const { layout } = require('./engine.js');
 
 const BUNDLETOOL = {
   url: 'https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar',
@@ -149,6 +150,12 @@ async function main() {
   const parts = cut('parts', '--device-spec=' + phone);
   fs.cpSync(path.join(work, 'parts', 'splits'), store, { recursive: true });
   if (older) run(tool('apksigner'), ['sign', '--ks', key, '--ks-pass', 'file:' + word, '--v4-signing-enabled', 'false', '--out', path.join(out, 'older.apk'), older]);
+  if (older) {
+    // The memory pages it was made for: where they are larger, it can't start, and no update can be tried.
+    run('unzip', ['-q', older, 'lib/arm64-v8a/*', '-d', path.join(work, 'older')]);
+    const from = path.join(work, 'older', 'lib', 'arm64-v8a');
+    about.older_page = Math.min(...fs.readdirSync(from).map((f) => layout(path.join(from, f)).page));
+  }
   fs.rmSync(key);
   fs.rmSync(word);
 
