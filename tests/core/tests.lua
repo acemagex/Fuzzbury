@@ -845,10 +845,11 @@ return function(T)
     end
     steps(1)
     collectgarbage()
-    most = 0
-    -- Luau's clean-up can't be stopped, and its own work moves the count by a KB or two now and then. So there
-    -- many short rounds are weighed: steps that made something would show in nearly every one.
+    -- Luau's clean-up can't be stopped. So there many short rounds are weighed: steps that made something would
+    -- show in nearly every one, and the clean-up's own work only in a few.
     local rounds = pcall(collectgarbage, "stop") and 1 or 100
+    steps(1) -- the clean-up gave back room that Lua keeps for calls, and the first step takes it again
+    most = 0
     local clean = 0
     for _ = 1, rounds do
       if math.abs(steps(100000 / rounds)) < 0.01 then clean = clean + 1 end
