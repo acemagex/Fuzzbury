@@ -1,0 +1,27 @@
+fuzzbury 1
+purse all forgiven 7
+hand an934974 deeds 4
+hand an934974 earned 40
+hand an934974 spent 8
+hand kzzdfeey deeds 2
+hand kzzdfeey earned 0
+hand kzzdfeey spent 9
+pet 5kzjcpgy species cat
+pet 5kzjcpgy coat black
+pet 5kzjcpgy personality lively
+pet 5kzjcpgy name Mo
+pet 5kzjcpgy named_by an934974
+pet 5kzjcpgy named 31449600
+pet 5kzjcpgy named_deed 1
+pet 5kzjcpgy grown 60
+pet 5kzjcpgy lives 1
+pet 5kzjcpgy company 86340
+pet 5kzjcpgy poops 0
+pet 5kzjcpgy poop_in 34695
+pet 5kzjcpgy seen 31449660
+pet 5kzjcpgy food 90660
+pet 5kzjcpgy fun 80940
+pet 5kzjcpgy rest 120900
+pet 5kzjcpgy clean 181380
+given 5kzjcpgy kzzdfeey.fun 5400
+sum 53697 65061

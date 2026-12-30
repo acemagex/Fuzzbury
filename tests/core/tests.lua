@@ -344,6 +344,32 @@ return function(T)
     pet.step(only(h), only(h).seen + HOUR, chance(1))
   end)
 
+  test("an old save with a forgiven debt: two devices of one home, and two homes", function()
+    -- Written by version 1 on 2026-12-30. This file never changes either.
+    local old = T.read_file("tests/core/saves/version-1-forgiven.txt")
+    local function open(text, hand)
+      local h, why, more = save.read(text, hand)
+      yes(h, tostring(why) .. ": " .. tostring(more))
+      return h
+    end
+    local h, later = open(old, "one"), open(old, "two")
+    same(only(h).name, "Mo", "the name")
+    same(household.coins(h), 30, "coins")
+    household.earn(later, 5)
+    for _, pair in ipairs({ { h, later }, { later, h } }) do
+      same(household.coins((merged(pair[1], pair[2], START))), 35, "coins of one home")
+    end
+    -- A separate home with the same story: other devices, another pet.
+    local body = string.gsub(string.match(old, "^(.*\n)sum "), "[a-z0-9]+", {
+      an934974 = "bn934974", kzzdfeey = "azzdfeey", ["5kzjcpgy"] = "6kzjcpgy",
+    })
+    local separate = open(with_sum(body), "three")
+    local ab, ba = merged(later, separate, START), merged(separate, later, START)
+    same(household.coins(ab), 65, "coins of two homes")
+    same(save.write(ab), save.write(ba), "the merged save")
+    same(save.write((merged(ab, h, START))), save.write(ab), "merged again")
+  end)
+
   test("an old save opens in a newer version, and the newer one stays closed in the old", function()
     -- Two versions on: pets get a fifth need, then the coats get other names.
     local more = {}
@@ -359,7 +385,7 @@ return function(T)
     steps[save.version + 1] = function(raw)
       for _, p in pairs(raw.pet) do p.coat = "new_" .. p.coat end
     end
-    local newer = T.load_core({ ["core.numbers"] = more, ["core.upgrades"] = steps })
+    local newer = T.load_core({ ["core.numbers"] = more, ["core.upgrades"] = function() return steps end })
     same(newer.save.version, save.version + 2, "the version")
 
     local today = save.write((save.read(OLD)))
@@ -500,6 +526,145 @@ return function(T)
     household.earn(ab, 5)
     same(household.coins(ab), 5, "coins earned afterwards")
     same(household.coins((copy(ab))), 5, "coins after loading")
+  end)
+
+  -- A home whose two devices spent the same 10 coins: 7 were forgiven. Then one of them earned `more`.
+  local function forgiven_home(name, more)
+    local a = household.new(name .. "1")
+    household.earn(a, 10)
+    local b = copy(a, name .. "2")
+    yes(household.spend(a, 8) and household.spend(b, 9), "each has 10 coins")
+    a = copy(merged(a, b, START), name .. "1")
+    same(household.coins(a), 0, "coins after the debt")
+    household.earn(a, more)
+    return a, b
+  end
+
+  test("two homes that join keep all coins of both, also after a forgiven debt", function()
+    local a, old_a = forgiven_home("a", 30)
+    local b, old_b = forgiven_home("b", 20)
+    local ab, ba = merged(a, b, LATER), merged(b, a, LATER)
+    same(household.coins(ab), 50, "coins")
+    local text = save.write(ab)
+    same(save.write(ba), text, "the merged save")
+    for _, again in ipairs({ a, b, old_a, old_b, ba }) do
+      same(save.write((merged(ab, again, LATER))), text, "merged again")
+      same(save.write((merged(again, ab, LATER))), text, "merged back")
+    end
+    -- Every Lua has to write these lines alike.
+    yes(string.find(text, "^fuzzbury %d+\npurse a1 forgiven 7\npurse b1 forgiven 7\nhand a1 "), "other lines: " .. text)
+
+    -- Only one of them had a debt, or one has nothing at all yet.
+    local c = household.new("c1")
+    household.earn(c, 5)
+    same(household.coins((merged(a, c, LATER))), 35, "coins with a home that never owed")
+    same(save.write((merged(household.new("d1"), a, LATER))), save.write(a), "the save on a new device")
+    same(save.write((merged(a, household.new("d1"), LATER))), save.write(a), "the save after a new device")
+  end)
+
+  test("two homes that join keep all coins, also when a debt comes to light only afterwards", function()
+    -- One device joins with b while two others of its home still spend the same coins.
+    local a = household.new("a1")
+    household.earn(a, 10)
+    local a2, a3 = copy(a, "a2"), copy(a, "a3")
+    local b, c = forgiven_home("b", 30), forgiven_home("c", 20)
+    local joined = merged(a, b, LATER)
+    same(household.coins(joined), 40, "coins")
+    yes(household.spend(a2, 8) and household.spend(a3, 9), "each has 10 coins")
+    a2 = copy(merged(a2, a3, LATER), "a2")
+    household.earn(a2, 30)
+    same(household.coins((merged(joined, a2, LATER))), 60, "coins")
+    same(save.write((merged(joined, a2, LATER))), save.write((merged(a2, joined, LATER))), "the merged save")
+
+    -- b joined with a on one device, and with c on another.
+    local ab, bc = merged(a2, b, LATER), merged(b, c, LATER)
+    same(household.coins((merged(ab, bc, LATER))), 80, "coins of three homes")
+    same(save.write((merged(bc, ab, LATER))), save.write((merged(ab, bc, LATER))), "the merged save")
+  end)
+
+  test("homes that joined share one purse, and a debt there is forgiven once", function()
+    local b, c = forgiven_home("b", 30), forgiven_home("c", 30)
+    local one = copy(merged(b, c, LATER), "b1")
+    local two = copy(one, "c1")
+    yes(household.spend(one, 50) and household.spend(two, 40), "each has 60 coins")
+    local both = merged(one, two, LATER)
+    local text = save.write(both)
+    same(household.coins(both), 0, "coins")
+    same(save.write((merged(two, one, LATER))), text, "the merged save")
+    for _, again in ipairs({ b, c, one, two }) do
+      same(save.write((merged(both, again, LATER))), text, "merged again")
+      same(save.write((merged(again, both, LATER))), text, "merged back")
+    end
+    household.earn(both, 5)
+    same(household.coins((copy(both))), 5, "coins earned afterwards")
+
+    -- Another device lets a third home in before it hears of the same debt. Only that home's coins come along.
+    local a = forgiven_home("a", 10)
+    local three = merged(merged(one, a, LATER), two, LATER)
+    same(household.coins(three), 0, "coins, since a's 10 paid a part")
+    local all = merged(merged(one, two, LATER), three, LATER)
+    same(household.coins(all), 10, "coins")
+    same(save.write((merged(three, merged(two, one, LATER), LATER))), save.write(all), "the merged save")
+  end)
+
+  test("many homes join, 300 lives by chance: every debt is forgiven, and none twice", function()
+    local digits, keys = T.plain.digits, T.plain.keys
+    -- Homes are digits here: `seen["13"]` is the largest debt that came to light where 1 and 3 had joined.
+    -- Tries every choice of these debts in which no home comes twice.
+    local function right(seen, groups, at, taken)
+      local group = groups[at]
+      if not group then return 0 end
+      local without = right(seen, groups, at + 1, taken)
+      if string.find(taken, "[" .. group .. "]") then return without end
+      return math.max(without, seen[group] + right(seen, groups, at + 1, taken .. group))
+    end
+    for seed = 1, 300 do
+      local random = chance(seed * 7919)
+      local function roll(sides) return 1 + math.floor(random() * 4096) % sides end
+      local life = "life " .. digits(seed) .. ": "
+      local devices = {}
+      local function add(home, other)
+        local d = { hand = "h" .. digits(#devices + 1), homes = { [home] = true }, seen = {} }
+        d.purse = other and copy(other.purse, d.hand) or household.new(d.hand)
+        devices[#devices + 1] = d
+        return d
+      end
+      for home = 1, 1 + roll(3) do
+        local first = add(digits(home))
+        household.earn(first.purse, 5 + roll(20))
+        for _ = 2, roll(3) do add(digits(home), first) end
+      end
+      local function related(x, y)
+        for home in pairs(y.homes) do if x.homes[home] then return true end end
+        return false
+      end
+      local function meet(x, y)
+        local both = not related(x, y) and household.coins(x.purse) + household.coins(y.purse)
+        x.purse = copy(merged(x.purse, y.purse, LATER), x.hand)
+        same(household.coins(x.purse), both or household.coins(x.purse), life .. "coins of two homes")
+        for home in pairs(y.homes) do x.homes[home] = true end
+        for group, debt in pairs(y.seen) do x.seen[group] = math.max(x.seen[group] or 0, debt) end
+        local debt = 0
+        for _, hand in pairs(x.purse.hands) do debt = debt + hand.spent - hand.earned end
+        if debt > 0 then
+          local group = table.concat(keys(x.homes))
+          x.seen[group] = math.max(x.seen[group] or 0, debt)
+        end
+        same(household.coins(x.purse), right(x.seen, keys(x.seen), 1, "") - debt, life .. "coins")
+      end
+      for step = 1, 50 do
+        local x, y, dice = devices[roll(#devices)], devices[roll(#devices)], roll(20)
+        if dice <= 4 then household.earn(x.purse, roll(9))
+        elseif dice <= 11 then household.spend(x.purse, roll(20))
+        elseif x ~= y and (related(x, y) or (step > 15 and dice <= 13)) then meet(x, y) end
+      end
+      for _ = 1, 2 do
+        for _, x in ipairs(devices) do
+          for _, y in ipairs(devices) do if x ~= y then meet(x, y) end end
+        end
+      end
+      for _, x in ipairs(devices) do same(save.write(x.purse), save.write(devices[1].purse), life .. "the end") end
+    end
   end)
 
   test("two devices: the later name stays, and the player hears of the other", function()

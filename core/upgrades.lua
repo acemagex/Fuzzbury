@@ -7,4 +7,14 @@
 -- An entry gets the lines of the save as raw[kind][id][field] = text, and changes them in place.
 -- Example, for a fifth need: for _, p in pairs(raw.pet) do p.warmth = "100000" end
 
-return {}
+return function(plain)
+  return {
+    -- Version 1 had one number for all forgiven debts, and didn't say whose. All hands together stand for
+    -- the homes in it: two copies of one home always share a hand, and separate homes never do.
+    function(raw)
+      local all = raw.purse.all
+      raw.purse.all = nil
+      if next(raw.hand) then raw.purse[table.concat(plain.keys(raw.hand), "+")] = all end
+    end,
+  }
+end

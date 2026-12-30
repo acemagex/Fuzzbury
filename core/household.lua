@@ -3,6 +3,11 @@
 -- Each device has a `hand`: a random label that says which device did something, and nothing else.
 -- Counts are kept for each hand and only ever grow. So two copies merge by taking the higher count
 -- of each hand: nothing is lost, nothing counts twice, and it doesn't matter who merges first.
+--
+-- When two devices spent the same coins, the debt is forgiven. The same debt can come to light on several
+-- devices, and still counts once. Two homes that join later have a debt each, and both count. So `debts`
+-- says for which homes one was seen: for "k3v9x2ma", or for "k3v9x2ma+uhqmagzr" once these had joined.
+-- A home is called after the hand that did the first deed there.
 
 return function(numbers, plain, pet)
   local household = {}
@@ -11,7 +16,7 @@ return function(numbers, plain, pet)
 
   function household.new(hand)
     if hand and not string.find(hand, "^[a-z0-9]+$") then error("a hand is made of a-z and 0-9") end
-    return { hand = hand, hands = {}, forgiven = 0, pets = {} }
+    return { hand = hand, hands = {}, debts = {}, forgiven = 0, pets = {} }
   end
 
   local function own(h)
@@ -20,6 +25,7 @@ return function(numbers, plain, pet)
     if not mine then
       mine = { deeds = 0, earned = 0, spent = 0 }
       h.hands[h.hand] = mine
+      if not next(h.debts) then h.debts[h.hand] = 0 end
     end
     return mine
   end
@@ -104,6 +110,44 @@ return function(numbers, plain, pet)
     return true
   end
 
+  local function meet(one, other)
+    for home in string.gmatch(one, "[^+]+") do
+      if string.find("+" .. other .. "+", "+" .. home .. "+", 1, true) then return true end
+    end
+    return false
+  end
+
+  -- The most that debts without a home in common add up to: `groups` lists whose debts to look at.
+  local function most(debts, groups)
+    local first = groups[1]
+    if not first then return 0 end
+    local rest, apart = {}, {}
+    for i = 2, #groups do
+      rest[#rest + 1] = groups[i]
+      if not meet(first, groups[i]) then apart[#apart + 1] = groups[i] end
+    end
+    local with = plain.add(debts[first], most(debts, apart))
+    if #apart == #rest then return with end
+    return math.max(with, most(debts, rest))
+  end
+
+  -- What is forgiven altogether.
+  function household.forgiven(debts)
+    local groups = {}
+    for _, group in ipairs(plain.keys(debts)) do
+      if debts[group] > 0 then groups[#groups + 1] = group end
+    end
+    return most(debts, groups)
+  end
+
+  local function everyone(debts)
+    local homes = {}
+    for group in pairs(debts) do
+      for home in string.gmatch(group, "[^+]+") do homes[home] = true end
+    end
+    return table.concat(plain.keys(homes), "+")
+  end
+
   -- Merges `theirs` into `mine`, which stays the same table, so the screen can keep its pets.
   -- `theirs` is used up: read it anew if it is needed again.
   -- Gives a list of names that had to give way, { pet, kept, gave_way }, for the game to tell the player.
@@ -138,9 +182,16 @@ return function(numbers, plain, pet)
       end
     end
 
+    for group, debt in pairs(theirs.debts) do
+      mine.debts[group] = math.max(mine.debts[group] or 0, debt)
+    end
+    mine.forgiven = household.forgiven(mine.debts)
     -- Two devices may have spent the same coins. Both things stay bought, and the debt is forgiven.
     local debt = sum(mine, "spent") - sum(mine, "earned")
-    mine.forgiven = math.max(mine.forgiven, theirs.forgiven, debt)
+    if debt > mine.forgiven then
+      mine.debts[everyone(mine.debts)] = debt
+      mine.forgiven = debt
+    end
     return notes
   end
 

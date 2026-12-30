@@ -56,7 +56,7 @@ local text = core.save.write(h)
 
 **Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, take every chance through `plain.between` (a pocket board rounds the product of a broken number, so the same chance could end differently there), make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
 
-**A new rule about saves or merging** is tried against `core/` with random lives before it goes on a page. One that was only worked out on paper doubled coins in 1,458 of 2,000.
+**A new rule about saves or merging** is tried against `core/` with random lives before it goes on a page. One that was only worked out on paper doubled coins in 1,458 of 2,000. See first that the trial finds a mistake you know of: lives that hardly ever got into debt showed one in only 3 of 4,000.
 
 **Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
 
@@ -69,7 +69,8 @@ local text = core.save.write(h)
 |---|---|
 | coins, deeds | counted for each device, and added up |
 | needs | care given on one device is added on the other; a meal digested long ago isn't |
-| coins spent twice | both things stay bought, and the debt is forgiven |
+| coins spent twice | both things stay bought. What no coins are left to pay for is forgiven, once, on however many devices it comes to light |
+| two homes that join | the coins of both, and what each of them was forgiven before. From then on they share one purse |
 | age | the older one; turning young again on either device counts, once |
 | poop | the cleaner floor |
 | name | the later one. If neither device knew of the other's, the game gets told which name gave way, to tell the player |
