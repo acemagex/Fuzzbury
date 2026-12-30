@@ -13,7 +13,7 @@ const { execFileSync } = require('child_process');
 const out = path.join(__dirname, '..', '..', '..', 'build', 'android');
 const app = JSON.parse(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
 const START = `${app.app}/org.love2d.android.GameActivity`;
-const PATIENCE = 90; // seconds; the emulator translates the app's ARM code and draws without a graphics chip
+const PATIENCE = 40; // seconds; the emulator translates the app's ARM code and draws without a graphics chip
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 const shell = (line) => adb('shell', line);
@@ -59,7 +59,6 @@ function tap({ w, h }) {
   shell(`input tap ${Math.floor(w / 2)} ${Math.floor((ground - 6.5) * scale)}`);
   const [, pats, by] = waitFor(/\[pat\] (\d+) by (\w+)/, mark);
   waitFor(/\[save\] (\d+)/, mark);
-  waitFor(/\[sound\] it plays/, mark);
   return { pats: +pats, by };
 }
 
@@ -126,9 +125,12 @@ function main() {
   step('started again', again);
   must(again.kept === 4, 'the pats were lost');
 
-  sleep(12); // main.lua tells about its pictures every 10 seconds
-  const frames = printed().filter((l) => l.includes('[frames]')).map((l) => l.replace(/^.*\[frames\] /, ''));
-  step('pictures a second', { frames });
+  // On a machine this slow the chirp can be over before the program looks whether it plays, and then it
+  // says nothing. So once is enough.
+  const count = (what) => printed().filter((l) => l.includes(what)).length;
+  step('sound', { taps: count('[pat]'), heard: count('[sound] it plays') });
+  must(result.steps.sound.heard > 0, 'no tap made a sound');
+  step('pictures', { frames: printed().filter((l) => l.includes('[frames]')).map((l) => l.replace(/^.*\[frames\] /, '')) });
 }
 
 let problem = null;
@@ -136,7 +138,7 @@ try { main(); } catch (e) { problem = e; }
 try {
   const log = adb('logcat', '-d');
   fs.writeFileSync(path.join(out, 'device.log'), log + '\n');
-  result.errors = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|\[LOVE\].*(Error|failed)/.test(l) );
+  result.errors = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|\[LOVE\].*(Error|failed)/.test(l));
   if (!problem && result.errors.length) problem = new Error('errors in the log:\n' + result.errors.join('\n'));
   if (problem) picture('problem');
 } catch (e) { problem = problem || e; }

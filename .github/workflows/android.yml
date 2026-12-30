@@ -30,9 +30,13 @@ jobs:
     name: app
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['36', '30']
     env:
       FOLDER: ${{ inputs.folder || 'tests/engine' }}
-      IMAGE: system-images;android-${{ inputs.api || '36' }};google_apis;x86_64
+      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
     steps:
       - uses: actions/checkout@v7
 
@@ -72,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android
+          name: android-${{ matrix.api }}
           path: build/android/
           if-no-files-found: ignore
           retention-days: 14
