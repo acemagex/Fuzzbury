@@ -73,6 +73,16 @@ const LISTEN = `(() => {
   const t = window.test = { lines: [], heard: [], ahead: Infinity };
   const log = console.log;
   console.log = (...a) => { t.lines.push([performance.now(), a.join(' ')]); log(...a); };
+  // Pictures that reach the graphics, and those with two bytes a point among them, which Safari garbles.
+  t.pictures = t.garbled = 0;
+  for (const name of ['texImage2D', 'texSubImage2D']) {
+    const real = WebGLRenderingContext.prototype[name];
+    WebGLRenderingContext.prototype[name] = function (...a) {
+      t.pictures++;
+      if (a[6] === this.LUMINANCE_ALPHA) t.garbled++;
+      return real.apply(this, a);
+    };
+  }
   const connect = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (to, ...more) {
     if (to instanceof AudioDestinationNode && !t.context) {
@@ -337,7 +347,11 @@ const jobs = {
     await b.visit(30);
     await b.tap('nap'); // on the first screen it says "name"
     await wait(400);
-    await b.picture('8-name');
+    await b.picture('8-name'); // with letters of LÖVE's own font: < and _
+    const [pictures, garbled] = await b.run('return [test.pictures, test.garbled]');
+    must(pictures > 5 && garbled === 0, `${garbled} of ${pictures} pictures would lose letters in Safari`);
+    const engine = await b.run(`return performance.getEntriesByType('resource').filter((e) => e.name.endsWith('love.wasm')).length`);
+    must(engine === 1, `the engine was fetched ${engine} time(s)`);
     await b.tap('done');
     await b.listen('adopt', 800);
     await b.tap('settings');

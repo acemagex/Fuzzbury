@@ -43,4 +43,8 @@ return {
   save_lost = "the save could not be read. it is kept, in case it can be repaired.",
   save_failed = "this could not be saved. is the disk full?",
   save_newer = "a newer fuzzbury saved this home. please update the game. nothing was changed.",
+
+  -- The web page says these itself, when the game can't (tools/game.js hands them over).
+  web_tab = "Your home is open in another tab. Tap to go on here.",
+  web_failed = "Something went wrong. Please load the page again.",
 }

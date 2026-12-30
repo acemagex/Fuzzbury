@@ -51,7 +51,7 @@ It draws ten pictures a second, and as many as the screen can show only while so
 | language | a copy of `content/words/en.lua` named after it, such as `de.lua`. The button for it shows up in the settings by itself. A missing word is shown in English, and letters we haven't drawn come from LÖVE's own font |
 | sound, sign, movement | a line in `content/sounds.lua`, `signs.lua` or `moments.lua` |
 
-No word stands anywhere but in `content/words/`; a test looks for strays.
+No word stands anywhere but in `content/words/`; a test looks for strays. The web page's own two sentences are there as well (`web_…`), and `tools/game.js` hands them over.
 
 ## Saving
 
@@ -87,7 +87,9 @@ Effects and music have a volume of their own. Music is off until the player turn
 
 The page also keeps saves after each deed, asks the browser not to throw them away, wakes the sound at the first tap, is silent while hidden, and leaves the home to one tab at a time.
 
-**Start times,** from opening to the first picture, in a hidden Edge 159 shaped like a phone, 2026-12-30. The PC's processor was about a third busy with other work:
+What the iPhone's Safari needs beyond that is taken over from the engine test: letters with four bytes a point, and the engine fetched by the page's own script ([web lessons](../lessons/web.md)). The game itself hasn't run in Apple's simulator yet.
+
+**Start times,** from opening to the first picture, in a hidden Edge 159 shaped like a phone, 2026-12-30. The PC's processor was about a third busy with other work. Measured again with the repairs for the iPhone, while it was more than half busy, the slow two took 3.4 and 11.2 s:
 
 | Line and processor | First visit | The other species | Later visits |
 |---|---|---|---|

@@ -16,7 +16,11 @@ return function(world)
   local core = world.load("core")
   local app = { world = world, core = core, art = world.art }
   app.settings = world.load("game.settings")(world.disk)
-  app.words = world.load("game.words")(world.load, app.settings.language)
+  function app.speak(language)
+    app.words = world.load("game.words")(world.load, language)
+    world.say("[language] %s", language) -- the web page has a few words of its own to say
+  end
+  app.speak(app.settings.language)
   app.home = world.load("content.home")
   app.moments = world.load("content.moments")
   app.names = world.load("content.names")
@@ -82,7 +86,7 @@ return function(world)
   function app.set(name, value)
     app.settings.set(name, value)
     if name == "music" and value > 0 then app.settings.set("radio", value) end
-    if name == "language" then app.words = world.load("game.words")(world.load, value) end
+    if name == "language" then app.speak(value) end
     app.volumes()
     app.fresh = true
   end

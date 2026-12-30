@@ -13,7 +13,7 @@ covers:
 
 # Architecture
 
-A proposal: the [engine](../decisions/0002-engine.md) isn't settled. Of the folders below, `core/` exists.
+The [engine](../decisions/0002-engine.md) is a proposal until the author settles it. Of the folders below, `core/`, `content/`, `game/`, `art/` and `web/` exist.
 
 ## The one rule
 
@@ -22,8 +22,8 @@ A proposal: the [engine](../decisions/0002-engine.md) isn't settled. Of the fold
 | Folder | What it holds |
 |---|---|
 | `core/` | the rules, in the plain Lua that 5.1, 5.5, LuaJIT and Roblox's Luau all understand |
-| `content/` | species, decor, outfits and minigames, as tables of data |
-| `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE |
+| `content/` | species, sounds and every word, later decor, outfits and minigames, as tables of data |
+| `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE: [the game program](game.md) |
 | `pocket/` | the small player for pocket boards, in C |
 | `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md), which `node tools/art.js pack` turns into what LÖVE and the boards load |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |
@@ -76,7 +76,7 @@ local text = core.save.write(h)
 - **A newer game opens every older save.** An older game says `newer` and must leave the save alone. When the lines of a save change, add a step to `upgrades.lua` and an old save to `tests/core/saves/`.
 - **A damaged save** is refused with a reason, so `game/` keeps the copy from before as well.
 
-**What `game/` has to keep to,** or a merge can lose something:
+**What `game/` has to keep to,** or a merge can lose something (`game/saving.lua` does):
 
 1. Write to the disk first, then send to the cloud.
 2. After opening an older copy of the save, make a new hand.
@@ -85,4 +85,4 @@ local text = core.save.write(h)
 ## Open questions
 
 - Where the server part runs: the name filter, friend requests and supporter codes. It has to cost nothing at first.
-- How the web version starts fast on a phone. The engine alone takes about 3 seconds on ordinary mobile data ([measured](../decisions/0002-engine.md)), so what the game adds has to arrive bit by bit.
+- How the web page starts sooner on a slow line. What the game adds comes bit by bit already; the engine's file alone takes 9 of the 11 seconds ([measured](game.md#the-web-page)).

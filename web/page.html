@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#f7e3c2">
 <title>Fuzzbury</title>
 <link rel="icon" href="data:,">
-<link rel="preload" href="love.wasm" as="fetch" crossorigin>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f7e3c2; overscroll-behavior: none; }
   /* Beside a notch and above the bar at the bottom of a phone the page's own colour shows. */
@@ -23,8 +22,12 @@
 <p id="note">Fuzzbury…</p>
 <script>
   const note = document.getElementById('note');
-  const show = (text) => { note.textContent = text; note.hidden = false; };
-  const fail = (why) => { console.error('the game stopped:', why); show('Something went wrong. Please load the page again.'); };
+  // From content/words/, put in by tools/game.js: { en: { web_tab: …, web_failed: … }, … }
+  const WORDS = {/* words */};
+  let language = 'en';
+  try { language = localStorage.getItem('language') || navigator.language.slice(0, 2); } catch (e) { /* English, then */ }
+  const show = (word) => { note.textContent = (WORDS[language] || {})[word] || WORDS.en[word]; note.hidden = false; };
+  const fail = (why) => { console.error('the game stopped:', why); show('web_failed'); };
 
   // ---- Sound ----
   // A browser lets a page play only once the player has tapped, and what counts is the end of the touch.
@@ -37,6 +40,32 @@
   }
   for (const event of ['pointerup', 'touchend', 'click', 'keydown'])
     addEventListener(event, () => sounds.forEach((s) => { if (s.state !== 'running') s.resume(); }), true);
+
+  // ---- Letters ----
+  // LÖVE keeps the letters of its own font in one picture with two bytes a point, brightness and alpha, and
+  // copies each new letter into it. In the iPhone's simulator Safari then forgot the older ones. It doesn't
+  // with four bytes a point, so the graphics get those: it looks the same.
+  const four = (two, wide, high, step) => {
+    const row = Math.ceil(wide * 2 / step) * step, all = new Uint8Array(wide * high * 4);
+    for (let y = 0, to = 0; y < high; y++) {
+      for (let from = y * row, i = 0; i < wide; i++, from += 2, to += 4) {
+        all[to] = all[to + 1] = all[to + 2] = two[from];
+        all[to + 3] = two[from + 1];
+      }
+    }
+    return all;
+  };
+  for (const [name, size] of [['texImage2D', 3], ['texSubImage2D', 4]]) {
+    const real = WebGLRenderingContext.prototype[name];
+    WebGLRenderingContext.prototype[name] = function (...a) {
+      if (a.length === 9 && a[6] === this.LUMINANCE_ALPHA && a[7] === this.UNSIGNED_BYTE) {
+        a[6] = this.RGBA;
+        if (name === 'texImage2D') a[2] = this.RGBA;
+        if (a[8]) a[8] = four(a[8], a[size], a[size + 1], this.getParameter(this.UNPACK_ALIGNMENT));
+      }
+      return real.apply(this, a);
+    };
+  }
 
   // ---- Saving ----
   // love.js keeps files in memory and copies them into the browser's storage only when it hears that the
@@ -71,7 +100,7 @@
     tabs.onmessage = () => {
       elsewhere = true;
       sounds.forEach((s) => s.suspend());
-      show('Your home is open in another tab. Tap to go on here.');
+      show('web_tab');
       note.onclick = () => location.reload();
     };
     tabs.postMessage('here');
@@ -99,6 +128,9 @@
   };
 
   // ---- The game ----
+  // The engine is the big file, so ask for it at once and hand it over later. Marked as "preload" it came
+  // twice in Safari.
+  const engine = fetch('love.wasm').then((r) => { if (!r.ok) throw new Error('love.wasm ' + r.status); return r; });
   const program = fetch('first.love').then((r) => { if (!r.ok) throw new Error('first.love ' + r.status); return r.arrayBuffer(); });
   // Trying things out is for our own PC: ?later=12 starts with the clock 12 hours ahead (game/main.lua).
   const later = location.hostname === 'localhost' && new URLSearchParams(location.search).get('later');
@@ -107,12 +139,21 @@
     canvas: document.getElementById('canvas'),
     arguments: ['./first.love', '--chance', String(crypto.getRandomValues(new Uint32Array(1))[0]), ...(later ? ['--later', later] : [])],
     INITIAL_MEMORY: 32 * 1024 * 1024,
+    instantiateWasm(needs, done) {
+      engine.then((r) => (r.headers.get('content-type') === 'application/wasm' ? WebAssembly.instantiateStreaming(r, needs) : r.arrayBuffer().then((b) => WebAssembly.instantiate(b, needs))))
+        .then((made) => done(made.instance, made.module)).catch((e) => fail(e.message));
+      return {};
+    },
     print(line) {
       console.log(line);
       const [, word, more] = /^\[([a-z ]+)\] ?(.*)$/.exec(line) || [];
       if (word === 'ready') note.hidden = true;
       if (word === 'save') saved();
       if (word === 'want') want(more);
+      if (word === 'language') {
+        language = more;
+        try { localStorage.setItem('language', more); } catch (e) { /* the game says it again next time */ }
+      }
     },
     printErr: (line) => console.error(line),
     onAbort: fail,

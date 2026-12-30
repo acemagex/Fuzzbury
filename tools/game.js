@@ -105,6 +105,17 @@ function firstSpecies() {
   }).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1))[0][1];
 }
 
+// What the page says itself, in every language: the words that begin with "web_" in content/words/.
+function pageWords() {
+  const folder = path.join(root, 'content', 'words'), words = {};
+  for (const f of fs.readdirSync(folder)) {
+    const found = [...fs.readFileSync(path.join(folder, f), 'utf8').matchAll(/^\s*(web_\w+) = ("(?:[^"\\]|\\["\\n])*"),?\s*$/gm)];
+    words[f.slice(0, -4)] = Object.fromEntries(found.map(([, key, text]) => [key, JSON.parse(text)]));
+  }
+  if (!words.en.web_tab || !words.en.web_failed) throw new Error('content/words/en.lua lacks what the web page says');
+  return words;
+}
+
 function web(which, art) {
   const engine = tool('love.js', 'src', which);
   if (!fs.existsSync(engine)) throw new Error(`love.js isn't there: ${engine}`);
@@ -119,7 +130,9 @@ function web(which, art) {
   }
   for (const [part, files] of Object.entries(parts)) fs.writeFileSync(path.join(out, part ? `parts/${part}.zip` : 'first.love'), zip(files));
 
-  fs.copyFileSync(path.join(root, 'web', 'page.html'), path.join(out, 'index.html'));
+  const page = fs.readFileSync(path.join(root, 'web', 'page.html'), 'utf8').split('{/* words */}');
+  if (page.length !== 2) throw new Error('web/page.html has no single place for its words');
+  fs.writeFileSync(path.join(out, 'index.html'), page.join(JSON.stringify(pageWords())));
   for (const f of ['love.wasm', 'love.worker.js']) if (fs.existsSync(path.join(engine, f))) fs.copyFileSync(path.join(engine, f), path.join(out, f));
 
   // love.js copies the saves into the browser's storage only while the page closes, and offers no way to
