@@ -13,9 +13,6 @@ on:
         description: Which iPhone system
         type: choice
         options: [both, oldest, newest]
-  push: # only while issue 29 is worked on; taken out before the pull request
-    branches: [task/29-the-web-page-in-the-iphone-s-safari-in-a]
-    paths: [.github/workflows/iphone.yml]
 
 permissions:
   contents: read

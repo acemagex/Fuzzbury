@@ -65,15 +65,31 @@ async (real) => {
     'the letters twice': () => { la.empty(); la.fill(); la.letters(); la.letters(); },
     'the letters again after a draw': () => { la.empty(); la.fill(); la.letters(); draw(); la.letters(); },
   };
+  const fresh = () => {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
+    return texture;
+  };
+  const other = fresh();
+  rgba.whole();
   const found = {};
   for (const [name, way] of Object.entries(all)) {
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
+    fresh();
     way();
     const now = seen();
-    await new Promise((r) => setTimeout(r, 60));
-    const later = seen(), wrong = gl.getError();
-    found[name] = now + (later === now ? '' : `, later ${later}`) + (wrong ? `, error ${wrong}` : '');
+
+    // The second time as in a game: something else was drawn just before, and nothing is read back for three frames.
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    await frame();
+    gl.bindTexture(gl.TEXTURE_2D, other);
+    draw();
+    gl.bindTexture(gl.TEXTURE_2D, fresh());
+    way();
+    draw();
+    for (let i = 0; i < 3; i++) { await frame(); draw(); }
+    const wrong = gl.getError();
+    found[name] = `${now}, in a game's frame ${seen()}` + (wrong ? `, error ${wrong}` : '');
   }
   return found;
 }

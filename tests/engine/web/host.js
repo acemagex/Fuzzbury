@@ -16,7 +16,7 @@ module.exports = (folder, { headers = {}, page = (text) => text, more = () => fa
   const packed = {};
   return http.createServer((ask, answer) => {
     if (more(ask, answer)) return;
-    const name = ask.url === '/' ? 'index.html' : path.basename(ask.url.split('?')[0]);
+    const name = path.basename(ask.url.split('?')[0]) || 'index.html';
     const file = path.join(folder, name);
     if (!fs.existsSync(file)) { answer.writeHead(404); answer.end(); return; }
     packed[name] = packed[name] || zlib.gzipSync(name === 'index.html' ? page(fs.readFileSync(file, 'utf8')) : fs.readFileSync(file));

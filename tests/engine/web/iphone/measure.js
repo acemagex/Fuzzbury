@@ -33,7 +33,8 @@ const s = (ms) => (ms / 1000).toFixed(2) + ' s';
 const loads = []; // each time the page was loaded: { load, at, notes }
 const hungry = {}; // a page that waits for its next order
 let orders = 0;
-const scripts = [path.join(__dirname, '..', 'listen.js'), path.join(__dirname, 'report.js')].map((f) => fs.readFileSync(f, 'utf8'));
+let asked = []; // the files that the browser fetched
+const scripts = [path.join(__dirname, '..', 'listen.js'), path.join(__dirname, 'report.js'), path.join(__dirname, 'help.js')].map((f) => fs.readFileSync(f, 'utf8'));
 const server = host(site, {
   page: (text) => text.replace('<head>', () => '<head>' + scripts.map((js) => `<script>${js}</script>`).join('')),
   more(ask, answer) {
@@ -54,6 +55,7 @@ const server = host(site, {
       hungry[load] = (order) => { clearTimeout(nothing); delete hungry[load]; answer.end(JSON.stringify(order)); };
       return true;
     }
+    asked.push(ask.url);
     return false;
   },
 });
@@ -93,6 +95,20 @@ const LOOK = `const c = document.getElementById('canvas'), r = c.getBoundingClie
   return { page: innerWidth + 'x' + innerHeight, canvas: r.width + 'x' + r.height + ' at ' + r.x + ',' + r.y, pixels: c.width + 'x' + c.height, sharp: devicePixelRatio,
     'kept clear (top right bottom left)': safe, zoom: v.scale, moved: [scrollX, scrollY, v.offsetLeft, v.offsetTop].join(' ') }`;
 const SOUND = `return test.context ? test.context.state : 'none yet'`;
+// Counts the pieces of the text line at the top: letters that stand apart.
+const TEXT = `const c = document.getElementById('canvas'), k = document.createElement('canvas');
+  k.width = c.width; k.height = Math.floor(Math.min(c.width, c.height) / 24 * 2.5);
+  const p = k.getContext('2d');
+  await new Promise((r) => requestAnimationFrame(() => { p.drawImage(c, 0, 0); r(); }));
+  const d = p.getImageData(0, 0, k.width, k.height).data;
+  let pieces = 0, was = false;
+  for (let x = 0; x < k.width; x++) {
+    let ink = false;
+    for (let y = 0; y < k.height && !ink; y++) ink = d[(y * k.width + x) * 4] < 130 && d[(y * k.width + x) * 4 + 3] > 200;
+    if (ink && !was) pieces++;
+    was = ink;
+  }
+  return pieces`;
 const picture = async (what) => { try { await phone.picture(path.join(folder, what + '.png')); } catch (e) { say('no picture:', e.message.slice(0, 300)); } };
 
 // Taps a place on the page and tells what the page felt. The first tap finds out where the page starts.
@@ -130,6 +146,7 @@ const parts = {
     await phone.open(url());
     const ready = await fresh(before, 200);
     say('ready after', s(ready[0]), '-', ready[2], '|', phone.load());
+    say('files asked for:', asked.join(' '));
     screen = await phone.front();
     say('browser:', page.notes[0][2].browser, '| screen', screen.w + 'x' + screen.h);
     say('graphics:', await run(`const g = document.createElement('canvas').getContext('webgl'), i = g.getExtension('WEBGL_debug_renderer_info'); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)`));
@@ -152,11 +169,13 @@ const parts = {
 
   async taps() {
     const had = pats();
+    asked = [];
     const ready = await reload();
-    say('after a reload: ready after', s(ready[0]), '-', kept() === had ? 'kept' : 'LOST', `${kept()} of ${had} | sound is`, await run(SOUND), '|', phone.load());
+    say('after a reload: ready after', s(ready[0]), '-', kept() === had ? 'kept' : 'LOST', `${kept()} of ${had} | sound is`, await run(SOUND), '|', phone.load(), '| files asked for:', asked.join(' '));
     await wait(1000);
     for (const n of ['first', 'second', 'third']) await tapPet(`the ${n} tap`);
     await picture('2-upright');
+    say('letters in the top line:', await run(TEXT));
     const speed = await until('the speed', 60, () => printed('[frames]')[0]).catch(() => null);
     say(speed ? speed[2] : 'no word about the speed', '|', phone.load());
   },
@@ -186,6 +205,7 @@ const parts = {
       say(`held ${to}:`, JSON.stringify(await run(LOOK)));
       await tapPet('a tap there');
       await picture('4-held-' + to);
+      say('letters in the top line:', await run(TEXT));
     }
   },
 
@@ -216,6 +236,17 @@ const parts = {
   async letters() {
     const found = await run(`return (${fs.readFileSync(path.join(__dirname, 'letters.js'), 'utf8').replace(/^\/\/.*\n/gm, '')})(test.real)`, 60);
     say('letters that can be seen, of 12:', Object.entries(found).map(([how, n]) => `\n          ${how}: ${n}`).join(''));
+  },
+
+  async helps() {
+    for (const help of ['none', 'flush-after-big', 'finish-after-big', 'flush-before-big', 'big-as-texImage', 'no-big', 'flush-after-each', 'finish-before-draw', 'again-next-frame', 'finish-after-frame']) {
+      const before = loads.length;
+      await run(`setTimeout(() => location.replace('/?help=${help}'), 100)`);
+      await fresh(before, 60);
+      await wait(700);
+      say('help', help + ':', await run(TEXT), 'letters |', await run('return JSON.stringify(test.helped)'));
+      if (help === 'none' || help === 'flush-after-big') await picture('6-help-' + help);
+    }
   },
 
   // Safari is ended about a second after a tap, without a goodbye. The tap after that is the cleanest
