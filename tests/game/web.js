@@ -10,6 +10,8 @@
 // close   an older tab that never had a pet is closed, and another one tapped: the pet stays
 // keys    an older tab hears no keys, and closing it changes nothing
 // asleep  an older tab that never heard of the newer one, as on a phone that had put it to sleep
+// readonly the browser lets the page read its marks but not write them: the only tab there is isn't locked out
+// nomarks the browser keeps no marks at all: an older tab still hears of the newer one, and brings nothing old back
 // clock   the clock was a day ahead for one visit: later saves arrive all the same
 // full    the browser refuses to store: the player hears of it, and it is made up for
 // early   the page is left before its files have arrived: that deletes nothing
@@ -241,6 +243,8 @@ const stored = (b) => b.run(`const { name } = (await indexedDB.databases()).find
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const told = async (b, start, since) => (await b.lines(since)).map((l) => l[1]).filter((l) => l.startsWith(start)).join(', ');
 const close = async (b) => { b.send('Page.close').catch(() => {}); await wait(1500); };
+// What a resting tab says; nothing when the game is on.
+const resting = (b) => b.run('const n = document.getElementById("note"); return n.hidden ? "" : n.textContent');
 // Runs in every page that this tab opens from now on, before the page itself; gives what takes it out again.
 const before = async (b, source) => {
   const { result } = await b.send('Page.addScriptToEvaluateOnNewDocument', { source });
@@ -434,6 +438,50 @@ const jobs = {
     must(same(await stored(two), had), 'and leaves the storage alone');
     await one.kill();
     await comes_back(profile, 5);
+  },
+
+  async readonly(profile) {
+    const one = await browser(profile);
+    await one.visit(30);
+    await one.listen('adopt', 1000);
+    const refuses = 'Storage.prototype.setItem = function () { throw new DOMException("no room", "QuotaExceededError"); };';
+    await before(one, refuses);
+    for (const visit of ['the first', 'the second']) {
+      await one.visit(30);
+      await wait(400);
+      must(!await resting(one), visit + ' visit without a mark of its own: the game is on');
+    }
+    await one.listen('feed', 900);
+    const two = await one.another();
+    await before(two, refuses);
+    await two.front();
+    await two.visit(30);
+    await wait(400);
+    must(!await resting(two) && /another tab/.test(await resting(one)), 'a second tab has the home, and the first says: ' + await resting(one));
+    await two.listen('play', 900);
+    await one.kill();
+    await comes_back(profile, 4);
+  },
+
+  async nomarks(profile) {
+    const none = 'Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } });';
+    const one = await browser(profile);
+    await before(one, none);
+    await one.visit(30);
+    await one.listen('adopt', 1000);
+    const two = await one.another();
+    await before(two, none);
+    await two.front();
+    await two.visit(30);
+    for (const deed of ['feed', 'play', 'nap', 'wash']) await two.listen(deed, 700);
+    const had = await stored(two);
+    await one.front();
+    await wait(300);
+    must(/another tab/.test(await resting(one)), 'the older tab says: ' + (await resting(one) || 'nothing'));
+    await close(one);
+    must(same(await stored(two), had), 'closing it leaves the storage alone');
+    await one.kill();
+    await comes_back(profile, 6);
   },
 
   async clock(profile) {

@@ -110,34 +110,92 @@ return function(numbers, plain, pet)
     return true
   end
 
-  local function meet(one, other)
-    for home in string.gmatch(one, "[^+]+") do
-      if string.find("+" .. other .. "+", "+" .. home .. "+", 1, true) then return true end
+  -- The most that debts without a home in common add up to: with the one that stands in the way of most others,
+  -- or without it.
+  local function most(debts)
+    local all, worst, ways = 0, nil, 0
+    for _, one in ipairs(debts) do
+      all = plain.add(all, one.coins)
+      local count = 0
+      for _, other in ipairs(debts) do if one.meets[other] then count = count + 1 end end
+      if count > ways then worst, ways = one, count end
     end
-    return false
+    if not worst then return all end
+    local rest, apart = {}, {}
+    for _, one in ipairs(debts) do
+      if one ~= worst then
+        rest[#rest + 1] = one
+        if not worst.meets[one] then apart[#apart + 1] = one end
+      end
+    end
+    return math.max(plain.add(worst.coins, most(apart)), most(rest))
   end
 
-  -- The most that debts without a home in common add up to: `groups` lists whose debts to look at.
-  local function most(debts, groups)
-    local first = groups[1]
-    if not first then return 0 end
-    local rest, apart = {}, {}
-    for i = 2, #groups do
-      rest[#rest + 1] = groups[i]
-      if not meet(first, groups[i]) then apart[#apart + 1] = groups[i] end
+  -- Never less than `most`, and quick: of all debts with the same first home only the largest counts, since
+  -- `most` can't take two of them either.
+  local function at_most(debts)
+    local largest, all = {}, 0
+    for _, one in ipairs(debts) do
+      local first = one.homes[1]
+      for _, home in ipairs(one.homes) do if plain.before(home, first) then first = home end end
+      largest[first] = math.max(largest[first] or 0, one.coins)
     end
-    local with = plain.add(debts[first], most(debts, apart))
-    if #apart == #rest then return with end
-    return math.max(with, most(debts, rest))
+    for _, coins in pairs(largest) do all = plain.add(all, coins) end
+    return all
   end
+
+  -- `most` takes longer and longer the more debts hang together. Four homes can't have more than 15. For more
+  -- than this many, as in a save made to freeze whoever opens it, `at_most` has to do: a few coins too many,
+  -- and never one too few. Debts only get more, so a home never comes back from there and loses coins.
+  local TRIED = 16
 
   -- What is forgiven altogether.
   function household.forgiven(debts)
-    local groups = {}
-    for _, group in ipairs(plain.keys(debts)) do
-      if debts[group] > 0 then groups[#groups + 1] = group end
+    local list, living = {}, {} -- `living`: the debts that each home is in
+    for group, coins in pairs(debts) do
+      if coins > 0 then
+        local one = { coins = coins, homes = {}, meets = {} }
+        list[#list + 1] = one
+        for home in string.gmatch(group, "[^+]+") do
+          one.homes[#one.homes + 1] = home
+          local there = living[home] or {}
+          living[home] = there
+          if there[#there] ~= one then there[#there + 1] = one end
+        end
+      end
     end
-    return most(debts, groups)
+    local all, seen = 0, {}
+    for _, first in ipairs(list) do
+      if not seen[first] then
+        seen[first] = true
+        local together, homes, at = { first }, {}, 1 -- all debts that hang together with this one
+        while together[at] do
+          for _, home in ipairs(together[at].homes) do
+            if not homes[home] then
+              homes[home] = true
+              for _, other in ipairs(living[home]) do
+                if not seen[other] then
+                  seen[other] = true
+                  together[#together + 1] = other
+                end
+              end
+            end
+          end
+          at = at + 1
+        end
+        if #together > TRIED then
+          all = plain.add(all, at_most(together))
+        else
+          for home in pairs(homes) do
+            for _, one in ipairs(living[home]) do
+              for _, other in ipairs(living[home]) do if one ~= other then one.meets[other] = true end end
+            end
+          end
+          all = plain.add(all, most(together))
+        end
+      end
+    end
+    return all
   end
 
   local function everyone(debts)
@@ -190,7 +248,7 @@ return function(numbers, plain, pet)
     local debt = sum(mine, "spent") - sum(mine, "earned")
     if debt > mine.forgiven then
       mine.debts[everyone(mine.debts)] = debt
-      mine.forgiven = debt
+      mine.forgiven = household.forgiven(mine.debts) -- as whoever opens the save will find it
     end
     return notes
   end

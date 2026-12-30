@@ -59,7 +59,7 @@ No word stands anywhere but in `content/words/`; a test looks for strays. The we
 Each deed is on the disk before the next picture.
 
 - **Two files in turn,** so the newest good copy is never written over, and a third that is renewed once a day. What was written is read back.
-- **A damaged copy** gives way to the one before, with a word to the player and a new hand. If no copy is left, they are all kept in `home-broken.txt` before anything is written over them, and no later loss takes that place.
+- **A damaged copy** gives way to the one before, with a word to the player and a new hand, which is on the disk before the home is saved again. If no copy is left, or the broken ones hold a pet that the opened one lacks, they are kept in `home-broken.txt` before anything is written over them. No later loss takes that place: it goes to `home-broken-2.txt`.
 - **A save that isn't ours to change** gets a notice, and nothing is written. That is a newer game's, or one that isn't damaged and still can't be read: a mistake of ours, which an update can put right. So that there is never such a one, a home is only written if `core.save.read` can read it.
 - **A failed write** is told to the player, and the next deed brings everything.
 - **Two windows with the same home:** the later one notices that the save has moved on, and opens it before it writes.
@@ -93,7 +93,7 @@ Effects and music have a volume of their own. Music is off until the player turn
 
 The page also wakes the sound at the first tap and is silent while hidden.
 
-**Saves on the web:** love.js has the files in memory. The page has them copied into the browser's storage after each deed, and asks the browser not to throw them away. If the browser refuses, a message stays until a later try succeeds, every 5 seconds or with the next deed. The newest tab has the home. An older one rests: it says so, hears no keys and copies nothing, not even while it closes. What love.js did wrong by itself, and what our copy does instead, stands with `KEEPING` in `tools/game.js`.
+**Saves on the web:** love.js has the files in memory. The page has them copied into the browser's storage after each deed, and asks the browser not to throw them away. If the browser refuses, a message stays until a later try succeeds, every 5 seconds or with the next deed. The newest tab has the home. An older one rests: it says so, hears no keys and copies nothing, not even while it closes. It knows by a mark in `localStorage`. A tab that can't write its mark tells the others through a `BroadcastChannel`, and takes the mark it found at its start for an old one. What love.js did wrong by itself, and what our copy does instead, stands with `KEEPING` in `tools/game.js`.
 
 What the iPhone's Safari needs beyond that is taken over from the engine test: letters with four bytes a point, and the engine fetched by the page's own script ([web lessons](../lessons/web.md)). The game itself hasn't run in Apple's simulator yet.
 
