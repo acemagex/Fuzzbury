@@ -41,7 +41,7 @@ return {
 
   save_older = "the last save was damaged. this is the one before it.",
   save_lost = "the save could not be read. it is kept, in case it can be repaired.",
-  save_failed = "this could not be saved. is the disk full?", -- the web page says this one, too
+  save_failed = "this isn't saved yet. if that stays, the disk may be full.", -- the web page says this one, too
   save_newer = "a newer fuzzbury saved this home. please update the game. nothing was changed.",
   save_unknown = "this fuzzbury can't read your home. an update should help. nothing was changed.",
 

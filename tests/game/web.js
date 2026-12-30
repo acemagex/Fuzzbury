@@ -666,7 +666,7 @@ const jobs = {
     await b.visit(30);
     await b.run('window.put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = () => { throw new DOMException("no room", "QuotaExceededError"); }');
     await b.listen('adopt', 1000);
-    must(/could not be saved/.test(await trouble()), 'the browser refuses, and the player hears: ' + (await trouble() || 'nothing'));
+    must(/isn't saved yet/.test(await trouble()), 'the browser refuses, and the player hears: ' + (await trouble() || 'nothing'));
     await b.picture('10-not-saved');
     await b.run('IDBObjectStore.prototype.put = window.put');
     must(await gone(8) && /name /.test((await stored(b))['home-a.txt'] || ''), 'there is room again: it is stored without another deed');
@@ -678,7 +678,7 @@ const jobs = {
       return ask;
     }`);
     await b.listen('feed', 1000);
-    must(/could not be saved/.test(await trouble()), 'the browser takes it back, and the player hears: ' + (await trouble() || 'nothing'));
+    must(/isn't saved yet/.test(await trouble()), 'the browser takes it back, and the player hears: ' + (await trouble() || 'nothing'));
     await b.run('IDBObjectStore.prototype.put = window.put');
     await b.listen('play', 800);
     must(!await trouble(), 'the next deed is stored, and the message goes');

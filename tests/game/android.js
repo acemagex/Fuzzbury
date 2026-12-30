@@ -57,8 +57,9 @@ function picture(name) {
 function part(name, todo) {
   const began = Date.now();
   try {
-    result.parts[name] = todo();
-    console.log(`ok     ${name} (${((Date.now() - began) / 1000).toFixed(0)} s)`, JSON.stringify(result.parts[name]));
+    const found = result.parts[name] = todo();
+    const how = /^could not be tried/.test(found) ? 'NOT TRIED' : 'ok    ';
+    console.log(`${how} ${name} (${((Date.now() - began) / 1000).toFixed(0)} s)`, JSON.stringify(found));
     return true;
   } catch (e) {
     result.problems.push(`${name}: ${e.message}`);
