@@ -575,6 +575,7 @@ const jobs = {
   async cloud(profile) {
     const deeds = (files) => Math.max(0, ...['home-a.txt', 'home-b.txt'].map((name) => [...(files[name] || '').matchAll(/^hand \S+ deeds (\d+)$/gm)].reduce((all, m) => all + Number(m[1]), 0)));
     const b = await browser(profile);
+    const note = (files) => (files['cloud.txt'] || '').split('\n')[0]; // below it is a home
     await b.visit(30, '?cloud');
     await b.tap('adopt');
     await b.until('[sendable] 1', 10);
@@ -585,8 +586,8 @@ const jobs = {
       await b.tap('pet');
       const saved = (await b.until('[save] ' + (had + 1), 10, at))[0], sendable = (await b.until('[sendable] ' + (had + 1), 10, at))[0];
       const files = await stored(eye);
-      must(deeds(files) === had + 1 && files['cloud.txt'].endsWith(` ${had + 1}\n`) && sendable - saved > ms * 0.5,
-        `the browser busy for ${ms} ms: saved, and sendable ${Math.round(sendable - saved)} ms later, when ${deeds(files)} deeds and the note "${files['cloud.txt'].trim()}" are stored`);
+      must(deeds(files) === had + 1 && note(files).endsWith(` ${had + 1}`) && sendable - saved > ms * 0.5,
+        `the browser busy for ${ms} ms: saved, and sendable ${Math.round(sendable - saved)} ms later, when ${deeds(files)} deeds and the note "${note(files)}" are stored`);
     }
     await b.tap('radio');
     await wait(500);

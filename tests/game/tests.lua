@@ -42,6 +42,11 @@ return function(t)
     for name, text in pairs(disk.files) do files[name] = text end
     return files
   end
+  local function on_disk(files)
+    local disk = t.stand_ins.disk()
+    disk.files = files_of({ files = files })
+    return disk
+  end
   local ALL = { SLOTS[1], SLOTS[2], "home-day.txt" }
   local function has_text(seen, text)
     for _, one in ipairs(seen.texts) do if one.text:find(text, 1, true) then return true end end
@@ -346,14 +351,18 @@ return function(t)
     local disk = t.stand_ins.disk()
     local game = adopt({ disk = disk })
     for _ = 1, 3 do game.tap("pet") end
-    disk.files[newest(disk)] = "rubbish"
+    local bad, good = newest(disk)
+    disk.files[bad] = "rubbish"
     local old, before = disk.files["hand.txt"], files_of(disk)
     disk.refuses = "hand"
     local again = start({ disk = disk })
     yes(again.has_said("[home] older"), "one copy was damaged")
     again.tap("pet")
     yes(again.has_said("[save failed]") and again.app.news, "the player hears that it isn't saved")
-    for _, name in ipairs(ALL) do same(disk.files[name], before[name], name) end
+    -- The broken copy has given way to one where the deeds are under the new label. The others stay, and the new deed
+    -- isn't on the disk before the label.
+    for _, name in ipairs({ good, "home-day.txt" }) do same(disk.files[name], before[name], name) end
+    same(core.household.changes(start({ disk = on_disk(disk.files) }).app.household), 3, "the deeds on the disk")
     disk.refuses = nil
     again.tap("pet")
     local third = start({ disk = disk })
@@ -571,11 +580,6 @@ return function(t)
     one.disk.write = write
     return not fine
   end
-  local function on_disk(files)
-    local disk = t.stand_ins.disk()
-    disk.files = files_of({ files = files })
-    return disk
-  end
 
   test("a folder comes back from a backup: every deed counts, in the cloud and on each device", function()
     for offline = 0, 3 do -- so many times the game is opened and closed again before it gets a connection
@@ -663,6 +667,16 @@ return function(t)
     end
   end)
 
+  test("an older copy with nothing that has to go under the new label: nothing is written before the label is", function()
+    local one = device(t.stand_ins.cloud()).adopt().earn(20).talk()
+    one.disk.files[newest(one.disk)] = "rubbish"
+    local before = files_of(one.disk)
+    one.disk.refuses = "hand"
+    same(one.start().state, "older", "the start")
+    yes(not pcall(one.earn, 5), "it isn't saved")
+    for _, name in ipairs(ALL) do same(one.disk.files[name], before[name], name) end
+  end)
+
   test("two windows: one hears that the other has sent something", function()
     for _, first in ipairs({ "talks", "earns" }) do
       for alone = 1, 2 do -- starts without a connection before that
@@ -677,6 +691,14 @@ return function(t)
         same(two.hands(), 1, "labels after " .. alone .. " starts alone, when the other window first " .. first)
       end
     end
+    -- The answer comes when the other window has sent more.
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud).adopt().earn(20).talk().earn(5)
+    yes(cloud.put(one.saving.sendable(one.clock)), "it goes out")
+    local late, two = cloud.number, device(cloud, one.disk).talk().earn(5).talk()
+    one.saving.stored(late)
+    all_have(cloud, 30, 4, two)
+    same(two.hands(), 1, "labels after an answer that came late")
   end)
 
   test("a folder is copied to a second PC, and that has sent more than the first one, where the game still runs", function()
@@ -685,6 +707,94 @@ return function(t)
     local two = device(cloud, on_disk(one.disk.files)).earn(3).earn(3).talk()
     one.earn(10).talk()
     all_have(cloud, 41, 6, one, two)
+  end)
+
+  test("two PCs with one copied folder, used by turns: every deed counts", function()
+    for _, copied in ipairs({ "while the game is closed", "while it is open on the first PC", "and the last question gets no further",
+      "and the last deeds come while a save is under way" }) do
+      for starts = 1, 2 do
+        local cloud = t.stand_ins.cloud()
+        local one = device(cloud).adopt().earn(20).talk()
+        local two = device(cloud, on_disk(one.disk.files))
+        if copied ~= "while it is open on the first PC" then one.start() end
+        one.talk()
+        if copied == "and the last deeds come while a save is under way" then
+          yes(one.saving.arrived(one.home, cloud.text, cloud.number, one.clock) and one.saving.sendable(one.clock), "it sends")
+          one.earn(5).earn(5)
+          one.saving.stored(cloud.number)
+        else one.earn(5).earn(5) end -- its connection is gone; then it is closed
+        if starts == 2 then one.start().earn(5) end
+        if copied == "and the last question gets no further" then
+          one.start()
+          yes(one.saving.arrived(one.home, cloud.text, cloud.number, one.clock), "it hears of the cloud, and can't send")
+        end
+        two.talk()
+        for _ = 1, 3 do two.earn(7).talk() end -- closed, too
+        all_have(cloud, 46 + 5 * starts, 6 + starts, one, two)
+      end
+    end
+  end)
+
+  test("a backup from after an evening with a connection: nothing counts twice", function()
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud).adopt().earn(20).talk()
+    for _ = 1, 3 do
+      one.earn(5)
+      yes(cloud.put(one.saving.sendable(one.clock)), "it goes out at once")
+      one.saving.stored(cloud.number)
+    end
+    local backup = files_of(one.disk) -- it was closed right after the last answer
+    one.start().earn(30).talk() -- the cloud has 65
+    one.disk.files = backup
+    one.start().earn(1).start().earn(1)
+    all_have(cloud, 67, 8, one)
+    -- Or before the last answer. Then the next question tells the same.
+    one.earn(5)
+    yes(cloud.put(one.saving.sendable(one.clock)), "it goes out, and no answer comes")
+    one.start().talk()
+    backup = files_of(one.disk)
+    one.start().earn(30).talk()
+    one.disk.files = backup
+    one.start().earn(1)
+    all_have(cloud, 103, 11, one)
+  end)
+
+  test("only the save comes back, and the note says that more went out than the cloud has answered for", function()
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud).adopt().earn(20).talk()
+    local backup = files_of(one.disk)
+    one.earn(30)
+    yes(cloud.put(one.saving.sendable(one.clock)), "it goes out, and no answer comes")
+    for _, name in ipairs(ALL) do one.disk.files[name] = backup[name] end
+    one.start().earn(1)
+    all_have(cloud, 51, 4, one)
+  end)
+
+  test("one write of cloud.txt goes wrong after only the save came back: every deed counts", function()
+    for _, how in ipairs({ "refused", "emptied", "half", "it arrives all the same" }) do
+      for starts = 0, 1 do
+        local cloud = t.stand_ins.cloud()
+        local one = device(cloud).adopt().earn(20).talk()
+        local backup = files_of(one.disk)
+        one.start().earn(30).earn(30).earn(30).talk() -- the cloud has 110
+        for _, name in ipairs(ALL) do one.disk.files[name] = backup[name] end
+        one.start()
+        local write, wrong = one.disk.write, 0
+        one.disk.write = function(name, text)
+          if name ~= "cloud.txt" or wrong > 0 then return write(name, text) end
+          wrong = wrong + 1
+          if how ~= "refused" then
+            one.disk.files[name] = how == "emptied" and "" or how == "half" and text:sub(1, math.floor(#text / 2)) or text
+          end
+          return nil, "no space left"
+        end
+        for _ = 1, 4 do one.earn(1) end
+        same(wrong, 1, how .. ": writes that went wrong")
+        if starts == 0 then one.talk() end
+        local fine, why = pcall(all_have, cloud, 114, 9, one)
+        if not fine then error(how .. ": " .. why) end
+      end
+    end
   end)
 
   test("a note from another line of the same label: no coins below 0, and every home is saved", function()
@@ -786,7 +896,11 @@ return function(t)
         end
       end
       one.start().earn(3)
-      local fine, why = pcall(all_have, cloud, 130 - lost, lost > 0 and 4 or 5, one)
+      local coins, deeds = 130 - lost, lost > 0 and 4 or 5
+      -- The note is from before the 7 went out. Two deeds since then, and one more in the cloud: that looks just like a
+      -- folder that came back and went on, so all since then moves to a new label, and the 7 count twice.
+      if back == "its own files" or back == "the note" then coins, deeds = coins + 7, deeds + 1 end
+      local fine, why = pcall(all_have, cloud, coins, deeds, one)
       if not fine then error(back .. ": " .. why) end
     end
   end)
@@ -814,7 +928,7 @@ return function(t)
     for how, damage in pairs(DAMAGES) do
       local cloud = t.stand_ins.cloud()
       local one = device(cloud).adopt().earn(20).talk()
-      yes(one.disk.files["cloud.txt"]:find("^sent %w+ 2\n$"), "the note: " .. one.disk.files["cloud.txt"])
+      yes(one.disk.files["cloud.txt"]:find("^sent %w+ 2\nfuzzbury "), "the note: " .. one.disk.files["cloud.txt"])
       one.disk.files["cloud.txt"] = damage(one.disk.files["cloud.txt"])
       for _ = 1, 3 do one.start().earn(5) end
       for _ = 1, 3 do one.start().talk().earn(1).talk() end
@@ -870,6 +984,22 @@ return function(t)
     one.start().earn(3)
     all_have(cloud, 32, 5, one, two)
     same(one.hands(), 2, "labels: nobody had forgotten anything")
+    -- The answer comes after the home was opened anew, as when another window has saved.
+    one.start().talk().earn(4)
+    cloud.put(one.saving.sendable(one.clock))
+    one.home, one.asked = one.saving.open(one.clock), false
+    one.saving.stored(cloud.number)
+    same(one.saving.sendable(one.clock), nil, "what may be sent before the cloud was asked again")
+    one.earn(1).talk()
+    -- The answer comes after the cloud was asked again, and somebody else has sent something in between.
+    one.earn(1)
+    cloud.put(one.saving.sendable(one.clock))
+    local late = cloud.number
+    two.start().earn(1).talk()
+    yes(one.saving.arrived(one.home, cloud.text, cloud.number, one.clock), "it asks again")
+    one.saving.stored(late)
+    same(select(2, one.saving.sendable(one.clock)), cloud.number, "the number of the cloud's save that is in ours")
+    all_have(cloud, 39, 9, one, two)
   end)
 
   test("no room for what the cloud has: the home without it never takes its place there", function()
