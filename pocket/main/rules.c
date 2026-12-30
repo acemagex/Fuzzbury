@@ -87,4 +87,17 @@ int rules_step(int32_t now)
     return !lua_isnil(lua, -1);
 }
 
-int rules_kilobytes(void) { return lua_gc(lua, LUA_GCCOUNT); }
+look_t rules_look(void)
+{
+    look_t look;
+    char *parts[] = { look.species, look.coat, look.age, look.mood };
+    call("look", 0, 4);
+    for (int i = 0; i < 4; i++) snprintf(parts[i], sizeof(look.mood), "%s", lua_tostring(lua, i - 4));
+    return look;
+}
+
+int rules_kilobytes(void)
+{
+    lua_gc(lua, LUA_GCCOLLECT);
+    return lua_gc(lua, LUA_GCCOUNT);
+}

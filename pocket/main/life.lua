@@ -24,6 +24,10 @@ function life.step(now)
   return core.pet.step(pet, now, chance)
 end
 
+function life.look()
+  return pet.species, pet.coat, core.pet.age(pet), core.pet.mood(pet)
+end
+
 local function tell(when)
   local levels = {}
   for i, need in ipairs(core.pet.needs) do

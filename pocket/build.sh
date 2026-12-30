@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds the player and tries it in the emulator. Runs in Espressif's image, on GitHub's machine:
-# .github/workflows/pocket.yml starts it. Everything it makes goes into build/pocket/.
+# Builds the player for two boards and tries it in the emulator. Runs in Espressif's image, on GitHub's
+# machine: .github/workflows/pocket.yml starts it, after `node tools/art.js pack`.
+# Everything it makes goes into build/pocket/.
 set -euo pipefail
 cd "$(dirname "$0")"
 out=$(realpath ..)/build/pocket
@@ -14,34 +15,44 @@ build() {
   echo "::endgroup::"
 }
 
-# emulate <board>: until the program says END, at most 10 minutes
+# emulate <board>: until the player says that life goes on, or it breaks; at most 6 minutes
 emulate() {
-  local log=$out/$1.log
+  local log=$out/$1.log flash=$out/$1.flash
   rm -f "$log"
-  cp "$out/$1-log.bin" "$out/flash.bin"
-  truncate -s 16M "$out/flash.bin"
+  cp "$out/$1-log.bin" "$flash"
+  truncate -s 16M "$flash"
   qemu-system-xtensa -M esp32s3 -m 8M -global driver=ssi_psram,property=is_octal,value=true \
     -global driver=timer.esp32s3.timg,property=wdt_disable,value=true \
-    -drive "file=$out/flash.bin,if=mtd,format=raw" -display none -monitor none -serial "file:$log" &
+    -drive "file=$flash,if=mtd,format=raw" -display none -monitor none -serial "file:$log" &
   local qemu=$!
-  for _ in $(seq 600); do
-    if grep -qE '^(END|LUA STOPPED|abort|Guru)|Rebooting' "$log" 2>/dev/null; then break; fi
+  for _ in $(seq 360); do
+    if grep -qE '^(LIFE|LUA STOPPED|ART STOPPED|abort|Guru)|Rebooting' "$log" 2>/dev/null; then break; fi
     kill -0 $qemu 2>/dev/null || break
     sleep 1
   done
   kill $qemu 2>/dev/null || true
   wait $qemu 2>/dev/null || true
-  rm "$out/flash.bin"
-  grep -vE '^(=|[0-9a-f]+:[0-9a-f]{4}( |.?$))' "$log" # all but the picture
-  grep -q '^END' "$log"
+  rm "$flash"
+  grep -q '^TESTS 0 failed' "$log" || [ "$2" = OFF ]
+  grep -q '^LIFE' "$log"
 }
 
+# The emulator works while the next one is built.
 build 1.8 log ON
-emulate 1.8
+emulate 1.8 ON & first=$!
 build 1.75 log OFF
-emulate 1.75
+emulate 1.75 OFF & second=$!
 build 1.8 amoled OFF
 idf.py -B "$out/work" size
 idf.py -B "$out/work" size-components
 build 1.75 amoled OFF
+
+failed=0
+wait $first || failed=1
+wait $second || failed=1
+for board in 1.8 1.75; do
+  echo "===== $board in the emulator"
+  tr -d '\r' < "$out/$board.log" | grep -vE '^(=|[0-9a-f]+:[0-9a-f]{4}( .*)?|story: .*)$'
+done
 ls -l "$out"
+exit $failed

@@ -25,8 +25,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Fetch Espressif's tools
         run: df -h / && docker pull -q "$IMAGE" && df -h /
+      - name: Pack the drawings
+        run: node tools/art.js pack && mkdir -p build/pocket
       - name: Build, and run in the emulator
         run: docker run --rm -v "$PWD:/fuzzbury" -w /fuzzbury "$IMAGE" bash pocket/build.sh
+      - name: Make pictures of what the screens would show
+        run: for b in 1.8 1.75; do node pocket/picture.js build/pocket/$b.log build/pocket/$b.png; done
       - name: Keep what came out
         if: always()
         uses: actions/upload-artifact@v7
@@ -35,6 +39,7 @@ jobs:
           path: |
             build/pocket/*.bin
             build/pocket/*.log
+            build/pocket/*.png
             build/pocket/sdkconfig
             pocket/dependencies.lock
           retention-days: 14

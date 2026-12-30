@@ -18,7 +18,7 @@ if(CORE_TESTS)
 endif()
 
 idf_component_register(
-  SRCS main.c board.c draw.c rules.c screen_${SCREEN}.c
+  SRCS main.c art.c board.c rules.c screen_${SCREEN}.c
   EMBED_TXTFILES ${texts}
   REQUIRES esp_lcd esp_driver_spi esp_driver_i2c esp_driver_gpio esp_psram esp_timer esp_hw_support heap)
 
@@ -34,6 +34,24 @@ foreach(text ${texts})
 endforeach()
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/texts.h
   "${names}static const struct { const char *path, *text; } texts[] = {\n${rows}};\n")
+
+# The same for the packed drawings, for art.c. They stay in the storage and are read there.
+file(GLOB_RECURSE drawings ${repo}/build/pack/pocket/*.bin)
+if(NOT drawings)
+  message(FATAL_ERROR "There are no packed drawings: run node tools/art.js pack first")
+endif()
+set(names "")
+set(rows "")
+foreach(drawing ${drawings})
+  file(RELATIVE_PATH path ${repo}/build/pack/pocket ${drawing})
+  string(REGEX REPLACE "\\.bin$" "" path ${path})
+  string(MAKE_C_IDENTIFIER "drawing_${path}" id)
+  target_add_binary_data(${COMPONENT_LIB} ${drawing} BINARY RENAME_TO ${id} ALIGN 4)
+  string(APPEND names "extern const uint8_t ${id}[];\n")
+  string(APPEND rows "  { \"${path}\", ${id} },\n")
+endforeach()
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/drawings.h
+  "${names}static const struct { const char *path; const uint8_t *data; } drawings[] = {\n${rows}};\n")
 
 target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(${COMPONENT_LIB} PRIVATE BOARD="${BOARD}")
