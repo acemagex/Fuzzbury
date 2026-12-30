@@ -3,7 +3,7 @@ title: Pocket Boards
 summary: The game on small Waveshare touch boards (ESP32-S3), which models, what they share, and how the game gets there.
 kind: spec
 status: draft
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Pocket boards
@@ -46,7 +46,7 @@ LÖVE can't run here. A small player of our own, `pocket/`, written in C, shows 
 ## For the player
 
 - **Installing from our web page:** plug it in, choose the model from a picture, press a button. [ESP Web Tools](https://esphome.github.io/esp-web-tools/) does this in Firefox, Chrome, Edge and Chrome on Android, not on an iPhone, and can set up the Wi-Fi too. It sees the chip but not the model, so the page has to ask.
-- **Joining the account:** the board shows a short code, which the player confirms in the game on another device. Nobody types a name or a home key on a tiny screen.
+- **Joining the account:** the board shows a short code, which the player confirms in the game on another device ([Accounts](accounts.md)). Nobody types a name or a home key on a tiny screen.
 - **The supporter popup** works as on the Raspberry Pi: no store is involved.
 
 ## Mind

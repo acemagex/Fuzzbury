@@ -3,7 +3,7 @@ title: Architecture
 summary: The parts of the game, the one rule between them, and how to use the rules in core/.
 kind: spec
 status: draft
-updated: 2026-12-29
+updated: 2026-12-30
 covers:
   - core/
   - tests/core/
@@ -59,7 +59,7 @@ local text = core.save.write(h)
 
 ## Saves and accounts
 
-- The game always plays offline. The cloud only keeps devices in step.
+- The game always plays offline. The cloud only keeps devices in step. How it does that, how a device joins, and what becomes of old `hand` labels: [Accounts](accounts.md).
 - **Two devices that changed the same pet** are merged by `household.merge`. Neither silently wins, and it doesn't matter who merges first, or how often.
 
 | What | Rule |
@@ -83,5 +83,5 @@ local text = core.save.write(h)
 
 ## Open questions
 
-- Where the server part runs: the name filter, friend requests and supporter codes. It has to cost nothing at first.
+- Where the account server runs: [a draft](../decisions/0003-account-server.md) proposes Cloudflare and waits for the author.
 - How the web version starts fast on a phone. The engine alone takes about 3 seconds on ordinary mobile data ([measured](../decisions/0002-engine.md)), so what the game adds has to arrive bit by bit.

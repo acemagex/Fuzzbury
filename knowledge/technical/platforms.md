@@ -3,7 +3,7 @@ title: Platforms
 summary: What each platform needs, costs and forbids, read in its own rules on 2026-12-29.
 kind: reference
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Platforms
@@ -42,7 +42,7 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 
 - **Apple:** an app with accounts must let people delete theirs inside the app. An app in the Kids category may not link out or sell anything, except behind a gate for parents.
 - **Age groups from the store:** Texas has required this since June 2026, and other states follow in 2027. Apple and Google each have an interface for it. This comes from articles, not from the laws themselves.
-- **Roblox:** no rule was found that allows or forbids linking an account from outside. Its servers can talk to ours, and a code typed on our web page avoids asking for anything there.
+- **Roblox** (read again on 2026-12-30): its servers can talk to ours, and no rule names linking an account by a code. But a game there may not show addresses of web pages, nor send players off Roblox in any other way. So "open Fuzzbury on your phone and type this code" may be too much: **ask Roblox before building it.** Its terms of use refuse to be read by a program. [Standards](https://about.roblox.com/community-standards), "Directing Users Off-Platform"
 
 ## Raspberry Pi
 
