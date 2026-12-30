@@ -61,11 +61,12 @@ After the standard for devices without a keyboard, [RFC 8628](https://www.rfc-ed
 | The player has | What happens |
 |---|---|
 | the home key (30 letters, or its picture) | everything is back |
-| a new phone with the same Google or Apple account | the phone's own backup can bring the home key back; we never see it. [Android](https://developer.android.com/identity/data/autobackup) does it by itself, [Apple](https://support.apple.com/guide/security/secure-keychain-syncing-sec0a319b35f/web) if we mark the key for it. Not tried. |
+| a new phone with the same Google or Apple account | the phone's own backup can bring back the save and the home key; we never see it. [Android](https://developer.android.com/identity/data/autobackup) does it by itself; [Apple](https://support.apple.com/guide/security/secure-keychain-syncing-sec0a319b35f/web) carries the key if we mark it for that. Not tried. |
 | the game on Steam | [Steam Cloud](https://partner.steamgames.com/doc/features/cloud) can carry the home key. Not tried. |
 | none of these | **the pets are gone.** Nobody can tell the owner from a thief, so nobody can help. |
 
-- **Only the home key goes into a backup, never the device's label or its own key.** Two devices with one label lose deeds without a word: 130 and 150 coins became 150 instead of 180 (tried with `core/`). A restored game makes a new label. How each phone is told: [Platforms](platforms.md).
+- **The save and the home key may go into a phone's backup, the device's label and its own key never.** Two devices with one label lose deeds without a word: 130 and 150 coins became 150 instead of 180. A restored game makes a new label, and then it was 180 (both tried with `core/`). How each phone is told: [Platforms](platforms.md#backups).
+- **A player who has no home key gets the pets back that way too.** Friends and the supporter switch lie on the server, so they need the home key.
 - The game says this plainly, and offers the home key when a pet has been around for a day, not at the first start.
 - **It matters most on the web page:** Safari deletes what a page has stored after [seven days of use without a visit](https://webkit.org/tracking-prevention/), unless the page was put on the home screen.
 - A home key that got out can be replaced; the old one stops working.
@@ -74,16 +75,15 @@ After the standard for devices without a keyboard, [RFC 8628](https://www.rfc-ed
 
 | | Pocket board | Roblox |
 |---|---|---|
-| Join | shows the code | shows the code, if Roblox allows it: [Platforms](platforms.md) |
+| Join | shows the code | the other way round: a phone shows the code and the player types it there, if Roblox allows it. [Roblox](roblox.md#one-account) |
 | Type names, enter friend codes, parent's area | no, on another device | no |
 | Visit friends | yes | not at first |
-| Names | as they are | have to pass [Roblox's own filter](https://create.roblox.com/docs/ui/text-filtering) as well, and may come out changed |
+| Names | as they are | pet names have to pass [Roblox's own filter](https://create.roblox.com/docs/ui/text-filtering) as well, and may come out changed; usernames never show there |
 | Its key | anyone who has the board can read it out, so a lost one gets removed | stays with Roblox, for each player; we never get the Roblox name or number |
 | Mind | needs the right time before it can connect, and has to say which program it is: Cloudflare's [browser check](https://developers.cloudflare.com/waf/tools/browser-integrity-check/) is on by default and stops those that don't | only Roblox's machines talk to our server, at most [500 times a minute](https://create.roblox.com/docs/cloud-services/http-service) for each running game. So limits go by key, not by address |
 
 ## Open questions
 
-- **May a phone's backup hold the save too?** The label lies beside the save, not in it, so a restored game would make a new one, and the pets would be back even without a home key. The merge came out right (tried with `core/`).
 - **LÖVE 11.5 can't open a secure connection by itself.** [lua-https](https://github.com/love2d/lua-https) can, but only LÖVE 12 has it built in; for 11.5 it has to be made for each platform. On the web page the browser does it.
 - How does a parent who forgot the PIN get back in, without a child getting in the same way?
 - When two accounts become one, what comes along from the one that goes? Proposed: the supporter switch yes, friends no.

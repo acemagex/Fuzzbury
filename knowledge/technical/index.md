@@ -15,4 +15,5 @@ updated: 2026-12-30
 | [Device label](device-label.md) | touch `hand` in `core/`, or write the privacy page |
 | [Names and friends](names-and-friends.md) | work on the name filter, friend codes, requests or visits |
 | [Pocket boards](pocket-boards.md) | work on the version for small Waveshare touch boards |
+| [Roblox](roblox.md) | work on the Roblox version, or decide how it looks and who may play it |
 | [Platforms](platforms.md) | build for a platform, or need a store's rules, costs or waiting times |

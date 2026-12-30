@@ -31,21 +31,21 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 | Android | $25 once | a new personal account needs a test with 12 people for 14 days |
 | iPhone and iPad | $99 a year | building needs a Mac; an app must be more than a repackaged website |
 | Steam | $100 for each game | 21 days between paying and releasing |
-| Roblox | not looked up | its own version, made in its own editor |
+| [Roblox](roblox.md) | nothing for players of 16 and over; for everyone 1,000 Robux, which come back | its own version; for everyone also an identity card and a test with 100 players |
 
 ## What they say about paying
 
 - **Google Play:** an "ad-free version" is on its list of things that need Google's billing. A tip may go outside only if all of it reaches the creator and it brings nothing digital. [Payments](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en), [its questions and answers](https://support.google.com/googleplay/android-developer/answer/10281818?hl=en)
 - **Apple:** outside the US an app may not lead to other ways of paying. In the US it may, yet a link to Ko-fi was [rejected in October 2026](https://github.com/kolaCZek/TripperDashPlusPlus/pull/185). Something bought elsewhere may work in the app if the app sells it too (3.1.3(b)). Small developers pay 15%. [Guidelines](https://developer.apple.com/app-store/review/guidelines/), [the 15%](https://developer.apple.com/app-store/small-business-program/)
 - **Steam:** purchases in a game go through the Steam Wallet, and games may not live on advertising. Nothing was found about a plain donation link. [Purchases](https://partner.steamgames.com/doc/features/microtransactions), [onboarding](https://partner.steamgames.com/doc/gettingstarted/onboarding)
-- **Roblox:** no selling of in-game extras outside Roblox. A tip jar in Robux is fine if givers get nothing for it. Pointing to products elsewhere counts as advertising. [Standards](https://about.roblox.com/community-standards)
+- **Roblox:** a "pass", paid once in Robux, fits our popup; a tip jar doesn't. [Roblox](roblox.md#the-supporter-popup)
 - **Patreon** keeps 10%, plus the cost of the payment. [Pricing](https://www.patreon.com/pricing). Ko-fi's page couldn't be read.
 
 ## What they say about accounts and children
 
 - **Apple:** an app with accounts must let people delete theirs inside the app. An app in the Kids category may not link out or sell anything, except behind a gate for parents.
 - **Age groups from the store:** Texas has required this since June 2026, and other states follow in 2027. Apple and Google each have an interface for it. This comes from articles, not from the laws themselves.
-- **Roblox** (read again on 2026-12-30): its servers can talk to ours, and no rule names linking an account by a code. But a game there may not show addresses of web pages, nor send players off Roblox in any other way. So "open Fuzzbury on your phone and type this code" may be too much: **ask Roblox before building it.** Its terms of use refuse to be read by a program. [Standards](https://about.roblox.com/community-standards), "Directing Users Off-Platform"
+- **Roblox:** no links, nothing that sends players elsewhere, and the game never learns an age. Whether an account may be linked by a code has to be asked. [Roblox](roblox.md#children)
 
 ## Android
 
@@ -80,10 +80,10 @@ The second can't be added to finished libraries. So for the store the engine has
 
 ## Backups
 
-A backup may bring the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). Read on 2026-12-30, not tried.
+A backup may bring the save and the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). So these two lie in files of their own. Read on 2026-12-30, not tried.
 
-- **Android:** `allowBackup="false"`, as in the test app, isn't enough. On phones of some makers it stops the cloud, but not [copying from phone to phone](https://developer.android.com/about/versions/12/behavior-changes-12). The real app needs [rules](https://developer.android.com/identity/data/autobackup) that name the home key's file alone, once for the cloud and once for copying: a part that is left out means everything. Android 11 and older want a second file of rules.
-- **iPhone:** a backup takes an app's data, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup). Writing a file anew can take the mark away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
+- **Android:** `allowBackup="false"`, as in the test app, isn't enough. On phones of some makers it stops the cloud, but not [copying from phone to phone](https://developer.android.com/about/versions/12/behavior-changes-12). The real app needs [rules](https://developer.android.com/identity/data/autobackup) that name the save and the home key and nothing else, once for the cloud and once for copying: a part that is left out means everything. Android 11 and older want a second file of rules.
+- **iPhone:** a backup takes an app's data, so the save too, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup): the label and the device's own key get that mark. Writing a file anew can take it away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
 - **Steam Cloud** takes the files that [we name](https://partner.steamgames.com/doc/features/cloud).
 
 ## Raspberry Pi
