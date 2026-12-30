@@ -108,6 +108,7 @@ main() {
   say "" "Done!"
   if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
     say "Fuzzbury is opening now. Next time you find it on the desktop, and in the menu under Games."
+    trap '' HUP # a terminal that closes this very moment must not take the game along
     setsid "$program/fuzzbury" > /dev/null 2>&1 < /dev/null &
   elif [ -n "$has_desktop" ]; then
     say "On this computer's own screen you find Fuzzbury on the desktop, and in the menu under Games."

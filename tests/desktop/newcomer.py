@@ -47,7 +47,8 @@ def start(command, log, env):
 def processes(name=None):
     for pid in filter(str.isdigit, os.listdir("/proc")):
         try:
-            if os.stat("/proc/" + pid).st_uid == FRIEND.pw_uid and (not name or open(f"/proc/{pid}/comm").read().strip() == name[:15]):
+            called, state = re.match(r"\d+ \((.*)\) (\S)", open(f"/proc/{pid}/stat").read(), re.S).groups()
+            if os.stat("/proc/" + pid).st_uid == FRIEND.pw_uid and state != "Z" and (not name or called == name[:15]):
                 yield int(pid)
         except OSError:
             pass
@@ -365,6 +366,8 @@ except Exception as problem:
     say("PROBLEM:", repr(problem))
     try:
         picture("problem")
+        print(ask("ps", "-u", "friend", "-o", "pid,stat,etimes,args"))
+        print("the game says:", ask("timeout", "20", HOME + "/.local/bin/fuzzbury", "--mute", "--seconds", "5"))
         print(open(f"{OUT}/session.txt").read()[-3000:])
     except Exception as more:
         say(repr(more))
