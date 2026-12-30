@@ -11,6 +11,7 @@ local app, paint, sound, parts
 local elapsed, drawn_tick = 0, -1
 local on_the_web = love.system.getOS() == "Web"
 local on_android = love.system.getOS() == "Android"
+local on_ios = love.system.getOS() == "iOS"
 
 local function say(format, ...) print(string.format(format, ...)) end
 
@@ -37,6 +38,10 @@ local fitted
 local function fit()
   local w, h = love.graphics.getDimensions()
   local x, y, safe_w, safe_h = love.window.getSafeArea()
+  if on_ios then -- there LÖVE 11.5 answers in points, each of them two or three pixels wide
+    local points = love.window.getNativeDPIScale()
+    x, y, safe_w, safe_h = x * points, y * points, safe_w * points, safe_h * points
+  end
   local now = string.format("%dx%d, free %dx%d at %d,%d", w, h, safe_w, safe_h, x, y)
   if now == fitted then return end
   fitted = now
@@ -51,7 +56,7 @@ function love.load(args)
   if options.size then
     local w, h = string.match(options.size, "^(%d+)x(%d+)$")
     love.window.updateMode(tonumber(w), tonumber(h))
-  elseif not on_the_web then
+  elseif not on_the_web and not on_ios then
     -- On a small screen, such as a Raspberry Pi's of 800x480, the window would reach over the edge.
     local w, h, about = love.window.getMode()
     local screen_w, screen_h = love.window.getDesktopDimensions(about.display)
@@ -70,6 +75,20 @@ function love.load(args)
     read = function(name) return love.filesystem.getInfo(name, "file") and love.filesystem.read(name) or nil end,
     write = love.filesystem.write,
   }
+
+  if on_ios then
+    -- An iPhone's backup takes along whatever isn't marked. These two stay on this device (game/saving.lua), so they
+    -- lie in a folder that the app has marked before the game starts (tools/iphone/main.m).
+    local stays = { ["hand.txt"] = "device/hand.txt", ["cloud.txt"] = "device/cloud.txt" }
+    local read, write = disk.read, disk.write
+    function disk.read(name) return read(stays[name] or name) end
+    function disk.write(name, text)
+      -- The app couldn't make the folder if the phone was full, and without it nothing at all would be saved. One made
+      -- here has no mark until the next start, when the app sets it.
+      if stays[name] then love.filesystem.createDirectory("device") end
+      return write(stays[name] or name, text)
+    end
+  end
 
   if on_the_web then
     -- What is written lies only in memory until the page has put it into the browser's storage. So the page hears
@@ -151,6 +170,7 @@ end
 function love.resize() fit() end
 function love.focus(here) if here then app.back_in_front() end end
 function love.visible(here)
+  say(here and "[here]" or "[away]")
   if here then sound.wake() else sound.rest() end
   app.fresh = true
 end
@@ -160,11 +180,17 @@ end
 function love.run()
   love.load(love.arg.parseGameArguments(arg), arg)
   love.timer.step()
+  local here = true
   return function()
     love.event.pump()
     for name, a, b, c, d, e, f in love.event.poll() do
       if name == "quit" then return a or 0 end
       love.handlers[name](a, b, c, d, e, f)
+    end
+    -- LÖVE 11.5 doesn't tell when an iPhone's player leaves or comes back. It only stops drawing meanwhile.
+    if on_ios and love.graphics.isActive() ~= here then
+      here = not here
+      love.visible(here)
     end
     local dt = love.timer.step()
     love.update(dt)

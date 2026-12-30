@@ -29,7 +29,7 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 | [Windows, Raspberry Pi, Mac](desktop.md) | nothing; opening without a warning costs extra on Windows and Mac | nothing |
 | Pocket boards | nothing, apart from a board to test on | its own version, sharing the rules and the art |
 | Android | $25 once | a new personal account needs a test with 12 people for 14 days |
-| iPhone and iPad | $99 a year | building needs a Mac; an app must be more than a repackaged website |
+| [iPhone and iPad](iphone-app.md) | $99 a year | building needs a Mac; an app must be more than a repackaged website |
 | Steam | $100 for each game | 21 days between paying and releasing |
 | [Roblox](roblox.md) | nothing for players of 16 and over; for everyone 1,000 Robux, which come back | its own version; for everyone also an identity card and a test with 100 players |
 
@@ -72,6 +72,10 @@ The app hasn't run on a real phone yet. From February 2027 Play takes no update 
 
 **Installing without a store:** from 2027 Android wants to know [who made an app](https://developer.android.com/developer-verification), wherever it comes from; four countries began in September 2026. Up to 50 devices are free and need no identity card, more cost $25 once and need one. Apps put on by cable (`adb`) are exempt.
 
+## iPhone and iPad
+
+The app is built on GitHub's Mac and played in Apple's simulator. How, what was tried, and what still stands between it and the store: [its own page](iphone-app.md).
+
 ## Backups
 
 A backup may bring the save and the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). So these two lie in files of their own, and so does what the device has sent to the cloud (`cloud.txt`), which goes with the label.
@@ -80,7 +84,8 @@ A backup may bring the save and the home key to a new phone, never the device's 
   - Tried in the emulator on 2026-12-30 with Android's own backup commands, on Android 11 (cloud) and 16 (cloud, and copying, also with Google's own program for it): the pet was back before the first start, with a new label, and neither the label's file nor `cloud.txt` was ever in the package.
   - Not tried: a real Google account, and two real phones.
   - Open: the newest Android 16 can also [copy to an iPhone](https://developer.android.com/identity/data/autobackup), with a part of its own in the rules. The page doesn't say what happens without one.
-- **iPhone** (read, not tried): a backup takes an app's data, so the save too, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup): the label, `cloud.txt` and the device's own key get that mark. Writing a file anew can take it away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
+- **iPhone:** a backup takes whatever isn't [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup). A file written anew can lose its mark, so the label and `cloud.txt` lie in a marked folder, `device/`; the device's own key belongs there too. The home key goes into the key chain. [Tried](iphone-app.md#what-was-tried) in the simulator, without Apple's own backup.
+  - Open: whether copying straight from one iPhone to another leaves marked files behind. If it doesn't, two phones share one label and lose deeds. **To be settled before [accounts](accounts.md) are built.**
 - **Steam Cloud** takes the files that [we name](https://partner.steamgames.com/doc/features/cloud).
 
 ## Windows, Raspberry Pi and Mac

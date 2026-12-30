@@ -43,6 +43,7 @@ covers:
 
 - Look at the pictures, not only at the numbers. Every number was right while the letters were gone. (2026-12-30)
 - Try a repair at the moment the fault shows. Nine repairs for the letters looked fine, because each was judged before a new letter came. Then rebuild the fault without LÖVE: that showed in one run which pictures it hits. (2026-12-30)
+- Send single taps. Of a double tap by the test tool a busy simulator's Safari can lose the second: three of five went missing, and a letter of the suggested name stayed. (2026-12-30)
 - Safari's console tells only what comes after somebody listens: listen first, then load the page. The line to it lies in another place with Xcode 27 than with 16, so `inspector.py` asks for it in three ways. (2026-12-30)
 - Right after its start a simulator is so busy that a page's first line waited 14 seconds. Take times from a later visit to a new address. (2026-12-30)
 - Safari keeps a page in its memory only while no request of it is open. A test that lets the page wait for orders has to stop that before it leaves (`test.leave` in `report.js`). (2026-12-30)
