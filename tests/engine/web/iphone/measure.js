@@ -35,7 +35,7 @@ const hungry = {}; // a page that waits for its next order
 let orders = 0;
 let asked = []; // the files that the browser fetched
 const scripts = [path.join(__dirname, '..', 'listen.js'), path.join(__dirname, 'report.js'), path.join(__dirname, 'help.js')].map((f) => fs.readFileSync(f, 'utf8'));
-const server = host(site, {
+const extra = {
   page: (text) => text.replace('<head>', () => '<head>' + scripts.map((js) => `<script>${js}</script>`).join('')),
   more(ask, answer) {
     const [what, load] = ask.url.split('?');
@@ -58,7 +58,9 @@ const server = host(site, {
     asked.push(ask.url);
     return false;
   },
-});
+};
+const server = host(site, extra);
+const slow = host(site, { ...extra, speed: 9 });
 
 let page; // the load that is in front now
 async function until(what, seconds, look) {
@@ -228,25 +230,44 @@ const parts = {
     await run(`document.createElement('canvas').getContext('webgl').enable(0x1234)`);
     await wait(2000);
     const lines = await enough();
-    const own = lines.filter((l) => !/: \[(ready|pat|sound|save|frames|size)\b/.test(l));
+    // Neither what the game prints, nor the test's own line to its host, which a reload cuts off.
+    const own = lines.filter((l) => !/: \[(ready|pat|sound|save|frames|size)\b|\/(report|orders)\?/.test(l));
     say(`console: ${lines.length} lines, the start of the game is`, /\[ready\]/.test(lines.join()) ? 'among them' : 'NOT SEEN', ', the provoked complaint is', /INVALID_ENUM/.test(lines.join()) ? 'among them' : 'NOT SEEN',
       '| not printed by the game:', own.map((l) => '\n          ' + l).join('') || 'none');
   },
 
   async letters() {
     const found = await run(`return (${fs.readFileSync(path.join(__dirname, 'letters.js'), 'utf8').replace(/^\/\/.*\n/gm, '')})(test.real)`, 60);
-    say('letters that can be seen, of 12:', Object.entries(found).map(([how, n]) => `\n          ${how}: ${n}`).join(''));
+    say('letters without LÖVE:', Object.entries(found).map(([how, n]) => `\n          ${how}: ${n}`).join(''));
   },
 
   async helps() {
-    for (const help of ['none', 'flush-after-big', 'finish-after-big', 'flush-before-big', 'big-as-texImage', 'no-big', 'flush-after-each', 'finish-before-draw', 'again-next-frame', 'finish-after-frame']) {
+    for (const help of ['none', 'flush', 'whole', 'page']) {
       const before = loads.length;
       await run(`setTimeout(() => location.replace('/?help=${help}'), 100)`);
       await fresh(before, 60);
       await wait(700);
-      say('help', help + ':', await run(TEXT), 'letters |', await run('return JSON.stringify(test.helped)'));
-      if (help === 'none' || help === 'flush-after-big') await picture('6-help-' + help);
+      const first = await run(TEXT);
+      await tapPet('a tap');
+      await wait(1500);
+      say('help', help + ':', first, 'letters after the start,', await run(TEXT), 'after a tap |', await run('return JSON.stringify(test.helped)'));
+      await picture('6-help-' + help);
     }
+  },
+
+  // The first visit over a phone's ordinary line, 9 megabits a second, from an address that Safari has
+  // never seen, so that nothing is kept from before.
+  async slow() {
+    const before = loads.length;
+    asked = [];
+    await phone.open(`http://localhost:${slow.address().port}/`);
+    const ready = await fresh(before, 120);
+    await wait(1000);
+    say('first visit at 9 Mbit/s: ready after', s(ready[0]), '| files asked for:', asked.join(' '), '|', phone.load());
+    say('files:', (await run(`return performance.getEntriesByType('resource').filter((e) => !/report|orders/.test(e.name)).map((e) => e.name.split('/').pop() + ' ' + (e.startTime / 1000).toFixed(1) + '-' + (e.responseEnd / 1000).toFixed(1) + ' s')`)).join(', '));
+    const back = loads.length;
+    await phone.open(url());
+    await fresh(back, 60);
   },
 
   // Safari is ended about a second after a tap, without a goodbye. The tap after that is the cleanest
@@ -262,6 +283,7 @@ const parts = {
     say('Safari again: ready after', s(ready[0]), '-', kept() === had ? 'kept' : 'LOST', `${kept()} of ${had} | sound is`, await run(SOUND));
     for (const n of ['first', 'second']) await tapPet(`the ${n} tap`);
     await picture('5-after-ending-safari');
+    say('letters in the top line:', await run(TEXT));
   },
 };
 
@@ -275,7 +297,7 @@ function finish(code) {
 
 (async () => {
   fs.mkdirSync(folder, { recursive: true });
-  await new Promise((r) => server.listen(0, r));
+  for (const one of [server, slow]) await new Promise((r) => one.listen(0, r));
   // Reached in any case, also when something hangs.
   setTimeout(async () => {
     say(`STOPPED after ${minutes} minutes`);

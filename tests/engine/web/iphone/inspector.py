@@ -1,6 +1,6 @@
 """Listens to the console of a page in the simulator's Safari, and prints what it heard as JSON.
 
-    python3 inspector.py http://localhost:8137/
+    python3 inspector.py http://localhost:8137/ <the simulator's id>
 
 It asks the way Safari's own Web Inspector on a Mac does, so it also hears what the browser itself has
 to say, which a script in the page can't. Safari only tells what comes after it was asked: it prints
@@ -9,13 +9,33 @@ line is a binary property list with its length in front.
 """
 import glob
 import json
+import os
 import plistlib
+import re
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
 import uuid
+
+
+def find_line(phone):
+    """The simulator's end of the line: which file it is depends on the version of Xcode."""
+    def ask(*words):
+        try:
+            return subprocess.run(words, capture_output=True, text=True, timeout=30).stdout
+        except (OSError, subprocess.TimeoutExpired) as problem:
+            return f'({problem})'
+    told = ask('xcrun', 'simctl', 'getenv', phone, 'RWI_LISTEN_SOCKET').strip()
+    open_files = ask('lsof', '-aUc', 'launchd_sim')
+    usual = glob.glob('/private/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket')
+    places = [told, *usual, *re.findall(r'/\S*webinspectord_sim\S*', open_files)]
+    for place in places:
+        if place.startswith('/') and os.path.exists(place):
+            return place
+    sys.exit(f'no line to the simulator. It says {told!r}, in the usual place {usual}, open in launchd_sim:\n{open_files}')
 
 
 def console(line, address, enough, seconds=120):
@@ -86,9 +106,7 @@ def console(line, address, enough, seconds=120):
 if __name__ == '__main__':
     over = threading.Event()
     threading.Thread(target=lambda: (sys.stdin.read(), over.set()), daemon=True).start()
-    places = glob.glob('/private/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket')
-    if len(places) != 1:
-        sys.exit(f'{len(places)} lines to a simulator instead of one: {places}')
+    place = find_line(sys.argv[2])
     unix = socket.socket(socket.AF_UNIX)
-    unix.connect(places[0])
+    unix.connect(place)
     print(json.dumps(console(unix, sys.argv[1], over)))

@@ -142,17 +142,19 @@ module.exports = async (name, system, folder, say) => {
     },
     // Listens to the page's console from now on; what comes back ends that and gives the lines.
     async listen(url) {
-      const ear = spawn('python3', [path.join(__dirname, 'inspector.py'), url]);
+      const ear = spawn('python3', [path.join(__dirname, 'inspector.py'), url, id]);
       let out = '', wrong = '';
       ear.stdout.on('data', (d) => { out += d; });
       ear.stderr.on('data', (d) => { wrong += d; });
-      const over = new Promise((r) => ear.on('close', r));
-      for (const end = Date.now() + 30000; !out.includes('listening') && Date.now() < end;) await wait(100);
+      let gone = false;
+      const over = new Promise((r) => ear.on('close', () => { gone = true; r(); }));
+      for (const end = Date.now() + 90000; !out.includes('listening') && !gone && Date.now() < end;) await wait(100);
       return async () => {
         ear.stdin.end();
         await Promise.race([over, wait(10000)]);
         ear.kill('SIGKILL');
         const got = JSON.parse(out.split('\n').find((l) => l.startsWith('{')) || JSON.stringify({ console: [], trace: [wrong] }));
+        if (wrong) say('the listener:', wrong.trim().slice(-2000));
         fs.writeFileSync(path.join(folder, 'inspector.json'), JSON.stringify(got, null, 1));
         return got.console.map((m) => `${m.level} (${m.source}): ${m.text}`);
       };

@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fuzzbury engine test</title>
 <link rel="icon" href="data:,">
-<link rel="preload" href="love.wasm" as="fetch" crossorigin>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #c7deed; overscroll-behavior: none; }
   canvas { display: block; width: 100%; height: 100vh; height: 100dvh; outline: 0;
@@ -31,6 +30,12 @@
   for (const event of ['pointerup', 'touchend', 'click', 'keydown'])
     addEventListener(event, () => sounds.forEach((s) => { if (s.state !== 'running') s.resume(); }), true);
 
+  // Letters. LÖVE keeps all letters of a font in one picture, and copies each new one into it. In the
+  // iPhone's simulator Safari then forgot the others, if an earlier frame was still being drawn with
+  // that picture. So let the graphics finish first. New letters are rare, so it costs next to nothing.
+  const P = WebGLRenderingContext.prototype, copyInto = P.texSubImage2D;
+  P.texSubImage2D = function (...a) { this.finish(); return copyInto.apply(this, a); };
+
   // Saving. love.js keeps files in memory and copies them into the browser's storage only when it hears
   // that the page is closing, which phones often don't say. So the page asks for it after every save;
   // build.js adds keepFiles. (Sending a made-up "closing" event instead would end the game as well.)
@@ -42,12 +47,20 @@
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 
+  // The engine is the big file, so ask for it at once and hand it over later. Marked as "preload" it
+  // came twice in Safari.
+  const engine = fetch('love.wasm').then((r) => { if (!r.ok) throw new Error('love.wasm ' + r.status); return r; });
   const game = fetch('game.love').then((r) => { if (!r.ok) throw new Error('game.love ' + r.status); return r.arrayBuffer(); });
 
   const Module = {
     canvas: document.getElementById('canvas'),
     arguments: ['./game.love'],
     INITIAL_MEMORY: 32 * 1024 * 1024,
+    instantiateWasm(needs, done) {
+      engine.then((r) => (r.headers.get('content-type') === 'application/wasm' ? WebAssembly.instantiateStreaming(r, needs) : r.arrayBuffer().then((b) => WebAssembly.instantiate(b, needs))))
+        .then((made) => done(made.instance, made.module)).catch((e) => fail(e.message));
+      return {};
+    },
     print(line) {
       console.log(line);
       if (line.startsWith('[ready]')) note.remove();

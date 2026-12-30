@@ -1,7 +1,7 @@
-// Runs in the page, as an order from measure.js. LÖVE keeps the letters of a font in one texture: it
-// makes it, fills it with "nothing" in one big copy, and adds twelve letters with small ones, all before
-// it draws. In the iPhone simulator's Safari those letters were lost. This does the same without LÖVE,
-// in several ways, and counts how many of the twelve can be seen.
+// Runs in the page, as an order from measure.js. LÖVE keeps the letters of a font in one picture, and
+// copies each new letter into it when it is first needed. In the iPhone simulator's Safari the letters
+// that were there before vanished. This does the same without LÖVE: twelve letters, a few frames drawn
+// with them, then a thirteenth. It counts how many of the twelve are left, and looks for the new one.
 //
 // `real` holds the browser's own functions, from before the page put its help around them.
 async (real) => {
@@ -29,67 +29,31 @@ async (real) => {
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
   const draw = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  const seen = () => {
-    draw();
-    const dot = new Uint8Array(4);
-    let n = 0;
-    for (let i = 0; i < 12; i++) {
-      gl.readPixels(12 + i * 30, 12, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
-      if (dot[0] > 128) n++;
-    }
-    return n;
-  };
-  const sub = (own, ...a) => (own ? real.texSubImage2D.call(gl, ...a) : gl.texSubImage2D(...a));
-  const ways = (format, bytes, own = true) => {
-    const nothing = new Uint8Array(wide * high * bytes), letter = new Uint8Array(20 * 20 * bytes).fill(255);
-    return {
-      empty: () => gl.texImage2D(gl.TEXTURE_2D, 0, format, wide, high, 0, format, gl.UNSIGNED_BYTE, null),
-      whole: () => gl.texImage2D(gl.TEXTURE_2D, 0, format, wide, high, 0, format, gl.UNSIGNED_BYTE, nothing),
-      fill: () => sub(own, gl.TEXTURE_2D, 0, 0, 0, wide, high, format, gl.UNSIGNED_BYTE, nothing),
-      letters: (after = () => {}) => { for (let i = 0; i < 12; i++) { sub(own, gl.TEXTURE_2D, 0, 2 + i * 30, 2, 20, 20, format, gl.UNSIGNED_BYTE, letter); after(); } },
-    };
-  };
-  const la = ways(gl.LUMINANCE_ALPHA, 2), rgba = ways(gl.RGBA, 4), a = ways(gl.ALPHA, 1), helped = ways(gl.LUMINANCE_ALPHA, 2, false);
-  const all = {
-    'as LÖVE does it': () => { la.empty(); la.fill(); la.letters(); },
-    'as LÖVE does it, with the page\'s help': () => { helped.empty(); helped.fill(); helped.letters(); },
-    'the same in full colour': () => { rgba.empty(); rgba.fill(); rgba.letters(); },
-    'the same in alpha only': () => { a.empty(); a.fill(); a.letters(); },
-    'without the big copy': () => { la.empty(); la.letters(); },
-    'the big copy while making it': () => { la.whole(); la.letters(); },
-    'flush after the big copy': () => { la.empty(); la.fill(); gl.flush(); la.letters(); },
-    'finish after the big copy': () => { la.empty(); la.fill(); gl.finish(); la.letters(); },
-    'one draw after the big copy': () => { la.empty(); la.fill(); draw(); la.letters(); },
-    'flush after each letter': () => { la.empty(); la.fill(); la.letters(() => gl.flush()); },
-    'one draw after each letter': () => { la.empty(); la.fill(); la.letters(draw); },
-    'the letters twice': () => { la.empty(); la.fill(); la.letters(); la.letters(); },
-    'the letters again after a draw': () => { la.empty(); la.fill(); la.letters(); draw(); la.letters(); },
-  };
-  const fresh = () => {
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
+  const frames = async (n) => { for (let i = 0; i < n; i++) { await new Promise((r) => requestAnimationFrame(r)); draw(); } };
+  const own = { texSubImage2D: (...a) => real.texSubImage2D.call(gl, ...a) };
+  async function attempt(copy, format, bytes, before) {
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
-    return texture;
-  };
-  const other = fresh();
-  rgba.whole();
-  const found = {};
-  for (const [name, way] of Object.entries(all)) {
-    fresh();
-    way();
-    const now = seen();
-
-    // The second time as in a game: something else was drawn just before, and nothing is read back for three frames.
-    const frame = () => new Promise((r) => requestAnimationFrame(r));
-    await frame();
-    gl.bindTexture(gl.TEXTURE_2D, other);
+    const letter = (i) => copy.texSubImage2D(gl.TEXTURE_2D, 0, 2 + i * 30, 2, 20, 20, format, gl.UNSIGNED_BYTE, new Uint8Array(20 * 20 * bytes).fill(255));
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, wide, high, 0, format, gl.UNSIGNED_BYTE, null);
+    copy.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide, high, format, gl.UNSIGNED_BYTE, new Uint8Array(wide * high * bytes));
+    for (let i = 0; i < 12; i++) letter(i);
     draw();
-    gl.bindTexture(gl.TEXTURE_2D, fresh());
-    way();
+    await frames(5);
+    before();
+    letter(12);
     draw();
-    for (let i = 0; i < 3; i++) { await frame(); draw(); }
-    const wrong = gl.getError();
-    found[name] = `${now}, in a game's frame ${seen()}` + (wrong ? `, error ${wrong}` : '');
+    await frames(5);
+    const dot = new Uint8Array(4), there = (i) => { gl.readPixels(12 + i * 30, 12, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); return dot[0] > 128; };
+    const old = [...Array(12).keys()].filter(there).length, wrong = gl.getError();
+    return `${old} of 12 left, the new one ${there(12) ? 'there' : 'MISSING'}` + (wrong ? `, error ${wrong}` : '');
+  }
+  const found = {}, nothing = () => {};
+  for (const [name, format, bytes] of [['letters (LUMINANCE_ALPHA)', gl.LUMINANCE_ALPHA, 2], ['full colour (RGBA)', gl.RGBA, 4], ['ALPHA', gl.ALPHA, 1]]) {
+    found[name] = await attempt(own, format, bytes, nothing);
+    found[name + ', flush before it'] = await attempt(own, format, bytes, () => gl.flush());
+    found[name + ', finish before it'] = await attempt(own, format, bytes, () => gl.finish());
+    found[name + ', with the page\'s help'] = await attempt(gl, format, bytes, nothing);
   }
   return found;
 }
