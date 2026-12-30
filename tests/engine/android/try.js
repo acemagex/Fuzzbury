@@ -66,6 +66,21 @@ function waitFor(what, mark) {
   }
 }
 
+// While it starts, a slow Android complains about its own programs ("System UI isn't responding"). That window
+// lies over every app and takes its taps. The setting keeps new ones away, but an open one stays: press "Wait".
+function closeComplaints() {
+  shell('settings put global hide_error_dialogs 1');
+  const page = '/data/local/tmp/window.xml';
+  for (let tries = 0; shell('dumpsys window').includes('Application Not Responding'); tries++) {
+    if (tries === 5) throw new Error("Android's own complaint stays on the screen");
+    const seen = shell(`rm -f ${page}; uiautomator dump ${page} > /dev/null 2>&1; cat ${page} || true`);
+    const wait = seen.match(/resource-id="android:id\/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    console.log(`Android's own complaint covers the screen: ${wait ? 'pressing Wait' : 'its button was not found'}`);
+    if (wait) shell(`input tap ${(+wait[1] + +wait[3]) >> 1} ${(+wait[2] + +wait[4]) >> 1}`);
+    sleep(2);
+  }
+}
+
 function start() {
   const mark = printed().length;
   shell(`am start -W -n ${START}`);
@@ -103,7 +118,7 @@ function main() {
     screen: shell('wm size').replace(/^.*: /, ''),
   };
   console.log(result.device);
-  shell('settings put global hide_error_dialogs 1'); // a slow machine's own complaints would cover the pictures
+  closeComplaints();
   shell('settings put system accelerometer_rotation 1');
   listen();
 
