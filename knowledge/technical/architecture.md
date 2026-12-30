@@ -84,7 +84,7 @@ local text = core.save.write(h)
 **What `game/` has to keep to,** or a merge can lose something (`game/saving.lua` does):
 
 1. Write to the disk first, then send to the cloud.
-2. After opening an older copy of the save, make a new hand, and have it on the disk before the home.
+2. After opening an older copy of the save, make a new hand, and have it on the disk before the home. Only when deeds move to the new hand (`household.split`), the home goes first.
 3. Send only from a device whose clock is set. A pocket board gets the time over Wi-Fi first.
 4. After each start, look at what the cloud has before sending anything: [For whoever builds accounts](game.md#saving).
 5. Keep the hand out of every backup and copy. Two devices that use the same hand at the same time lose deeds, and `household.knows` doesn't notice.

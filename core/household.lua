@@ -110,9 +110,22 @@ return function(numbers, plain, pet)
     return true
   end
 
+  -- Whether `h` can be what became of `before`: whatever is counted for each hand only grows.
+  function household.came_from(h, before)
+    for hand, had in pairs(before.hands) do
+      local now = h.hands[hand]
+      if not now or now.deeds < had.deeds or now.earned < had.earned or now.spent < had.spent then return false end
+    end
+    for id, had in pairs(before.pets) do
+      if not h.pets[id] or not pet.came_from(h.pets[id], had) then return false end
+    end
+    return true
+  end
+
   -- For a device whose save went back to an older one, `before`, while somebody else knows what it did after that.
   -- Under the same hand its new deeds would pass for the forgotten ones, and a merge would count only one of the two.
-  -- So all that it did since `before` goes on under a new hand, as if another device had done it.
+  -- So all that it did since `before` goes on under a new hand, as if another device had done it. `h` has to come
+  -- from `before`. Gives whether there was anything to move.
   function household.split(h, before, hand)
     local old = h.hand
     local mine, had = h.hands[old], before.hands[old] or { deeds = 0, earned = 0, spent = 0 }
@@ -122,6 +135,7 @@ return function(numbers, plain, pet)
       for id, p in pairs(h.pets) do pet.split(p, before.pets[id], old, had.deeds, hand) end
     end
     h.hand = hand
+    return h.hands[hand] ~= nil
   end
 
   -- The most that debts without a home in common add up to: with the one that stands in the way of most others,

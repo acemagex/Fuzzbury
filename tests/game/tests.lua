@@ -558,6 +558,25 @@ return function(t)
     same(core.household.coins(core.save.read(cloud.text)), coins, "coins in the cloud")
   end
 
+  -- The game ends after so many more writes; what it would have written after that never arrives.
+  local function ends_after(writes, one, what)
+    local write, left = one.disk.write, writes
+    one.disk.write = function(name, text)
+      left = left - 1
+      if left < 0 then error("the end") end
+      return write(name, text)
+    end
+    local fine, why = pcall(what)
+    yes(fine or tostring(why):find("the end"), tostring(why))
+    one.disk.write = write
+    return not fine
+  end
+  local function on_disk(files)
+    local disk = t.stand_ins.disk()
+    disk.files = files_of({ files = files })
+    return disk
+  end
+
   test("a folder comes back from a backup: every deed counts, in the cloud and on each device", function()
     for offline = 0, 3 do -- so many times the game is opened and closed again before it gets a connection
       local cloud = t.stand_ins.cloud()
@@ -586,6 +605,152 @@ return function(t)
     end
   end)
 
+  test("a folder from before the first talk with a cloud comes back: every deed counts, too", function()
+    for starts = 1, 4 do -- without a connection
+      local cloud = t.stand_ins.cloud()
+      local one = device(cloud).adopt().earn(50)
+      one.disk.files["cloud.txt"] = nil -- the first game had none
+      local backup = files_of(one.disk)
+      one.start().earn(10).start().earn(20).talk() -- the cloud has 80
+      one.disk.files = files_of({ files = backup })
+      for _ = 1, starts do one.start().earn(3) end
+      all_have(cloud, 80 + 3 * starts, 4 + starts, one)
+
+      cloud = t.stand_ins.cloud()
+      one = device(cloud, on_disk(backup))
+      local two = device(cloud, on_disk(backup)) -- the folder was copied to a second PC
+      for _ = 1, starts do
+        one.start().earn(10)
+        two.start().earn(3)
+      end
+      all_have(cloud, 50 + 13 * starts, 2 + 2 * starts, one, two)
+    end
+  end)
+
+  test("a backup from between a new label and the first save that goes out under it", function()
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud).adopt().earn(50).talk()
+    local backup = files_of(one.disk)
+    one.start().earn(10).talk() -- the cloud has 60
+    one.disk.files = backup
+    one.start().earn(3)
+    yes(one.saving.arrived(one.home, cloud.text, cloud.number, one.clock), "it hears of the cloud, and gets a new label")
+    one.start()
+    backup = files_of(one.disk)
+    one.earn(5).talk() -- the cloud has 68
+    one.disk.files = backup
+    one.start().earn(1).start().earn(1)
+    all_have(cloud, 70, 7, one)
+  end)
+
+  test("a folder comes back, and one of its copies breaks before the cloud is asked: every deed that is left counts", function()
+    for _, broken in ipairs(SLOTS) do
+      for writes = 0, 9 do -- so many arrive at the next start, and then the game ends
+        local cloud = t.stand_ins.cloud()
+        local one = device(cloud).adopt().earn(50).talk()
+        local backup = files_of(one.disk)
+        one.start().earn(10).earn(10).earn(10).talk() -- the cloud has 80
+        one.disk.files = backup
+        one.start().earn(3).start().earn(3).earn(3)
+        one.disk.files[broken] = "rubbish"
+        local ended = ends_after(writes, one, one.start)
+        one.start()
+        local left = one.coins() - 50
+        yes(left >= 6, "at most the last deed is gone with the copy, and not " .. 9 - left .. " coins")
+        if ended then one.earn(3).start() left = left + 3 end
+        all_have(cloud, 80 + left, 5 + left / 3, one)
+      end
+    end
+  end)
+
+  test("two windows: one hears that the other has sent something", function()
+    for _, first in ipairs({ "talks", "earns" }) do
+      for alone = 1, 2 do -- starts without a connection before that
+        local cloud = t.stand_ins.cloud()
+        local one = device(cloud).adopt().earn(20).start()
+        if alone == 2 then one.earn(20).start() end
+        local two = device(cloud, one.disk)
+        one.talk() -- while the cloud is empty, this writes no home that the other window would notice
+        if first == "talks" then two.talk() end
+        two.earn(5)
+        all_have(cloud, 5 + 20 * alone, 2 + alone, two)
+        same(two.hands(), 1, "labels after " .. alone .. " starts alone, when the other window first " .. first)
+      end
+    end
+  end)
+
+  test("a folder is copied to a second PC, and that has sent more than the first one, where the game still runs", function()
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud).adopt().earn(20).talk().start().earn(5).start().talk()
+    local two = device(cloud, on_disk(one.disk.files)).earn(3).earn(3).talk()
+    one.earn(10).talk()
+    all_have(cloud, 41, 6, one, two)
+  end)
+
+  test("a note from another line of the same label: no coins below 0, and every home is saved", function()
+    for _, more in ipairs({ "coins", "meals", "coins, and all was sent" }) do
+      local cloud = t.stand_ins.cloud()
+      local one = device(cloud).adopt().feed().earn(5).talk()
+      local backup = files_of(one.disk)
+      local hand = one.home.hand
+      one.start().talk()
+      if more == "meals" then one.feed() else one.earn(100) end
+      if more == "coins, and all was sent" then one.talk() end
+      one.start().earn(1)
+      local note = one.disk.files["cloud.txt"]
+      yes(note:find("fuzzbury", 1, true), "the home of the other line is in its note")
+      if more ~= "coins, and all was sent" then one.talk() end
+      -- As when a program that keeps two folders alike has mixed their files.
+      one.disk.files = backup
+      one.start().earn(1).earn(1).earn(1)
+      one.disk.files["cloud.txt"] = note
+      one.start()
+      same(one.state, "fine", more .. ": the home")
+      local before = one.coins()
+      one.talk().earn(1).start().talk().earn(1)
+      yes(one.coins() >= before + 2, more .. ": " .. before .. " coins became " .. one.coins())
+      yes(one.home.hand ~= hand, more .. ": two lines can't go on under one label")
+      for _, hand in pairs(one.home.hands) do yes(hand.deeds >= 0 and hand.earned >= 0 and hand.spent >= 0, more .. ": a count is below 0") end
+      same(device(cloud).talk().start().state, "fine", more .. ": the home on a new device")
+    end
+  end)
+
+  test("without any cloud: whatever is the matter with cloud.txt, the home opens and is saved", function()
+    local other = device(t.stand_ins.cloud()).adopt().earn(9)
+    local function first(label) return "sent " .. label .. " " end
+    local WHAT = {
+      nothing = function() end,
+      ["no room for it"] = function(disk) disk.refuses = "cloud" end,
+      ["it can't be read back"] = function(disk)
+        local read = disk.read
+        disk.read = function(name) if name ~= "cloud.txt" then return read(name) end end
+      end,
+    }
+    local home = core.save.write(other.home)
+    for what, note in pairs({
+      empty = function() return "" end, rubbish = function() return "\0\1%s%d\n\n" end, ["very long"] = function() return ("x"):rep(200000) end,
+      ["somebody else's"] = function() return first("otherone") .. "3\n" .. home end,
+      ["another home"] = function(label) return first(label) .. "0\n" .. home end,
+      ["another home, and a number"] = function(label) return first(label) .. "2\n" .. home end,
+      ["a high number"] = function(label) return first(label) .. "99\n" end,
+      ["a number too long"] = function(label) return first(label) .. ("9"):rep(400) .. "\n" .. home end,
+      ["half a home"] = function(label) return first(label) .. "1\n" .. home:sub(1, 90) end,
+      ["a home of a newer game"] = function(label) return first(label) .. "1\n" .. home:gsub("^fuzzbury %d+", "fuzzbury 99") end,
+    }) do
+      WHAT[what] = function(disk) disk.files["cloud.txt"] = note(disk.files["hand.txt"]) end
+    end
+    for what, happens in pairs(WHAT) do
+      local one = device(t.stand_ins.cloud()).adopt().earn(5)
+      happens(one.disk)
+      for i = 1, 3 do
+        one.start()
+        same(one.state .. " " .. one.coins(), "fine " .. 4 + i, what .. ": the home at start " .. i)
+        one.earn(1)
+      end
+      same(core.household.changes(one.start().home), 5, what .. ": the deeds")
+    end
+  end)
+
   test("a folder comes back, and the pet is fed there: its meals count too", function()
     local cloud = t.stand_ins.cloud()
     local one = device(cloud).adopt().feed().talk()
@@ -599,19 +764,23 @@ return function(t)
 
   test("only the save comes back, or only this device's own files", function()
     local OWN = { "hand.txt", "cloud.txt" }
-    for _, back in ipairs({ "the save", "a new device's save", "its own files", "the label", "the note" }) do -- the others stay
+    for _, back in ipairs({ "the save", "the save, and all was sent", "a new device's save", "its own files", "the label", "the note" }) do -- the others stay
       local cloud = t.stand_ins.cloud()
       local one = device(cloud).adopt().earn(20).talk()
       local backup = files_of(one.disk)
       one.start().earn(7).talk().start().earn(100)
       local lost = 100 -- never in the cloud, so it is gone with the save
+      if back == "the save, and all was sent" then
+        one.talk()
+        lost = 0
+      end
       local function own(name) return name == OWN[1] or name == OWN[2] end
       if back == "its own files" or back == "the label" or back == "the note" then
         for name, text in pairs(backup) do
           if own(name) and not (back == "the label" and name == OWN[2]) and not (back == "the note" and name == OWN[1]) then one.disk.files[name] = text end
         end
         lost = 0
-      else
+      else -- a save
         for name in pairs(one.disk.files) do
           if not own(name) then one.disk.files[name] = backup[name] elseif back == "a new device's save" then one.disk.files[name] = nil end
         end
@@ -688,16 +857,7 @@ return function(t)
       one.start().earn(7).talk()
       one.disk.files = backup
       one.start().earn(3).start().earn(4)
-      -- The game ends after so many more writes; what it would have written after that never arrives.
-      local write, left = one.disk.write, writes
-      one.disk.write = function(name, text)
-        left = left - 1
-        if left < 0 then error("the end") end
-        return write(name, text)
-      end
-      local fine, why = pcall(one.talk)
-      yes(fine or tostring(why):find("the end"), tostring(why))
-      one.disk.write = write
+      ends_after(writes, one, one.talk)
       one.start().earn(1)
       all_have(cloud, 35, 6, one)
     end
@@ -726,42 +886,70 @@ return function(t)
     all_have(cloud, 25, 4, one, two)
   end)
 
-  test("three devices, 200 lives by chance with backups and killed pages: no deed is lost, none counts twice", function()
-    local went_back, unsure, labels = 0, 0, 0
+  test("three devices, 200 lives by chance with backups and broken copies: no deed is lost, none counts twice", function()
+    local went_back, unsure, labels, broken = 0, 0, 0, 0
     for life = 1, 200 do
       love.math.setRandomSeed(life)
       local chance = love.math.random
       local cloud = t.stand_ins.cloud()
-      -- What each device has done and still knows, and what the cloud has heard of: the numbers of the deeds.
+      -- What each device has done and still knows (`did`, and `in_copy` for each of its two files), and what the
+      -- cloud has heard of: the numbers of the deeds.
       local coins, known, sure = {}, {}, true
       local function copy(list) return { unpack(list) } end
       local devices = {}
       for i = 1, 3 do
         devices[i] = device(cloud, i == 3 and t.stand_ins.disk().like_the_web() or nil)
-        devices[i].did = {}
+        devices[i].did, devices[i].in_copy = {}, {}
         if i == 1 then devices[i].adopt() end
-        devices[i].talk()
+        devices[i].first_game = chance(2) == 1
+      end
+      -- Some still have the first game, which knew nothing of a cloud and wrote no cloud.txt.
+      local function update(one)
+        if one.first_game then
+          one.first_game = false
+          one.start()
+        end
       end
       local function talk(one)
+        update(one)
         one.talk()
         for _, deed in ipairs(one.did) do known[deed] = true end
       end
+      if chance(2) == 1 then for _, one in ipairs(devices) do talk(one) end end -- else each one some day
       for _ = 1, 40 do
-        local one, dice = devices[chance(3)], chance(12)
+        local one, dice = devices[chance(3)], chance(13)
+        if one.first_game then one.disk.files["cloud.txt"] = nil end
+        for _, slot in ipairs(SLOTS) do
+          local text, last = one.disk.files[slot], one.in_copy[slot]
+          if text and not (last and last.text == text) then one.in_copy[slot] = { text = text, did = copy(one.did) } end
+        end
         if dice <= 5 then
           coins[#coins + 1] = chance(9)
           one.earn(coins[#coins])
           one.did[#one.did + 1] = #coins
         elseif dice <= 8 then talk(one)
-        elseif dice <= 10 then one.start()
-        elseif dice == 11 then one.backup, one.did_then = files_of(one.disk), copy(one.did)
-        elseif one.backup then
-          one.disk.files, one.did = files_of({ files = one.backup }), copy(one.did_then)
-          if one.disk.store then one.disk.store() end
-          -- Made after the game had been opened without a connection: then nobody can tell from which start it is.
-          if (one.backup["cloud.txt"] or ""):find("fuzzbury", 1, true) then sure = false end
+        elseif dice <= 10 then
+          if chance(3) == 1 then update(one) end
           one.start()
+        elseif dice == 11 then
+          one.backup, one.did_then = files_of(one.disk), copy(one.did)
+          one.in_copy_then = files_of({ files = one.in_copy })
+        elseif dice == 12 and one.backup then
+          one.disk.files, one.did = files_of({ files = one.backup }), copy(one.did_then)
+          one.in_copy = files_of({ files = one.in_copy_then })
+          if one.disk.store then one.disk.store() end
+          one.start()
+          -- Made after a start without a connection: nobody can tell whether the folder came back before or after that.
+          local start = core.save.read(string.match(one.backup["cloud.txt"] or "", "\n(.*)$"))
+          if start and core.household.changes(start) < core.household.changes(one.home) then sure = false end
           went_back = went_back + 1
+        elseif dice == 13 and one.disk.files[SLOTS[1]] and one.disk.files[SLOTS[2]] then
+          local bad = chance(2)
+          one.disk.files[SLOTS[bad]] = "rubbish"
+          if one.disk.store then one.disk.store() end
+          one.did = copy(one.in_copy[SLOTS[3 - bad]].did)
+          one.start()
+          broken = broken + 1
         end
       end
       for _, one in ipairs(devices) do talk(one) end
@@ -777,8 +965,8 @@ return function(t)
       end
       labels = labels + devices[1].hands() - 3
     end
-    yes(went_back > 200, "only " .. went_back .. " backups came back")
-    t.note("200 lives with a cloud: %d backups came back, %d more labels, a deed too many in %d lives", went_back, labels, unsure)
+    yes(went_back > 200 and broken > 200, "only " .. went_back .. " backups came back, and " .. broken .. " copies broke")
+    t.note("200 lives with a cloud: %d backups came back, %d copies broke, %d more labels, a deed too many in %d lives", went_back, broken, labels, unsure)
   end)
 
   -- ---- Screens, touch and keys ----

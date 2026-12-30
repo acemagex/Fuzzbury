@@ -854,6 +854,7 @@ return function(T)
       same(save.write((merged(a, ab, last))), text, life .. "merged back")
       same(household.changes(ab), household.changes(a) + household.changes(b) - deeds, life .. "deeds")
       yes(household.knows(ab, a) and household.knows(ab, b), life .. "a deed is missing")
+      yes(household.came_from(ab, a) and household.came_from(ab, b), life .. "what a home becomes comes from it")
       same(household.knows(a, b), household.changes(b) == deeds, life .. "knowing the other")
       yes(household.coins(ab) >= 0, life .. "coins owed")
       for _, side in ipairs({ a, b }) do
@@ -887,12 +888,14 @@ return function(T)
         if seed % 3 == 0 then household.adopt(h, BO, last, again) end
       end
       local life, unsplit = "life " .. seed .. ": ", save.write(back)
-      household.split(back, save.read(older), "new")
+      local had = household.changes((save.read(older)))
+      yes(household.came_from(back, save.read(older)), life .. "it doesn't come from its older copy")
+      same(household.split(back, save.read(older), "new"), household.changes(back) > had, life .. "whether there was anything to move")
       same(save.write(back), save.write(other), life .. "the save")
       same(back.hand, "new", life .. "the hand")
       household.earn(back, 5)
 
-      local cloud, had = save.write(a), household.changes((save.read(older)))
+      local cloud = save.write(a)
       local all, mixed = save.read(save.write(back), "new"), save.read(unsplit, "one")
       household.merge(all, save.read(cloud), last)
       same(household.changes(all), household.changes(a) + household.changes(back) - had, life .. "deeds")
@@ -900,6 +903,26 @@ return function(T)
       if household.changes(mixed) < household.changes(all) - 1 then short = short + 1 end
     end
     yes(short > 40, "without the new hand only " .. short .. " lives would lose something, so this shows little")
+  end)
+
+  test("a home that didn't become this one is recognized by any count that is higher", function()
+    local h = begin(1, "one")
+    household.earn(h, 5)
+    household.spend(h, 2)
+    for what, change in pairs({
+      deeds = function(before) before.hands.one.deeds = before.hands.one.deeds + 1 end,
+      earned = function(before) before.hands.one.earned = before.hands.one.earned + 1 end,
+      spent = function(before) before.hands.one.spent = before.hands.one.spent + 1 end,
+      ["another hand"] = function(before) before.hands.two = { deeds = 0, earned = 0, spent = 0 } end,
+      meals = function(before) only(before).given.one = { food = 1, fun = 0, rest = 0, clean = 0 } end,
+      ["another pet"] = function(before) before.pets.other = only(before) end,
+      ["a pet of another kind"] = function(before) only(before).coat = "other" end,
+    }) do
+      local before = copy(h)
+      yes(household.came_from(h, before), "it comes from itself")
+      change(before)
+      yes(not household.came_from(h, before), "with other " .. what .. " it still comes from there")
+    end
   end)
 
   -- Plain Lua and thrift ------------------------------------------------------------------------
