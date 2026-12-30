@@ -1,5 +1,5 @@
 -- Runs the game's tests on the real files of the game, without a window or a sound.
--- Started by tools/test-game.js, which puts this file in the place of game/main.lua.
+-- Started by tools/test-game.js, which puts this file in the place of love2d/main.lua.
 
 local stand_ins = require("tests.stand_ins")
 
@@ -30,8 +30,8 @@ local function start(on)
   end
   game.wants = {}
   local art = load("game.pack")(read_table, function(part) game.wants[part] = true end)
-  local sound = load("game.sound")(load("game.synth"), load("content.sounds"), load("content.music"), love.timer.getTime, say)
-  game.paint = load("game.paint")(art, load("content.signs"))
+  local sound = load("love2d.sound")(load("love2d.synth"), load("content.sounds"), load("content.music"), love.timer.getTime, say)
+  game.paint = load("love2d.paint")(art, load("content.signs"))
   game.app = load("game.app")({
     load = load,
     list = function(folder)
@@ -100,7 +100,7 @@ function love.load()
     local fine, why = xpcall(one.body, function(what)
       local lines = { tostring(what) }
       for line in debug.traceback("", 2):gmatch("[^\n]+") do
-        if line:find("tests/tests.lua", 1, true) or line:find("game/", 1, true) then lines[#lines + 1] = line end
+        if line:find("tests/tests.lua", 1, true) or line:find("game/", 1, true) or line:find("love2d/", 1, true) then lines[#lines + 1] = line end
       end
       return table.concat(lines, "\n       ", 1, math.min(#lines, 6))
     end)

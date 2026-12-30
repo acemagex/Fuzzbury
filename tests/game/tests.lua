@@ -1374,7 +1374,7 @@ return function(t)
   end)
 
   test("the tune: loud enough, not too loud, and no seam", function()
-    local synth = require("game.synth")
+    local synth = require("love2d.synth")
     local work = synth.tune(require("content.music"), love.timer.getTime)
     local began, data = love.timer.getTime(), nil
     repeat data = work(0.01) until data
@@ -1391,7 +1391,7 @@ return function(t)
   end)
 
   test("every sound can be made", function()
-    local synth = require("game.synth")
+    local synth = require("love2d.synth")
     local function try(name, recipe)
       if #recipe == 0 then return end
       local data, peak = synth.sound(recipe), 0

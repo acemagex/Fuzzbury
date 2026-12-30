@@ -1,11 +1,11 @@
-// Puts the game together from game/, core/, content/ and the packed drawings, and starts it.
+// Puts the game for LÖVE together from love2d/, game/, core/, content/ and the packed drawings, and starts it.
 //
 //   node tools/game.js build [--art <folder>]   the program as a folder, build/game/
-//   node tools/game.js run [options]            build it, and open its window; options: see game/main.lua
+//   node tools/game.js run [options]            build it, and open its window; options: see love2d/main.lua
 //   node tools/game.js web [compat|release]     the web page, build/web/ (or build/web-release/)
 //
 // LÖVE 11.5 and love.js lie in local/tools/ of the main folder. The web page gets one file with all that the
-// first picture needs, first.love, and the rest in parts that the game asks for while it runs (game/parts.lua).
+// first picture needs, first.love, and the rest in parts that the game asks for while it runs (love2d/parts.lua).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -36,7 +36,8 @@ function program(art) {
   if (!fs.existsSync(path.join(art, 'pack.lua'))) throw new Error(`the packed drawings aren't there: ${art}. Run: node tools/art.js pack`);
   const top = ['main.lua', 'conf.lua'];
   return [
-    ...filesIn(path.join(root, 'game')).map((f) => [top.includes(f) ? f : 'game/' + f, path.join(root, 'game', f)]),
+    ...filesIn(path.join(root, 'love2d')).map((f) => [top.includes(f) ? f : 'love2d/' + f, path.join(root, 'love2d', f)]),
+    ...filesIn(path.join(root, 'game')).map((f) => ['game/' + f, path.join(root, 'game', f)]),
     ...filesIn(path.join(root, 'core')).map((f) => ['core/' + f, path.join(root, 'core', f)]),
     ...filesIn(path.join(root, 'content')).map((f) => ['content/' + f, path.join(root, 'content', f)]),
     ...filesIn(art).map((f) => ['art/' + f, path.join(art, f)]),

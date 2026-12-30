@@ -45,7 +45,7 @@ function name() {
 
 function app(from) {
   // The folder of the saves is written down twice: in conf.lua and in main.m.
-  const saves = /^\s*t\.identity = "([^"]+)"/m.exec(fs.readFileSync(path.join(root, 'game', 'conf.lua'), 'utf8'))[1];
+  const saves = /^\s*t\.identity = "([^"]+)"/m.exec(fs.readFileSync(path.join(root, 'love2d', 'conf.lua'), 'utf8'))[1];
   if (!mine('main.m').includes(`@"${saves}/device"`)) throw new Error(`main.m marks another folder than that of conf.lua, ${saves}`);
 
   const to = empty(path.join(build, 'iphone-app', 'Fuzzbury.app'));

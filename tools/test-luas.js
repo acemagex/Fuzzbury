@@ -38,8 +38,7 @@ const PARTS = [
   { name: 'core/', run: 'tests/core/run.lua', alike: 'the same lives', files: [['core'], ['tests/core'], ['tests/core/saves']] },
   {
     name: 'game/ and content/', run: 'tests/game/run.lua', alike: 'the same day',
-    // What still speaks with LÖVE is left out.
-    files: [['core'], ['tests/core'], ['content'], ['game', /^game\/(main|conf|paint|parts|sound|synth)\.lua$/], ['tests/game', /game\/(?!(run|day|note)\.lua$)/], ['build/pack/love', null, 'art']],
+    files: [['core'], ['tests/core'], ['content'], ['game'], ['tests/game', /game\/(?!(run|day|note)\.lua$)/], ['build/pack/love', null, 'art']],
   },
 ];
 

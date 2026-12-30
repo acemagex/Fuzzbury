@@ -4,7 +4,7 @@
 extern int SDL_main(int argc, char *argv[]); // LÖVE's own start, in its love.cpp
 extern int SDL_UIKitRunApp(int argc, char *argv[], int (*start)(int argc, char *argv[]));
 
-// What must not come along in a phone's backup lies in this folder (disk in game/main.lua, and game/saving.lua).
+// What must not come along in a phone's backup lies in this folder (disk in love2d/main.lua, and game/saving.lua).
 // Apple's mark on a folder holds for all that is ever in it. One on a file is gone when the file is written anew.
 static NSError *mark(void) {
   NSError *why = nil;

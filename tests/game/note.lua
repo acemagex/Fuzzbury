@@ -1,4 +1,4 @@
--- Takes the place of game/paint.lua and writes down what it is told to draw. It knows only what paint.lua knows, and
+-- Takes the place of love2d/paint.lua and writes down what it is told to draw. It knows only what paint.lua knows, and
 -- a place between two pixels is an error.
 
 return function(art, digits, write)

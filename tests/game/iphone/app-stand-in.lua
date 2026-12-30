@@ -1,5 +1,5 @@
 -- The game as on an iPhone, but without one: app-stand-in.js starts it in the place of main.lua. Everything that LÖVE would
--- know from the phone comes from here, in the way that LÖVE 11.5 tells it on iOS. Then the real game/main.lua runs.
+-- know from the phone comes from here, in the way that LÖVE 11.5 tells it on iOS. Then the real love2d/main.lua runs.
 
 local stand_ins = require("tests.stand_ins")
 
@@ -78,4 +78,4 @@ end
 love.handlers = setmetatable({}, { __index = function(_, name) return function(...) if love[name] then love[name](...) end end end })
 
 love.filesystem.setIdentity("fuzzbury")
-love.filesystem.load("game/main.lua")()
+love.filesystem.load("love2d/main.lua")()

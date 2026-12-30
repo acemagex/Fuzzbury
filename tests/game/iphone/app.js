@@ -5,7 +5,7 @@
 //
 // GitHub's Mac runs it, .github/workflows/iphone-app.yml, with the app of tools/iphone/build.js. A minute there is dear:
 // rehearse first. The stand-in is the real game without a phone (app-stand-in.js), so it tries this test and what
-// game/main.lua does on an iPhone, but nothing of Apple's.
+// love2d/main.lua does on an iPhone, but nothing of Apple's.
 //
 // adopt     the first start: a name typed on our own keys, an adoption
 // care      feeding, playing, washing, a nap, stroking, each with its save and its sound

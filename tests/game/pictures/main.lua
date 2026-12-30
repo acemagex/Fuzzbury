@@ -59,7 +59,7 @@ function love.load()
     require("tests.day")({
       load = load, list = love.filesystem.getDirectoryItems, chance = cage.chance,
       read_table = function(path) return there(path) and love.filesystem.load(path)() or nil end,
-      paint = function(art) return load("game.paint")(art, load("content.signs")) end,
+      paint = function(art) return load("love2d.paint")(art, load("content.signs")) end,
       draw = function() end, tell = function() end,
       scene = function(screen, name, app, paint, w, h)
         scene = { name = screen .. ", " .. name, w = w, h = h, draw = function() app.draw(paint) end }

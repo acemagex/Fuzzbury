@@ -20,7 +20,7 @@ module.exports = (kind, folder, follow) => {
       const packed = spawnSync(process.execPath, [path.join(root, 'tools', 'art.js'), 'pack'], { cwd: root, encoding: 'utf8' });
       if (packed.status !== 0) throw new Error(packed.stderr);
       stage(program, undefined, [
-        ['main.lua', path.join(__dirname, 'app-stand-in.lua')], ['game/main.lua', path.join(root, 'game', 'main.lua')],
+        ['main.lua', path.join(__dirname, 'app-stand-in.lua')], ['love2d/main.lua', path.join(root, 'love2d', 'main.lua')],
         ['conf.lua', path.join(root, 'tests', 'game', 'conf.lua')], ['tests/stand_ins.lua', path.join(root, 'tests', 'game', 'stand_ins.lua')],
       ]);
     },

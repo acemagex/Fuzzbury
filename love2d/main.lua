@@ -109,10 +109,10 @@ function love.load(args)
     end
   end
 
-  parts = load("game.parts")(say, function() if app then app.fresh = true end end)
+  parts = load("love2d.parts")(say, function() if app then app.fresh = true end end)
   local art = load("game.pack")(read_table, parts.want)
-  sound = load("game.sound")(load("game.synth"), load("content.sounds"), load("content.music"), love.timer.getTime, say)
-  paint = load("game.paint")(art, load("content.signs"))
+  sound = load("love2d.sound")(load("love2d.synth"), load("content.sounds"), load("content.music"), love.timer.getTime, say)
+  paint = load("love2d.paint")(art, load("content.signs"))
 
   local ahead = (tonumber(options.later) or 0) * 3600
   local epoch = load("core").numbers.epoch
