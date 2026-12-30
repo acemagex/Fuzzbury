@@ -39,7 +39,7 @@ jobs:
         if: steps.emulator.outputs.cache-hit != 'true'
         run: bash pocket/trial/get-emulator.sh ~/emulator
       - name: What the emulator needs to run
-        run: sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libfdt1 libglib2.0-dev > /dev/null
+        run: sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libglib2.0-dev > /dev/null
       - name: Play on the Luas of this machine, and compile the game for the board
         run: |
           node tools/art.js pack
