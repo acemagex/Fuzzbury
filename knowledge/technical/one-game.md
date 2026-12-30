@@ -34,8 +34,8 @@ Measured on 2026-12-30.
 |---|---|---|---|---|
 | `core/` | 930 | used | used | tested |
 | `content/` | 269 | used | **not used** | tested |
-| `game/` | 1,654 | used | **not used** | tested |
-| each platform's own part | | 634, `love2d/` | 652 lines of C, for the pet alone | nothing yet |
+| `game/` | 1,657 | used | **not used** | tested |
+| each platform's own part | | 638, `love2d/` | 652 lines of C, for the pet alone | nothing yet |
 
 The six platforms with LÖVE run the very same program, and Steam will. What is missing for the rest:
 
