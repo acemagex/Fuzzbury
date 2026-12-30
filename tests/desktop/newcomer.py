@@ -213,9 +213,17 @@ def deeds():
 
 
 def close_the_game():
-    for pid in processes("love"):
-        os.kill(pid, signal.SIGTERM)
-    wait("the game has ended", lambda: not list(processes("love")))
+    """A click on the cross of the window. Whatever is left then is ended the hard way."""
+    w = window()
+    if w:
+        remote.click(w["X"] + w["WIDTH"] - 14, w["Y"] - 13)
+    try:
+        wait("the cross closes the game", lambda: not list(processes("love")), 10)
+    finally:
+        for pid in processes("love"):
+            say("still there:", re.findall(r"^Sig\w+:.*", open(f"/proc/{pid}/status").read(), re.M))
+            os.kill(pid, signal.SIGKILL)
+        time.sleep(0.5)
 
 
 # ---- The line ----

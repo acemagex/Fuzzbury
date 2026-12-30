@@ -7,6 +7,7 @@ set -euo pipefail
 mkdir -p "$2"
 docker run --rm -i -v "$(realpath "$1"):/pi:ro" -v "$(realpath "$2"):/out" ubuntu:22.04 bash -euo pipefail << 'END'
 export DEBIAN_FRONTEND=noninteractive
+rm -f /etc/dpkg/dpkg.cfg.d/excludes # this image leaves out manual pages, and LÖVE's package can't do without its own
 { apt-get update; apt-get install -y --no-install-recommends xvfb xauth; } > /dev/null 2>&1
 bash < /pi
 love --version
