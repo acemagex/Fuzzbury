@@ -2,6 +2,7 @@
 //
 //   node tools/art.js                      every picture into build/art/
 //   node tools/art.js look <file> [scale]  one drawing enlarged, all ages and variants, into build/art/look/
+//   node tools/art.js pack                 everything the game loads, into build/pack/ (tools/art-pack.js)
 //
 // How a drawing is written: art/README.md. What it should look like: knowledge/design/art-style.md.
 'use strict';
@@ -16,25 +17,32 @@ const PAD = 12; // room around a drawing for tails and hops that leave its box
 const LINE = 0, DARK = 1, BASE = 2, LIGHT = 3;
 const TONE_MARK = { '*': LINE, '-': DARK, '+': LIGHT };
 
-// ---- Palette: a pixel is 0 (empty) or 1 + family * 4 + tone ----
+// ---- Palette: a pixel is 0 (empty), 1 or 2 (what lies beneath gets darker or lighter), or 3 + family * 4 + tone ----
 
+const SHADE = 1, LIT = 2, FIRST = 3;
 const families = [];
-const rgb = [[0, 0, 0]];
+const rgb = [[0, 0, 0], [0, 0, 0], [255, 255, 255]];
 for (const line of read('palette.txt')) {
   const [name, ...tones] = line.words;
   if (tones.length !== 4) fail(line, 'a colour family needs four tones: line, dark, base, light');
   families.push(name);
   for (const t of tones) rgb.push([0, 2, 4].map((i) => parseInt(t.slice(i, i + 2), 16)));
 }
-const color = (family, tone) => 1 + family * 4 + tone;
-const familyOf = (c) => (c - 1) >> 2;
-const toneOf = (c) => (c - 1) & 3;
+const color = (family, tone) => FIRST + family * 4 + tone;
+const familyOf = (c) => (c - FIRST) >> 2;
+const toneOf = (c) => (c - FIRST) & 3;
+// The same colour one tone darker or lighter. A line stays a line.
+function toned(c, by) {
+  const tone = c < FIRST ? LINE : toneOf(c);
+  return tone === LINE ? c : color(familyOf(c), Math.max(DARK, Math.min(LIGHT, tone + by)));
+}
 
 function paint(word, coat, line) {
   const mark = TONE_MARK[word[word.length - 1]];
   const slot = mark === undefined ? word : word.slice(0, -1);
-  const family = families.indexOf((coat && coat[slot]) || slot);
-  if (family < 0) fail(line, `no colour called "${slot}"`);
+  const worn = (coat && coat[slot]) || slot; // a number stands for the coat's own name, see ownNames
+  const family = typeof worn === 'number' ? worn : families.indexOf(worn);
+  if (family < 0) fail(line, `no colour called "${worn}" in the palette`);
   return { family, tone: mark === undefined ? BASE : mark, fixed: mark !== undefined };
 }
 
@@ -45,6 +53,7 @@ function fail(line, what) {
 }
 function read(file) {
   const lines = [];
+  if (!fs.existsSync(path.join(ART, file))) throw new Error(`there is no art/${file}`);
   fs.readFileSync(path.join(ART, file), 'utf8').split(/\r?\n/).forEach((text, i) => {
     const grid = /^\s*\| ?(.*)$/.exec(text);
     if (grid) {
@@ -72,24 +81,29 @@ function split(words) {
   return { plain, opt };
 }
 
-// A drawing: { coats, letters, ages: { name: { w, h, parts, groups, breath, moments } } }.
-// Things and rooms have one age, called "one".
+// A drawing: { coats, letters, place, ages: { name: { w, h, parts, ground, groups, breath, moments } } }.
+// Things have one age, called "one".
+const PLACES = ['floor', 'wall', 'flat']; // stands on the floor, hangs on the wall, lies on the floor under everything
 const cache = {};
 function drawing(file) {
   if (cache[file]) return cache[file];
-  const d = { file, coats: {}, letters: {}, ages: {} };
+  const d = { file, lines: [], coats: {}, letters: {}, place: 'floor', ages: {} };
   let age = null, part = null, frames = null;
   const open = (name, size, line) => {
     const [w, h] = pair(size, line);
-    age = d.ages[name] = { w, h, parts: [], groups: {}, breath: { length: 1, frames: [] }, moments: [] };
+    age = d.ages[name] = { w, h, line, parts: [], ground: [], groups: {}, breath: { length: 1, frames: [] }, moments: [] };
     part = frames = null;
   };
   for (const line of read(file)) {
     const [word, ...rest] = line.words;
     if (word === 'species' || word === 'letters' || word === 'coat') {
       const { plain, opt } = split(rest);
+      d.lines.push(line);
       if (word === 'coat') d.coats[plain[0]] = opt;
       if (word === 'letters') for (const w of rest) d.letters[w[0]] = w.slice(2);
+    } else if (word === 'place') {
+      if (!PLACES.includes(rest[0])) fail(line, `a thing's place is one of: ${PLACES.join(', ')}`);
+      d.place = rest[0];
     } else if (word === 'age') open(rest[0], rest[1], line);
     else if (word === 'size') open('one', rest[0], line);
     else if (!age) fail(line, 'this needs an "age" or "size" line before it');
@@ -99,7 +113,8 @@ function drawing(file) {
       part = { name, variant: variant || '', opt, plain: plain.slice(1), ops: [], line };
       frames = null;
       age.parts.push(part);
-    } else if (word === 'group') age.groups[rest[0]] = rest.slice(1);
+    } else if (word === 'shade' || word === 'lit') { age.ground.push(line); part = frames = null; }
+    else if (word === 'group') age.groups[rest[0]] = rest.slice(1);
     else if (word === 'breath') { age.breath = { length: Number(rest[0]), frames: [] }; frames = age.breath.frames; part = null; }
     else if (word === 'moment') {
       const { plain, opt } = split(rest);
@@ -137,6 +152,11 @@ function inside(poly, x, y) {
   }
   return hit;
 }
+// Nothing of a shape is outside of the box around its points; not looking there saves most of the time.
+function within(points, more, hit) {
+  const [l, t] = [0, 1].map((k) => Math.min(...points.map((p) => p[k])) - more), [r, b] = [0, 1].map((k) => Math.max(...points.map((p) => p[k])) + more);
+  return (x, y) => x >= l && x <= r && y >= t && y <= b && hit(x, y);
+}
 // Each shape answers: is this point in it?
 const SHAPES = {
   oval(p, opt, line) {
@@ -153,8 +173,8 @@ const SHAPES = {
       return dx * dx + dy * dy <= r * r || !r;
     };
   },
-  curve(p, opt, line) { const poly = smooth(p.map((w) => pair(w, line)), true); return (x, y) => inside(poly, x, y); },
-  poly(p, opt, line) { const poly = p.map((w) => pair(w, line)); return (x, y) => inside(poly, x, y); },
+  curve(p, opt, line) { const poly = smooth(p.map((w) => pair(w, line)), true); return within(poly, 0, (x, y) => inside(poly, x, y)); },
+  poly(p, opt, line) { const poly = p.map((w) => pair(w, line)); return within(poly, 0, (x, y) => inside(poly, x, y)); },
   rope(p, opt, line) {
     const path = smooth(p.map((w) => pair(w, line)), false);
     const widths = String(opt.w || 2).split(',').map(Number);
@@ -162,7 +182,7 @@ const SHAPES = {
       const at = (i / (path.length - 1)) * (widths.length - 1), k = Math.min(widths.length - 2, Math.floor(at));
       return (widths.length === 1 ? widths[0] : widths[k] + (widths[k + 1] - widths[k]) * (at - k)) / 2;
     });
-    return (x, y) => path.some(([a, b], i) => (x - a) ** 2 + (y - b) ** 2 <= r[i] * r[i]);
+    return within(path, Math.max(...r), (x, y) => path.some(([a, b], i) => (x - a) ** 2 + (y - b) ** 2 <= r[i] * r[i]));
   },
 };
 
@@ -221,7 +241,7 @@ function drawPart(d, age, part, coat) {
     if (has(x, y)) continue;
     const by = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([a, b]) => has(x + a, y + b));
     if (!by) continue;
-    out.px[y * W + x] = color(fam[(y + by[1]) * W + x + by[0]], LINE);
+    out.px[y * W + x] = color(fam[(y + by[1]) * W + x + by[0]], part.opt.soft === 'yes' ? DARK : LINE);
     out.edge[y * W + x] = 1;
   }
   // Fine work goes on last, exactly as written.
@@ -252,11 +272,33 @@ function drawPart(d, age, part, coat) {
   return out;
 }
 
+// A "coat" in which every name of the coats keeps a number of its own, behind the palette's families.
+// Drawn in it, a picture still knows which pixels are "fur", even where two names share a colour.
+const OWN = '(own names)';
+function ownNames(d) {
+  const names = [...new Set(Object.values(d.coats).flatMap((c) => Object.keys(c)))];
+  if (families.length + names.length > 63) fail({ file: d.file, no: 1 }, 'too many colour names for one drawing');
+  return Object.fromEntries(names.map((name, i) => [name, families.length + i]));
+}
+const coatOf = (d, name) => (name === OWN ? ownNames(d) : d.coats[name]);
+
 const parts = new Map();
 function partLayer(d, ageName, age, part, coatName) {
   const key = [d.file, ageName, part.name, part.variant, coatName].join('|');
-  if (!parts.has(key)) parts.set(key, drawPart(d, age, part, d.coats[coatName]));
+  if (!parts.has(key)) parts.set(key, drawPart(d, age, part, coatOf(d, coatName)));
   return parts.get(key);
+}
+
+// What a drawing does to the ground it stands on: its shadow, or light. It never moves with the pet.
+function drawGround(age) {
+  const out = layer(age.w + PAD * 2, age.h + PAD * 2);
+  for (const line of age.ground) {
+    const { plain, opt } = split(line.words.slice(1));
+    if (!SHAPES[plain[0]]) fail(line, `no shape called "${plain[0]}"`);
+    const hit = SHAPES[plain[0]](plain.slice(1), opt, line);
+    for (let y = 0; y < out.h; y++) for (let x = 0; x < out.w; x++) if (hit(x - PAD + 0.5, y - PAD + 0.5)) out.px[y * out.w + x] = line.words[0] === 'lit' ? LIT : SHADE;
+  }
+  return out;
 }
 
 // ---- Putting layers together ----
@@ -267,6 +309,7 @@ function blend(to, from, dx, dy, flip, whole) {
     const X = x + dx, Y = y + dy;
     if (!c || X < 0 || Y < 0 || X >= to.w || Y >= to.h) continue;
     const j = Y * to.w + X;
+    if (c < FIRST && to.px[j]) { to.px[j] = toned(to.px[j], c === LIT ? 1 : -1); continue; }
     // A line between two parts of one pet is softer than the one around it.
     const soft = !whole && from.edge[i] && to.px[j] && !to.edge[j];
     to.px[j] = soft ? color(familyOf(c), DARK) : c;
@@ -277,10 +320,10 @@ function blend(to, from, dx, dy, flip, whole) {
 // What a pet does at a moment in time: the breath always, and now and then one small moment.
 // "offset" keeps two pets from breathing in step.
 function pose(age, tick, moment, offset) {
-  const does = [];
-  const add = (frames, t) => { for (const f of frames) if (t >= f.from && t <= f.to) does.push(f); };
-  add(age.breath.frames, (tick + (offset || 0)) % age.breath.length);
-  if (moment) add(moment.move.frames, tick - moment.at);
+  return arrange(age, [...active(age.breath, (tick + (offset || 0)) % age.breath.length), ...(moment ? active(moment.move, tick - moment.at) : [])]);
+}
+const active = (move, t) => move.frames.filter((f) => t >= f.from && t <= f.to);
+function arrange(age, does) {
   const p = { variant: {}, shift: {}, squash: [] };
   for (const f of does) for (let i = 0; i < f.does.length; i++) {
     const word = f.does[i], swap = /^([\w-]+)=([\w-]+)$/.exec(word);
@@ -339,13 +382,18 @@ function plan(age, seed, length) {
 function glyphs() {
   if (glyphs.all) return glyphs.all;
   glyphs.all = {};
-  for (const line of read('font.txt')) glyphs.all[line.words[0]] = line.grid;
+  for (const line of read('font.txt')) {
+    if (line.words[0] === 'measure') glyphs.measure = Object.fromEntries(Object.entries(split(line.words).opt).map(([k, v]) => [k, Number(v)]));
+    else glyphs.all[line.words[0]] = line.grid;
+  }
+  for (const k of ['space', 'gap', 'base']) if (!((glyphs.measure || {})[k] >= 0)) fail({ file: 'font.txt', no: 1 }, `"measure" needs ${k}=<pixels>`);
   return glyphs.all;
 }
+const letterWidth = (ch) => (ch === ' ' ? glyphs.measure.space : Math.max(...glyphs()[ch].map((r) => r.length)));
 function write(to, text, x, y, p, scale, centre) {
-  const all = glyphs(), size = scale || 1;
-  const wide = (ch) => (ch === ' ' ? 3 : Math.max(...(all[ch] || fail({ file: 'font.txt', no: 0 }, `no letter "${ch}"`)).map((r) => r.length)));
-  if (centre) x -= Math.floor(([...text].reduce((n, ch) => n + wide(ch) + 1, -1) * size) / 2);
+  const all = glyphs(), size = scale || 1, gap = glyphs.measure.gap;
+  for (const ch of text) if (ch !== ' ' && !all[ch]) fail({ file: 'font.txt', no: 1 }, `no letter "${ch}"`);
+  if (centre) x -= Math.floor(([...text].reduce((n, ch) => n + letterWidth(ch) + gap, -gap) * size) / 2);
   for (const ch of text) {
     if (ch !== ' ') all[ch].forEach((row, dy) => [...row].forEach((c, dx) => {
       if (c === '.' || c === ' ') return;
@@ -354,20 +402,20 @@ function write(to, text, x, y, p, scale, centre) {
         if (X >= 0 && Y >= 0 && X < to.w && Y < to.h) to.px[Y * to.w + X] = color(p.family, p.tone);
       }
     }));
-    x += (wide(ch) + 1) * size;
+    x += (letterWidth(ch) + gap) * size;
   }
 }
 
 // Steps of a picture file, in order. Everything but "part" stands on its own line.
 const STEPS = {
   // tile left,top width x height, then the grid that repeats
-  tile(to, line, d) {
+  tile(to, line, d, time, coat) {
     const [l, t] = pair(line.words[1], line), [w, h] = pair(line.words[2], line), g = line.grid;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const row = g[y % g.length], ch = row[x % row.length];
       if (ch === '.' || t + y >= to.h || l + x >= to.w || t + y < 0 || l + x < 0) continue;
       if (!d.letters[ch]) fail(line, `the letter "${ch}" has no colour`);
-      const p = paint(d.letters[ch], null, line);
+      const p = paint(d.letters[ch], coat, line);
       to.px[(t + y) * to.w + l + x] = color(p.family, p.tone);
     }
   },
@@ -375,7 +423,7 @@ const STEPS = {
   put(to, line) {
     const { plain, opt } = split(line.words.slice(1));
     const thing = drawing(plain[0] + '.txt'), age = thing.ages.one, [x, y] = pair(plain[1], line);
-    blend(to, drawAge(thing, 'one', opt.coat || Object.keys(thing.coats)[0]), x - Math.floor(age.w / 2) - PAD, y - age.h - PAD, plain.includes('flip'), true);
+    stand(to, age, drawAge(thing, 'one', opt.coat || Object.keys(thing.coats)[0]), x, y, plain.includes('flip'));
   },
   // pet <species> <age> x,y [flip] [coat=..] [seed=..]
   pet(to, line, d, time) {
@@ -385,11 +433,8 @@ const STEPS = {
     line.plan = line.plan || plan(age, Number(opt.seed || line.no), time.length);
     const now = line.plan.find((m) => time.tick >= m.at && time.tick < m.at + m.move.length);
     const how = time.still ? undefined : pose(age, time.tick, now, Number(opt.seed || line.no) * 7);
-    blend(to, drawAge(species, plain[1], opt.coat || Object.keys(species.coats)[0], how), x - Math.floor(age.w / 2) - PAD, y - age.h - PAD, plain.includes('flip'), true);
+    stand(to, age, drawAge(species, plain[1], opt.coat || Object.keys(species.coats)[0], how), x, y, plain.includes('flip'));
   },
-  // shade / lit <shape> ...: one tone darker or lighter, whatever is there
-  shade(to, line) { change(to, line, -1); },
-  lit(to, line) { change(to, line, 1); },
   // text "words" x,y <paint> [scale=2] [centre]
   text(to, line) {
     const { plain, opt } = split(line.words.slice(1)), [x, y] = pair(plain[0], line);
@@ -411,53 +456,53 @@ const STEPS = {
     families.forEach((_, f) => { for (let t = 0; t < 4; t++) for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) to.px[(y + t * h + b) * to.w + x + f * w + a] = color(f, 3 - t); });
   },
 };
-function change(to, line, by) {
-  const { plain, opt } = split(line.words.slice(1)), hit = SHAPES[plain[0]](plain.slice(1), opt, line);
-  for (let y = 0; y < to.h; y++) for (let x = 0; x < to.w; x++) {
-    const i = y * to.w + x, c = to.px[i];
-    if (!c || !hit(x + 0.5, y + 0.5)) continue;
-    const t = toneOf(c);
-    if (t !== LINE) to.px[i] = color(familyOf(c), Math.max(DARK, Math.min(LIGHT, t + by)));
-  }
+// Its shadow first, then the drawing: x is its middle, y the ground it stands on.
+function stand(to, age, drawn, x, y, flip) {
+  for (const l of [drawGround(age), drawn]) blend(to, l, x - Math.floor(age.w / 2) - PAD, y - age.h - PAD, flip, true);
 }
 
+// A room is a picture too. Its steps are read here, because their order matters and they are not parts.
 const pictures = {};
-function picture(file, time) {
-  if (!pictures[file]) {
-    // The steps are read here, because their order matters and they are not parts.
-    const d = { file, coats: {}, letters: {}, steps: [], w: 0, h: 0 };
-    let part = null;
-    for (const line of read(file)) {
-      const word = line.words[0];
-      if (word === 'size') [d.w, d.h] = pair(line.words[1], line);
-      else if (word === 'letters') for (const w of line.words.slice(1)) d.letters[w[0]] = w.slice(2);
-      else if (word === 'part') {
-        const { plain, opt } = split(line.words.slice(1));
-        part = { name: plain[0], variant: '', opt, plain: plain.slice(1), ops: [], line };
-        d.steps.push({ part });
-      } else if (word === 'make') part = null;
-      else if (STEPS[word]) { part = null; d.steps.push({ line, moves: word === 'pet' || word === 'view' }); }
-      else if (part) part.ops.push(line);
-      else fail(line, `no step called "${word}"`);
-    }
-    pictures[file] = d;
+function steps(file) {
+  if (pictures[file]) return pictures[file];
+  const d = { file, lines: [], coats: {}, letters: {}, steps: [], w: 0, h: 0, floor: 0, middle: null };
+  let part = null;
+  for (const line of read(file)) {
+    const word = line.words[0], { plain, opt } = split(line.words.slice(1));
+    if (word === 'size') [d.w, d.h] = pair(line.words[1], line);
+    else if (word === 'floor') d.floor = Number(plain[0]);
+    else if (word === 'middle') d.middle = [...pair(plain[0], line), ...pair(plain[1], line)];
+    else if (word === 'coat') { d.lines.push(line); d.coats[plain[0]] = opt; }
+    else if (word === 'letters') { d.lines.push(line); for (const w of line.words.slice(1)) d.letters[w[0]] = w.slice(2); }
+    else if (word === 'part') {
+      part = { name: plain[0], variant: '', opt, plain: plain.slice(1), ops: [], line };
+      d.steps.push({ part });
+    } else if (word === 'make') part = null;
+    else if (STEPS[word]) { part = null; d.steps.push({ line, moves: word === 'pet' || word === 'view' }); }
+    else if (part) part.ops.push(line);
+    else fail(line, `no step called "${word}"`);
   }
-  const d = pictures[file];
-  // What stands still under the first pet is drawn once.
-  const first = d.steps.findIndex((s) => s.moves);
-  const out = layer(d.w, d.h);
-  const run = (to, steps) => {
-    for (const s of steps) {
-      if (s.part) { s.layer = s.layer || drawPart(d, { w: d.w, h: d.h, parts: [] }, s.part, null); blend(to, s.layer, -PAD, -PAD, false, s.part.opt.soft !== 'yes'); }
-      else STEPS[s.line.words[0]](to, s.line, d, time);
-      to.edge.fill(0);
-    }
-  };
-  if (!d.base) { d.base = layer(d.w, d.h); run(d.base, first < 0 ? d.steps : d.steps.slice(0, first)); }
-  out.px.set(d.base.px);
-  if (first >= 0) run(out, d.steps.slice(first));
-  return out;
+  return (pictures[file] = d);
 }
+function follow(to, d, list, time, coat) {
+  for (const s of list) {
+    if (s.part) blend(to, drawPart(d, { w: d.w, h: d.h, parts: [] }, s.part, coat), -PAD, -PAD, false, true);
+    else STEPS[s.line.words[0]](to, s.line, d, time, coat);
+    to.edge.fill(0);
+  }
+  return to;
+}
+function picture(file, time) {
+  const d = steps(file), coat = Object.values(d.coats)[0];
+  // What stands still under the first pet is drawn once.
+  const moving = d.steps.findIndex((s) => s.moves), first = moving < 0 ? d.steps.length : moving;
+  d.base = d.base || follow(layer(d.w, d.h), d, d.steps.slice(0, first), time, coat);
+  const out = layer(d.w, d.h);
+  out.px.set(d.base.px);
+  return follow(out, d, d.steps.slice(first), time, coat);
+}
+// The room without the things and pets in it.
+const emptyRoom = (d, coatName) => follow(layer(d.w, d.h), d, d.steps.filter((s) => s.part || !['put', 'pet'].includes(s.line.words[0])), null, coatOf(d, coatName));
 
 // ---- Files: PNG and GIF, both with the palette itself inside ----
 
@@ -469,12 +514,17 @@ function chunk(type, data) {
   out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, body.length + 4);
   return out;
 }
+// kind 0: grey, one byte for each pixel. kind 3: numbers of colours, which are listed inside; number 0 is empty.
+function pngFile(W, H, kind, colours, raw) {
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(W, 0); head.writeUInt32BE(H, 4); head[8] = 8; head[9] = kind;
+  const list = kind === 3 ? [chunk('PLTE', Buffer.from(colours.flat())), chunk('tRNS', Buffer.from([0]))] : [];
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), ...list, chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
 function png(img, scale) {
   const W = img.w * scale, H = img.h * scale, raw = Buffer.alloc((W + 1) * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) raw[y * (W + 1) + 1 + x] = img.px[Math.floor(y / scale) * img.w + Math.floor(x / scale)];
-  const head = Buffer.alloc(13);
-  head.writeUInt32BE(W, 0); head.writeUInt32BE(H, 4); head[8] = 8; head[9] = 3;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('PLTE', Buffer.from(rgb.flat())), chunk('tRNS', Buffer.from([0])), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+  return pngFile(W, H, 3, rgb, raw);
 }
 function lzw(data, bits) {
   const bytes = [bits], clear = 1 << bits, end = clear + 1;
@@ -533,9 +583,9 @@ function save(name, data) {
 // Every age beside each other, then every variant of every part and each moment's frames, on a plain ground.
 function look(name, scale) {
   const file = name.replace(/\.txt$/, '') + '.txt';
-  if (/^pictures[\\/]/.test(file)) return save(`look/${path.basename(name)}.png`, png(picture(file.replace(/\\/g, '/'), { tick: 0, length: 120, still: true }), scale));
+  if (/^(pictures|rooms)[\\/]/.test(file)) return save(`look/${path.basename(name)}.png`, png(picture(file.replace(/\\/g, '/'), { tick: 0, length: 120, still: true }), scale));
   const d = drawing(file), rows = [];
-  for (const coat of Object.keys(d.coats).length ? Object.keys(d.coats) : [undefined]) rows.push(Object.keys(d.ages).map((a) => drawAge(d, a, coat)));
+  for (const coat of Object.keys(d.coats).length ? Object.keys(d.coats) : [undefined]) rows.push(Object.keys(d.ages).map((a) => Object.assign(drawAge(d, a, coat), { ground: drawGround(d.ages[a]) })));
   const coat = Object.keys(d.coats)[0];
   for (const a of Object.keys(d.ages)) {
     const age = d.ages[a], row = [];
@@ -558,7 +608,7 @@ function look(name, scale) {
   for (const r of rows) {
     const tall = Math.max(...r.map((l) => l.h)) - trim * 2;
     let x = 0;
-    for (const l of r) { blend(out, l, x - trim, y + tall - l.h + trim, false, true); x += wide(l); }
+    for (const l of r) { for (const m of [l.ground, l]) if (m) blend(out, m, x - trim, y + tall - l.h + trim, false, true); x += wide(l); }
     y += tall;
   }
   save(`look/${path.basename(name)}.png`, png(out, scale));
@@ -578,12 +628,20 @@ function all() {
   }
 }
 
-try {
-  const [what, name, scale] = process.argv.slice(2);
-  if (what === 'look' && name) look(name, Number(scale || 8));
-  else if (!what) all();
-  else { console.error('node tools/art.js, or: node tools/art.js look <file> [scale]'); process.exitCode = 2; }
-} catch (e) {
-  console.error('art: ' + e.message);
-  process.exitCode = 1;
+module.exports = {
+  root, ART, PAD, SHADE, LIT, FIRST, LINE, DARK, BASE, LIGHT, PLACES, OWN, families, rgb, color, familyOf, toneOf, toned, paint, fail, split, pair,
+  drawing, ownNames, layer, blend, active, arrange, pose, drawAge, drawGround, steps, picture, emptyRoom, glyphs, letterWidth, pngFile, png,
+};
+
+if (require.main === module) {
+  try {
+    const [what, name, scale] = process.argv.slice(2);
+    if (what === 'look' && name) look(name, Number(scale || 8));
+    else if (what === 'pack') require('./art-pack.js').write();
+    else if (!what) all();
+    else { console.error('node tools/art.js, or: node tools/art.js pack, or: node tools/art.js look <file> [scale]'); process.exitCode = 2; }
+  } catch (e) {
+    console.error('art: ' + e.message);
+    process.exitCode = 1;
+  }
 }

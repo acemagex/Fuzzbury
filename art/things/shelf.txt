@@ -1,5 +1,6 @@
 # A wall shelf with books and ivy.
 size 58x40
+place wall
 letters l=leaf m=leaf- h=leaf+ k=leaf*
 part books
   box sky 6,10 5,17

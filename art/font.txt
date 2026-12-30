@@ -1,4 +1,6 @@
 # The letters: lower case, nine rows high. The body is rows 3 to 7; tails hang into the last two.
+# space: how wide an empty one is. gap: between two letters. base: rows above the line they stand on.
+measure space=3 gap=1 base=7
 a
 | .
 | .

@@ -1,5 +1,6 @@
 # A big leafy pot plant.
 size 44x66
+shade oval 22,65 13,4
 part stems outline=no
   line leaf* 22,48 22,20
   line leaf* 21,46 12,30
