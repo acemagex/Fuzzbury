@@ -7,7 +7,7 @@ status: stable
 
 # Current focus
 
-**The technical side,** as the author asked on 2026-12-30. The [art style](design/art-style.md) is a placeholder until then.
+**The technical side,** as the author asked on 2026-12-30. The [art style](design/art-style.md) is a placeholder until then. Next, everything but a thin part of each platform becomes [one game](technical/one-game.md) that runs on all of them, the boards and Roblox too.
 
 **There is a [first game](technical/game.md):** one home, one pet, all rules of `core/`. It runs
 
