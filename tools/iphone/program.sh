@@ -14,8 +14,9 @@ target=arm64-apple-ios$OLDEST
 [ "$sdk" = iphoneos ] || target=$target-simulator
 mkdir -p "$out/icons"
 
+# CoreBluetooth is for SDL's game controllers. The game never starts them, so the phone never asks the player about it.
 frameworks=()
-for name in AudioToolbox AVFoundation CoreGraphics CoreHaptics CoreMotion Foundation GameController Metal OpenAL OpenGLES QuartzCore UIKit; do
+for name in AudioToolbox AVFoundation CoreBluetooth CoreGraphics CoreHaptics CoreMotion Foundation GameController Metal OpenAL OpenGLES QuartzCore UIKit; do
   frameworks+=(-framework "$name")
 done
 # -ObjC: some of SDL's classes are only asked for by name while it runs, and the linker would leave them out.
