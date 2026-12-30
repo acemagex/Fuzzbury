@@ -4,7 +4,7 @@
 //   node tools/test-art.js
 //
 // The boards' form is read right here, by the places that art/README.md names and not by the packer's own code.
-// LÖVE's form is read in LÖVE (tests/art/love/). It is found as in tools/test-core.js.
+// LÖVE's form is read in LÖVE (tests/art/love/). It is found as in tools/test-luas.js.
 'use strict';
 const fs = require('fs');
 const path = require('path');

@@ -8,7 +8,7 @@ A totally free pet game: many species, a home for every pet, a shared Commons, a
 
 ## Set up a copy
 
-Needs Git, Node.js 20 or newer and the GitHub command line (`gh`), on Windows. The tests of the game's rules also need a Lua; [tools/test-core.js](tools/test-core.js) says which, and where it looks.
+Needs Git, Node.js 20 or newer and the GitHub command line (`gh`), on Windows. The tests of the game's rules also need a Lua; [tools/test-luas.js](tools/test-luas.js) says which, and where it looks.
 
 ```powershell
 git config core.hooksPath .githooks

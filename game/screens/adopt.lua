@@ -3,7 +3,7 @@
 return function(app)
   local screen = {}
   local at, coat = 1, 1
-  local name = app.names[1 + math.floor(app.world.random() * #app.names)]
+  local name = app.names[app.core.plain.between(app.world.random, 1, #app.names)]
   app.actor.x, app.actor.y = app.home.pet[1], app.home.pet[2]
 
   -- The coats come with the drawings, which may still be on their way.

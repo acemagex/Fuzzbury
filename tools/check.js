@@ -6,14 +6,14 @@
 // 2. Secrets in every tracked file (tools/secret-scan.ps1)
 // 3. Size limits, so that instructions and pages stay short
 // 4. Nothing personal: no path with a user name in it
-// 5. The tests of core/, the rules of a pet, in every Lua that is here (tools/test-core.js). GitHub has all four
+// 5. The tests of core/, game/ and content/, in every Lua that is here (tools/test-luas.js). GitHub has all four
 // 6. The drawings in art/: each can be drawn, with colours of the palette, and the pack shows the same (tools/test-art.js)
 // 7. The game without a window or a sound: adopts, cares, jumps ahead, damages saves, restarts (tools/test-game.js)
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
-const { testCore } = require('./test-core.js');
+const { testLuas } = require('./test-luas.js');
 const { testArt } = require('./test-art.js');
 const { testGame } = require('./test-game.js');
 
@@ -59,8 +59,8 @@ for (const f of files.filter((f) => /\.(md|js|json|lua|html|css|yml|ps1|sh|txt|t
   });
 }
 
-const core = testCore();
-problems.push(...core.problems);
+const luas = testLuas();
+problems.push(...luas.problems);
 
 problems.push(...testArt().problems);
 
@@ -70,4 +70,4 @@ if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n` + problems.map((p) => '  - ' + p).join('\n'));
   process.exit(1);
 }
-console.log(core.missing.length ? `All checks passed, but core/ was NOT tested on ${core.missing.join(', ')}. GitHub does that.` : 'All checks passed.');
+console.log(luas.missing.length ? `All checks passed, but core/ and game/ were NOT tested on ${luas.missing.join(', ')}. GitHub does that.` : 'All checks passed.');

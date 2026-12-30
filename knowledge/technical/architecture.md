@@ -7,7 +7,7 @@ updated: 2026-12-30
 covers:
   - core/
   - tests/core/
-  - tools/test-core.js
+  - tools/test-luas.js
   - tools/get-luas.sh
 ---
 
@@ -58,7 +58,7 @@ local text = core.save.write(h)
 
 **A new rule about saves or merging** is tried against `core/` with random lives before it goes on a page. One that was only worked out on paper doubled coins in 1,458 of 2,000. See first that the trial finds a mistake you know of: lives that hardly ever got into debt showed one in only 3 of 4,000. Vary also when something happens for the first time: 20,000 lives that all began with a talk to the cloud lost nothing, 4,000 with the first talk at any time lost 230 deeds.
 
-**Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. The [pocket boards](pocket-boards.md) run them too, but only by hand after a change to `core/` alone. The emulator is over 100 times as slow and gives up after 6 minutes: a test that takes 3 s in LuaJIT with `jit.off()` was too much. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
+**Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. The screens are tested alike: [One game](one-game.md#how-we-know-that-it-holds). The [pocket boards](pocket-boards.md) run them too, but only by hand after a change to `core/` alone. The emulator is over 100 times as slow and gives up after 6 minutes: a test that takes 3 s in LuaJIT with `jit.off()` was too much. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
 
 ## Saves and accounts
 

@@ -1,5 +1,5 @@
 -- Sixty lives that every Lua has to tell alike: the same pets, deeds, times and chances.
--- tools/test-core.js compares the lines, which hold the checksum of each save. So when all Luas
+-- tools/test-luas.js compares the lines, which hold the checksum of each save. So when all Luas
 -- agree, each has also opened, letter for letter, the saves that the others wrote.
 
 return function(T)
