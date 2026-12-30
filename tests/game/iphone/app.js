@@ -418,6 +418,15 @@ async function play(what) {
   return played;
 }
 
+// Why the system says that the game ended, from its report. SIGTERM_TIMEOUT is no crash: the simulator was shut down, and
+// on a slow Mac the game was still busy with a picture.
+function whyEnded(report) {
+  try {
+    const { captureTime, exception = {}, termination = {} } = JSON.parse(report.slice(report.indexOf('\n') + 1));
+    return [captureTime, exception.type, exception.signal, termination.indicator].filter(Boolean).join(', ');
+  } catch (e) { return 'a report that reads differently: ' + e.message; }
+}
+
 (async () => {
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
@@ -432,7 +441,7 @@ async function play(what) {
   for (const f of !rehearsal && fs.existsSync(crashes) ? fs.readdirSync(crashes) : []) {
     if (!/^Fuzzbury.*\.ips$/.test(f)) continue;
     fs.copyFileSync(path.join(crashes, f), path.join(folder, f));
-    say('it crashed, or was ended by the system:', f);
+    say('it crashed, or was ended by the system:', f, whyEnded(fs.readFileSync(path.join(crashes, f), 'utf8')));
   }
   say(problems.length ? `${problems.length} problem(s)` : 'everything went well');
   fs.writeFileSync(path.join(folder, 'result.txt'), written.join('\n') + '\n');

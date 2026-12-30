@@ -12,6 +12,7 @@ covers:
 
 - **GitHub's machines are free for us, Macs too, only because the repository is public.** While it was private, about 120 minutes on Macs used up most of the account's month in one day, and then no job started any more. (2026-12-30)
 - **Every job red within seconds, and no log,** can mean that GitHub started none: `gh run view <id>` tells why under ANNOTATIONS. "Account payments have failed or your spending limit needs to be increased" says nothing about the code, and only the author can clear it. Then `gh run rerun <id>`. (2026-12-30)
+- **"The job was not acquired by Runner"** means that GitHub had no Mac free, once for hours. Wait some minutes, then `gh run rerun <id> --failed`. (2026-12-30)
 - **After merging, look at `main`'s own check:** `gh run list --workflow checks --branch main --limit 1`. `task.js merge` only waits for the pull request's. `main` was red after five merges, and nobody saw it until the next pull request failed. (2026-12-30)
 - **Before weighing what some code makes in memory, run it once after `collectgarbage()`.** The clean-up also gives back room that Lua keeps for calls, and the first run takes it again: 0.06 KB on Lua 5.5. On Luau, whose clean-up can't be stopped, weigh many short rounds as well: there the same code was green once and red twice. (2026-12-30)
 - **Two pull requests can each be free of conflicts with `main` and still collide with each other.** Before merging the first, try the pair: `git merge-tree --write-tree --name-only <one> <other>`. (2026-12-30)
