@@ -52,15 +52,17 @@ local text = core.save.write(h)
 
 - `now`: whole seconds since 1 January 2026 UTC, which is Unix time minus `core.numbers.epoch`.
 - `random`: gives 0 up to, but not, 1. It has to start differently on each device, like `love.math.random` and unlike LuaJIT's `math.random`: the labels of pets and devices are made with it.
-- `hand`: this device's own label, made once with `core.household.new_hand(random)`. It says which device did something, and nothing about the player. It is kept beside the save, not in it, and no visitor gets to see it.
+- `hand`: this device's own label, made once with `core.household.new_hand(random)`. It says which device did something, and nothing about the player. It is kept beside the save, not in it, and no visitor gets to see it. Why it is fine, and why it stays: [Device label](device-label.md).
 
 **Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, take every chance through `plain.between` (a pocket board rounds the product of a broken number, so the same chance could end differently there), make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
+
+**A new rule about saves or merging** is tried against `core/` with random lives before it goes on a page. One that was only worked out on paper doubled coins in 1,458 of 2,000.
 
 **Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
 
 ## Saves and accounts
 
-- The game always plays offline. The cloud only keeps devices in step. How it does that, how a device joins, and what becomes of old `hand` labels: [Accounts](accounts.md).
+- The game always plays offline. The cloud only keeps devices in step. How it does that, and how a device joins: [Accounts](accounts.md).
 - **Two devices that changed the same pet** are merged by `household.merge`. Neither silently wins, and it doesn't matter who merges first, or how often.
 
 | What | Rule |
@@ -81,6 +83,7 @@ local text = core.save.write(h)
 1. Write to the disk first, then send to the cloud.
 2. After opening an older copy of the save, make a new hand.
 3. Send only from a device whose clock is set. A pocket board gets the time over Wi-Fi first.
+4. Keep the hand out of every backup and copy. Two devices with the same hand lose deeds, and `household.knows` doesn't notice.
 
 ## Open questions
 

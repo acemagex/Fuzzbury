@@ -62,7 +62,7 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 - Without `t.window.fullscreen = true`, Android keeps its bars on the screen, and a black strip beside the camera. With it, `love.window.getSafeArea` says what the camera covers.
 - It turns even on a phone whose turning is locked. LÖVE repaired that [after 11.5a](https://github.com/love2d/love-android/commit/3d1503f9173364d3a1e7baa9a77fa06c66454fbe).
 - An app opened within seconds of being installed can stay silent until its next start, because Android's sound service didn't know it yet and LÖVE asks only once. Seen once, on GitHub's slow machine.
-- Android's own backup is off: it would copy a device's label ([`hand`](architecture.md)) to a new phone, and then two devices count as one.
+- The test app has Android's own backup off, because of the device's label: see [Backups](#backups).
 
 **What Google Play asks for, and this app can't do yet** (read on 2026-12-30)
 
@@ -77,6 +77,14 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 The second can't be added to finished libraries. So for the store the engine has to be compiled from [love-android](https://github.com/love2d/love-android), with newer Android tools than it names. For testing that brings nothing.
 
 **Installing without a store:** from 2027 Android wants to know [who made an app](https://developer.android.com/developer-verification), wherever it comes from; four countries began in September 2026. Up to 50 devices are free and need no identity card, more cost $25 once and need one. Apps put on by cable (`adb`) are exempt.
+
+## Backups
+
+A backup may bring the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). Read on 2026-12-30, not tried.
+
+- **Android:** `allowBackup="false"`, as in the test app, isn't enough. On phones of some makers it stops the cloud, but not [copying from phone to phone](https://developer.android.com/about/versions/12/behavior-changes-12). The real app needs [rules](https://developer.android.com/identity/data/autobackup) that name the home key's file alone, once for the cloud and once for copying: a part that is left out means everything. Android 11 and older want a second file of rules.
+- **iPhone:** a backup takes an app's data, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup). Writing a file anew can take the mark away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
+- **Steam Cloud** takes the files that [we name](https://partner.steamgames.com/doc/features/cloud).
 
 ## Raspberry Pi
 
