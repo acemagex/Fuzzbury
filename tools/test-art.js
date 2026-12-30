@@ -36,7 +36,7 @@ const facts = (kind, moments, place) => moments.map((m) => `, ${m.name} ${m.weig
 
 function expected(art, all) {
   const said = [];
-  for (const kind of ['species', 'things']) for (const it of all[kind]) {
+  for (const kind of ['species', 'things', 'signs']) for (const it of all[kind]) {
     const d = art.drawing(`${kind}/${it.name}.txt`);
     for (const name of Object.keys(d.ages).sort()) for (const coat of Object.keys(d.coats).length ? Object.keys(d.coats) : ['usual']) {
       const age = d.ages[name], ground = art.drawGround(age);
@@ -101,7 +101,7 @@ function pocket(files, PAD) {
   const canvas = (w, h) => ({ w, h, px: new Uint8Array(w * h).fill(GROUND) });
 
   const said = [];
-  for (const kind of ['species', 'things']) for (const file of [...files.keys()].filter((f) => f.startsWith(`pocket/${kind}/`))) {
+  for (const kind of ['species', 'things', 'signs']) for (const file of [...files.keys()].filter((f) => f.startsWith(`pocket/${kind}/`))) {
     const name = file.slice(7, -4), d = open(name);
     for (const ageName of Object.keys(d.ages).sort()) for (const coat of d.coats) {
       const age = d.ages[ageName];

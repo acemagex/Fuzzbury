@@ -75,7 +75,7 @@ return function(app)
 
     local standing = {}
     for i = 1, pet.poops do
-      standing[i] = { y = app.home.poops[i][2], draw = function(x, y) look.sign("poop", x, y, "stand") end, x = app.home.poops[i][1] }
+      standing[i] = { y = app.home.poops[i][2], draw = function(x, y) look.sign("poop", x, y) end, x = app.home.poops[i][1] }
     end
     standing[#standing + 1] = {
       x = pose.x, y = pose.ground,
@@ -93,7 +93,7 @@ return function(app)
     local coins = tostring(core.household.coins(app.household))
     local news = view.news
     if view.wide then
-      look.sign("coin", news.x + math.floor(news.w / 2), news.y + 16, "stand")
+      look.sign("coin", news.x + math.floor(news.w / 2), news.y + 16)
       look.text(coins, news.x + math.floor(news.w / 2), news.y + 19, "ink-", "center")
       look.plate({ pet.name, age .. ", " .. mood }, view.window.x + 3, view.window.y + 3)
     else
@@ -101,7 +101,7 @@ return function(app)
       look.text(pet.name, 5, base, "ink-")
       look.text(age .. ", " .. mood, 5, base + 10, "ink")
       look.text(coins, news.w - 28, base + 5, "ink-", "right")
-      look.sign("coin", news.w - 32 - look.width(coins), base + 13, "stand")
+      look.sign("coin", news.w - 32 - look.width(coins), base + 13)
     end
 
     for _, spot in ipairs(screen.spots()) do

@@ -1,0 +1,14 @@
+# A dropping.
+letters M=cocoa* m=cocoa w=snow+ k=ink
+size 12x9
+part poop
+  stamp 1,0
+  | .....MM....
+  | ....MmmM...
+  | ...MmmmM...
+  | ...MmmmmM..
+  | ..MmmmmmmM.
+  | .MmmmmmmmM.
+  | .MmwkmkwmmM
+  | MmmmmmmmmmM
+  | .MMMMMMMMM.

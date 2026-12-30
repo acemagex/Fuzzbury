@@ -1,0 +1,11 @@
+# The pet has seen something.
+letters k=ink
+size 6x6
+part what
+  stamp 1,0
+  | .kkk.
+  | k...k
+  | ...k.
+  | ..k..
+  | .....
+  | ..k..

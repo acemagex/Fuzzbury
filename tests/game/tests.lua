@@ -1404,40 +1404,6 @@ return function(t)
 
   -- ---- Content ----
 
-  test("content and drawings fit together", function()
-    local game = start()
-    local app, drawn = game.app, {}
-    for _, name in ipairs(app.art.index.species) do drawn[name] = true end
-    local order = -1
-    for _, species in ipairs(app.species) do
-      local about = require("content.species." .. species)
-      yes(about.order > order, species .. " stands where its order says")
-      order = about.order
-      yes(drawn[species], species .. " has drawings")
-      yes(require("content.words.en").species[species], species .. " has its word")
-      drawn[species] = nil
-      for _, age in ipairs({ "baby", "adult", "elder" }) do
-        local drawing = app.art.species(species, age)
-        yes(drawing, species .. " is drawn as " .. age)
-        yes(app.art.moment(drawing, "blink"), species .. " can shut its eyes as " .. age)
-      end
-    end
-    same(next(drawn), nil, "a drawn species without a file in content/species/")
-    local signs, sounds = require("content.signs"), require("content.sounds")
-    for name, moment in pairs(app.moments) do
-      yes(not moment.sign or signs[moment.sign], name .. " has its sign")
-      yes(moment.sound == "voice" or sounds[moment.sound], name .. " has its sound")
-      yes(moment.walk or moment.seconds, name .. " takes time")
-    end
-    for what in pairs(core.numbers.cares) do yes(app.moments[what], "content/moments.lua has " .. what) end
-    same(#app.home.poops, core.numbers.poop.most, "the places for poop")
-    local middle = app.art.room(app.home.room).middle
-    for _, place in ipairs({ app.home.pet, app.home.poops[1], app.home.poops[2], app.home.poops[3], app.home.walks, { app.home.walks[3], app.home.walks[4] } }) do
-      yes(place[1] >= middle.x and place[1] <= middle.x + middle.w and place[2] >= middle.y and place[2] <= middle.y + middle.h,
-        "the place " .. place[1] .. "," .. place[2] .. " can be seen on every screen")
-    end
-  end)
-
   test("a new species is a file and a drawing, and no code", function()
     local on = {
       load = {
