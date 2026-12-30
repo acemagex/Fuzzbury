@@ -1,10 +1,10 @@
-# Builds the player for pocket boards and tries it in Espressif's emulator.
+# Builds the player for pocket boards and tries it in Espressif's emulator. About 7 minutes.
+# By hand: gh workflow run pocket.yml
 name: pocket
 
 on:
   workflow_dispatch:
-  push:
-    branches: [task/30-pocket-boards-the-first-pet-in-espressif]
+  pull_request:
     paths: ['pocket/**', '.github/workflows/pocket.yml']
 
 permissions:

@@ -1,4 +1,5 @@
-// The models of board. A new one is a new row in board.c, and nothing else changes.
+// The models of board. A new one is a new row in board.c, and nothing else changes,
+// as long as the driver for the CO5300 fits its screen. For the 2.06 Waveshare uses another one.
 #pragma once
 #include <stdbool.h>
 #include "esp_lcd_co5300.h"
