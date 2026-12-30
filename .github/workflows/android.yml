@@ -1,17 +1,20 @@
 name: android
 
-# Turns the game into an Android app for testing, and tries it in Android's emulator. That takes some of the
-# minutes that the checks for merging need too, for each Android, so it is started by hand:
+# Turns the game into an Android app, and tries it in Android's emulator. That takes some of the minutes that the
+# checks for merging need too, for each Android, so it is started by hand:
 #
 #   gh workflow run android.yml
 #
-# The app, the pictures and the device's log are the run's artifact. Nothing is published.
+# The app, the bundle for Google Play, the pictures and the device's log are the run's artifacts. Nothing is published.
 on:
   workflow_dispatch:
     inputs:
       api:
-        description: "The Androids to try it on, as API levels: 36 is Android 16, 30 is Android 11; '36, 30' tries both"
+        description: "The Androids to try it on: 36 is Android 16, 30 is Android 11, 36-16k has memory pages of 16 KB; '36, 30' tries both"
         default: '36'
+      older:
+        description: "A commit, in full: the app made from it gets a pet, and then this one comes as an update"
+        default: ''
 
 permissions:
   contents: read
@@ -21,24 +24,80 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  app:
-    name: app
+  make:
+    name: make the app
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        api: ${{ fromJSON(format('[{0}]', inputs.api)) }}
-    env:
-      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+    timeout-minutes: 40
+    outputs:
+      androids: ${{ steps.androids.outputs.list }}
     steps:
       - uses: actions/checkout@v7
+
+      - id: androids
+        env:
+          API: ${{ inputs.api }}
+        run: echo "list=$(node -p 'JSON.stringify(process.env.API.split(",").map((s) => s.trim()))')" >> "$GITHUB_OUTPUT"
+
+      # Compiling takes minutes, so the engine is kept until its recipe changes. GitHub drops it after a week in
+      # which nobody asked for it, and a branch can only use what it or main has kept.
+      - id: kept
+        uses: actions/cache/restore@v6
+        with:
+          path: build/android-engine
+          key: android-engine-${{ hashFiles('tools/android/engine.js') }}
+
+      - name: Compile the engine
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: node tools/android/engine.js
+
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: build/android-engine
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+
+      - name: Make the app of an earlier commit
+        if: inputs.older != ''
+        env:
+          OLDER: ${{ inputs.older }}
+        run: |
+          git fetch -q --depth 1 origin "$OLDER"
+          git worktree add -q --detach "$RUNNER_TEMP/older" "$OLDER"
+          mkdir "$RUNNER_TEMP/older/build"
+          cp -r build/android-engine "$RUNNER_TEMP/older/build/" # ours, for lack of its own
+          cd "$RUNNER_TEMP/older"
+          node tools/art.js pack && node tools/game.js build && node tools/android/build.js build/game
 
       - name: Put the game together
         run: node tools/art.js pack && node tools/game.js build
 
       - name: Make the app
-        run: node tools/android/build.js build/game
+        run: node tools/android/build.js build/game ${{ inputs.older != '' && '"$RUNNER_TEMP/older/build/android/app.apk"' || '' }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-app
+          path: build/android/
+          retention-days: 14
+
+  try:
+    name: try it on ${{ matrix.android }}
+    needs: make
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        android: ${{ fromJSON(needs.make.outputs.androids) }}
+    env:
+      ANDROID: ${{ matrix.android }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-app
+          path: build/android/
 
       # The images of "google_apis" from Android 11 on translate ARM code, so the app that is tried here
       # is the very one a phone gets.
@@ -47,6 +106,10 @@ jobs:
         env:
           ANDROID_AVD_HOME: ${{ runner.temp }}/avd # by themselves avdmanager and emulator look in different places
         run: |
+          case "$ANDROID" in
+            *-16k) IMAGE="system-images;android-${ANDROID%-16k};google_apis_ps16k;x86_64" ;;
+            *) IMAGE="system-images;android-$ANDROID;google_apis;x86_64" ;;
+          esac
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -87,14 +150,21 @@ jobs:
           done
           echo "calm after $SECONDS seconds, the last answer took $took ms"
 
+      # Pages of 16 KB matter most to the files that Google's store sends: there the libraries run out of the app's
+      # own file, and the one file for every phone has them packed.
       - name: Try the app
-        timeout-minutes: 12
-        run: node tests/game/android.js
+        timeout-minutes: 14
+        run: node tests/game/android.js ${{ endsWith(matrix.android, '-16k') && 'store' || '' }}
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android-${{ matrix.api }}
-          path: build/android/
+          name: android-${{ matrix.android }}
+          path: |
+            build/android/*.png
+            build/android/*.json
+            build/android/*.txt
+            build/android/*.tar
+            build/android/device.log
           if-no-files-found: ignore
           retention-days: 14

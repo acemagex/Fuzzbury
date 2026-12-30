@@ -1,5 +1,6 @@
 Fuzzbury runs on LÖVE 11.5, https://love2d.org/. It is free, and so are the libraries inside it.
-Fuzzbury changes nothing in them. The addresses below lead to their sources.
+Fuzzbury changes nothing in them, apart from one word in SDL for Android (see below). The addresses below lead
+to their sources.
 
 LÖVE's own list of licences follows after this first part. These libraries are in it too, but that list
 doesn't name them:
@@ -44,6 +45,14 @@ doesn't name them:
 
 On Windows, msvcp120.dll and msvcr120.dll come along. They are Microsoft's, which lets programs built with
 its Visual C++ 2013 pass them on.
+
+In the Android app are also Oboe, https://github.com/google/oboe, Copyright The Android Open Source Project,
+and LLVM's C++ library, https://libcxx.llvm.org/. Both have the Apache License 2.0, which stands at the end of
+the list below; LLVM adds that a program built with it need not carry these words. LÖVE's Android part,
+https://github.com/love2d/love-android, has LÖVE's own licence. All but LuaJIT is compiled from the sources that
+lie there under the commit 07088eee88e6e212b05d22f2725fbd5be5feb8f6, OpenAL Soft and mpg123 among them, each as a
+library file of its own. One word is changed: in SDL's src/sensor/android/SDL_androidsensor.c it says
+ALooper_pollOnce instead of ALooper_pollAll, which Android has withdrawn.
 
 The list below names two licences without their words. Here they are; for each library, the copyright
 holders are those named with it.

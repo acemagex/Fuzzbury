@@ -93,7 +93,7 @@ The program is `tests/engine/`, the same for every device. The runs for Windows 
 - **The pats are still there** after Android ended it and it was started again.
 - **Speed:** nothing learned. The emulator draws without a graphics chip, and we hold it at 20 pictures a second.
 
-How the app is made, and what Google Play still wants: [Platforms](../technical/platforms.md).
+Since then we compile the engine ourselves: [The Android app](../technical/android.md).
 
 **What this can't show**
 
@@ -103,6 +103,6 @@ How the app is made, and what Google Play still wants: [Platforms](../technical/
 - Long or looping music, which love.js's readme calls "dodgy" in the build without threads. Only a short chirp was tried.
 - love.js was last changed in May 2024. If a browser breaks it, repairing it is up to us.
 
-**To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window. On Android and the iPhone the real game has taken this test's place ([Android](../technical/platforms.md#android), [iPhone](../technical/web-page.md#the-iphone)).
+**To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window. On Android and the iPhone the real game has taken this test's place ([Android](../technical/android.md), [iPhone](../technical/web-page.md#the-iphone)).
 
 **An app for the iPhone** wasn't built. From [LÖVE's own pages](https://github.com/love2d/love) it needs a Mac with Xcode (GitHub's would do), LÖVE's source with its ready-made libraries for Apple, and our game packed into the app. Bringing it to players needs [Apple's paid membership](https://developer.apple.com/support/compare-memberships/); without one, an app runs only on own devices, for seven days at a time.
