@@ -76,13 +76,14 @@ local text = core.save.write(h)
 | name | the later one. If neither device knew of the other's, the game gets told which name gave way, to tell the player |
 
 - **The number of changes** (`household.changes`) goes up by one with each deed. Two different saves can have the same number: `household.knows` tells whether one holds everything the other does.
-- **A newer game opens every older save.** An older game says `newer` and must leave the save alone. When the lines of a save change, add a step to `upgrades.lua` and an old save to `tests/core/saves/`.
-- **A damaged save** is refused with a reason, so `game/` keeps the copy from before as well.
+- **How forgiven debts add up:** `household.forgiven` tries every choice, as long as no more than 16 debts hang together through homes they share. Four homes can't have more than 15. Above that a quick sum has to do, which may forgive a few coins too many and never one too few. Without that end, a save made on purpose could freeze whoever opens it.
+- **A newer game opens every older save.** When the lines of a save change, add a step to `upgrades.lua` and an old save to `tests/core/saves/`.
+- **A save that can't be read** is refused with a reason. `damaged`: its sum is wrong, so `game/` keeps the copy from before as well. `newer`: a newer game made it. `unknown`: its sum is right, and still it makes no sense, which is a mistake of ours. The last two must be left alone until an update.
 
 **What `game/` has to keep to,** or a merge can lose something (`game/saving.lua` does):
 
 1. Write to the disk first, then send to the cloud.
-2. After opening an older copy of the save, make a new hand.
+2. After opening an older copy of the save, make a new hand, and have it on the disk before the home.
 3. Send only from a device whose clock is set. A pocket board gets the time over Wi-Fi first.
 4. Keep the hand out of every backup and copy. Two devices with the same hand lose deeds, and `household.knows` doesn't notice.
 

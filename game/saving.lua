@@ -13,7 +13,6 @@ local SLOTS = { "home-a.txt", "home-b.txt" }
 local DAY, HAND = "home-day.txt", "hand.txt"
 local A_DAY = 24 * 60 * 60
 local CLOCK_IS_SET = 363 * A_DAY -- there was no game before 30 December 2026: such a clock was never set
-local WRONG_SUM = "the sum is missing or wrong" -- core/save.lua says so when a text was damaged
 
 return function(core, disk, random)
   local saving = {}
@@ -30,10 +29,7 @@ return function(core, disk, random)
     return string.format("copy %.0f %.0f %.0f\n", count, when, (count * 31 + when) % 9973)
   end
 
-  -- A copy of the disk: its home, or `why` there is none:
-  --   "damaged"
-  --   "newer"     a newer game wrote it
-  --   "unknown"   nothing is damaged, and still this game can't make sense of it: a mistake of ours
+  -- A copy of the disk: its home, or `why` there is none: "damaged", "newer" or "unknown", see core/save.lua.
   -- `sure` when its first line is right. Without that nobody knows how old it is.
   local function look(name)
     local text = disk.read(name)
@@ -44,7 +40,6 @@ return function(core, disk, random)
     local copy = { text = text, body = body or "", number = 0, when = 0 }
     if count and first == first_line(count, when) then copy.sure, copy.number, copy.when = true, count, when end
     copy.home, copy.why, copy.details = core.save.read(copy.body)
-    if copy.why == "damaged" and copy.details ~= WRONG_SUM then copy.why = "unknown" end
     return copy
   end
 
@@ -107,7 +102,11 @@ return function(core, disk, random)
     if not readable then return nil, "it could not be read again: " .. tostring(details) end
     local kept, why_not = keep_lost()
     if not kept then return nil, why_not end
-    if not hand_on_disk then hand_on_disk = disk.write(HAND, hand) end
+    if not hand_on_disk then -- without it the next start would go on under the old one
+      local fine, why = put(HAND, hand)
+      if not fine then return nil, why end
+      hand_on_disk = true
+    end
 
     local when = math.floor(math.max(0, now))
     local text = first_line(number + 1, when) .. body
@@ -126,7 +125,7 @@ return function(core, disk, random)
   --   "new"      there was none
   --   "fine"     as it was left
   --   "older"    the newest one was damaged or gone, and this is the one before
-  --   "lost"     no copy could be read: a new home, and the broken copies are kept
+  --   "lost"     no copy with a pet could be read: a new home, and the broken copies are kept
   --   "newer", "unknown"   the save isn't ours to change: no home, and nothing gets written
   -- The third value is for a log.
   function saving.open(now)
@@ -150,9 +149,13 @@ return function(core, disk, random)
       end
     end
 
+    local without -- a pet is in the broken copies, and not in the one that is opened
     if #broken > 0 then
       local text = table.concat(broken, "\n\n")
-      if from == SLOTS[1] or from == SLOTS[2] then -- at most one deed is gone with it
+      for id in string.gmatch(text, "\npet ([^ \n]+) ") do
+        without = without or not (best and best.home.pets[id])
+      end
+      if (from == SLOTS[1] or from == SLOTS[2]) and not without then -- at most one deed is gone with it
         if place_for(text) == "home-broken.txt" then put("home-broken.txt", text) end
       else
         lost = { text = text, name = place_for(text) }
@@ -172,6 +175,8 @@ return function(core, disk, random)
       state = (#broken > 0 or hand) and "lost" or "new"
     elseif whole(a) and (whole(b) or not b and a.number == 1) then
       state = "fine"
+    elseif without and not next(best.home.pets) then
+      state = "lost" -- the opened one is from after an earlier loss, before the adoption
     else
       state = "older"
     end

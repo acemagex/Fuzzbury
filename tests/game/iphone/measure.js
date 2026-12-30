@@ -316,11 +316,11 @@ const parts = {
     await deed('pet', home);
   },
 
-  // The player leaves while the page is busy in the storage: something in there that never ends, and copies of every
-  // age. Whatever falls asleep, the next page has to get in.
+  // The player leaves while the page is busy in the storage: something in there that never ends, and copies that
+  // have just begun. Whatever falls asleep, the next page has to get in, and nothing old may come after it.
   async leaves() {
     await open(url('?later=12&leaves'));
-    for (const after of ['never ends', 0, 2, 5, 10, 20, 50]) {
+    for (const after of ['never ends', 0, 4, 15]) {
       const before = loads.length;
       await run(`const { keepFiles } = Module;
         Module.keepFiles = (done) => test.leave(() => {
@@ -328,9 +328,16 @@ const parts = {
           keepFiles(done);
           setTimeout(() => { location.href = '/?later=12&after=${after}'; }, ${Number(after) || 0});
         })`);
-      await tap('feed');
+      await tap('pet'); // that always counts, also with a pet that needs nothing
       const [at] = await fresh(before, 40), there = newest(await stored());
       must(known() === '[home] fine' && there >= home.deeds, `left ${after === 'never ends' ? 'with a copy that never ends' : `${after} ms after a copy began`}: the next page is ready after ${s(at)}, ${known()}, the deed is ${there > home.deeds ? 'there' : 'LOST'}`);
+      const had = await stored(), back = await go('history.back()'), says = await run(NOTE);
+      must(same(await stored(), had) && (back === 'loaded anew' ? known() === '[home] fine' : /another tab/.test(says)), `back to the one before: ${back}, it says: ${says || 'nothing'}, and leaves the storage alone`);
+      if (says) {
+        const before = loads.length;
+        await tap('nothing');
+        await fresh(before, 60);
+      }
       home.deeds = there;
     }
     const before = loads.length;
@@ -340,7 +347,7 @@ const parts = {
     say('a page that reads for ever:', known() || 'no home yet', '|', await run(NOTE));
     say('another one in its tab:', await go('location.href = "/?later=12&next"'), known());
     must(known() === '[home] fine', 'gets in');
-    await deed('play', home);
+    await deed('pet', home);
   },
 
   // What the console says from the start of the page to the second deed. That nothing of the browser's

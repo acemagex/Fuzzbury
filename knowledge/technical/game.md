@@ -59,7 +59,7 @@ No word stands anywhere but in `content/words/`; a test looks for strays. The we
 Each deed is on the disk before the next picture.
 
 - **Two files in turn,** so the newest good copy is never written over, and a third that is renewed once a day. What was written is read back.
-- **A damaged copy** gives way to the one before, with a word to the player and a new hand. If no copy is left, they are all kept in `home-broken.txt` before anything is written over them, and no later loss takes that place.
+- **A damaged copy** gives way to the one before, with a word to the player and a new hand, which is on the disk before the home is saved again. If no copy is left, or the broken ones hold a pet that the opened one lacks, they are kept in `home-broken.txt` before anything is written over them. No later loss takes that place: it goes to `home-broken-2.txt`.
 - **A save that isn't ours to change** gets a notice, and nothing is written. That is a newer game's, or one that isn't damaged and still can't be read: a mistake of ours, which an update can put right. So that there is never such a one, a home is only written if `core.save.read` can read it.
 - **A failed write** is told to the player, and the next deed brings everything.
 - **Two windows with the same home:** the later one notices that the save has moved on, and opens it before it writes.
@@ -91,9 +91,9 @@ Effects and music have a volume of their own. Music is off until the player turn
 
 The page also wakes the sound at the first tap and is silent while hidden.
 
-**Saves on the web:** love.js has the files in memory. The page has them copied into the browser's storage after each deed, and asks the browser not to throw them away. If the browser refuses, a message stays until a later try succeeds, every 5 seconds or with the next deed. The newest tab has the home. An older one rests: it says so, hears no keys and copies nothing, not even while it closes. What love.js did wrong by itself, and what our copy does instead, stands with `KEEPING` in `tools/game.js`.
+**Saves on the web:** love.js has the files in memory. The page has them copied into the browser's storage each time the game says that it has written something (`[save]`, `[settings]`, `[home]`), and asks the browser not to throw them away. Nothing is copied while a page closes: a deed is there even if the player leaves at the moment it is saved. If the browser refuses, a message stays until a later try succeeds, every 5 seconds or with the next deed. The newest tab has the home. An older one rests: it says so, hears no keys and copies nothing, not even while it closes. It knows by a mark in `localStorage`. A tab that can't write its mark tells the others through a `BroadcastChannel`, and takes the mark it found at its start for an old one. If neither reaches the older tab, the storage tells it: a page copies nothing once something lies there that it has neither read nor written itself. What love.js did wrong by itself, and what our copy does instead, stands with `KEEPING` in `tools/game.js`.
 
-What the iPhone's Safari needs beyond that is taken over from the engine test: letters with four bytes a point, and the engine fetched by the page's own script ([web lessons](../lessons/web.md)). The game itself hasn't run in Apple's simulator yet.
+**Going back to the page:** browsers keep a page in their memory, asleep, and show it again as it was. The game then goes on, or rests if a newer page has the home. Before a page falls asleep it ends whatever it is doing in the storage, or nobody else could get in.
 
 **Start times,** from opening to the first picture, in a hidden Edge 159 shaped like a phone, 2026-12-30. The PC was busy with other work; when that took more than half of its processor, the slow two needed 3.4 and 11.2 s:
 
@@ -105,12 +105,17 @@ What the iPhone's Safari needs beyond that is taken over from the engine test: l
 
 On the slow line the engine's file alone takes 9.3 of the 11 seconds. Our own part is 3% of the 1.7 MB. Packed with brotli instead of gzip, everything is 1.4 MB, so a web host that does that saves about a fifth of the wait.
 
+## The iPhone
+
+The game is being tried in Safari, in Apple's simulator.
+
 ## Tests
 
 | Command | What it does |
 |---|---|
 | `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
 | `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file |
-| `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, a wrong clock and a full storage |
+| `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, going back, a wrong clock and a full storage |
+| `gh workflow run iphone.yml -f phones=both` | plays the web page in the iPhone's Safari and from its home screen, in Apple's simulator on GitHub's Mac. It costs free minutes, so try a change with `node tests/game/iphone/measure.js stand-in` first: the same play in Edge |
 
 The first can't tell whether a shader compiles or a picture looks right. After changing `paint.lua`, run one of the others and look at its pictures.

@@ -137,15 +137,17 @@ return function(numbers, plain, pet, household, upgrades)
   end
 
   -- The household in a text. `hand` is this device's own; leave it out for a copy that is only merged.
-  -- When it can't be read: nil, then "damaged" or "newer" (made by a newer game: update, and keep
-  -- the save), then the details for a log. It never stops with an error.
+  -- When it can't be read: nil, then why, then the details for a log. It never stops with an error.
+  --   "damaged"   the sum is wrong, so something happened to the text
+  --   "newer"     made by a newer game: update, and keep the save
+  --   "unknown"   the sum is right, and still it makes no sense here: a mistake of ours. Keep the save, too
   function save.read(text, hand)
     if type(text) ~= "string" then return nil, "damaged", "there is no text" end
     local body, sum = string.match(text, "^(.*\n)(sum [0-9]+ [0-9]+\n)$")
     if not body or sum ~= sum_line(body) then return nil, "damaged", "the sum is missing or wrong" end
     local first, rest = string.match(body, "^fuzzbury ([0-9]+)\n(.*)$")
     local version = plain.whole(first)
-    if not version or version < 1 then return nil, "damaged", "the version is missing" end
+    if not version or version < 1 then return nil, "unknown", "the version is missing" end
     if version > save.version then return nil, "newer", "version " .. first end
 
     local fine, result = pcall(function()
@@ -154,7 +156,7 @@ return function(numbers, plain, pet, household, upgrades)
       return build(raw, hand)
     end)
     if fine then return result end
-    return nil, "damaged", tostring(result)
+    return nil, "unknown", tostring(result)
   end
 
   return save

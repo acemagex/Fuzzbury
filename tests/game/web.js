@@ -10,7 +10,12 @@
 // close   an older tab that never had a pet is closed, and another one tapped: the pet stays
 // keys    an older tab hears no keys, and closing it changes nothing
 // asleep  an older tab that never heard of the newer one, as on a phone that had put it to sleep
+// unmarked the same, and the newer one can't leave a mark: what it has saved tells the older one
 // memory  the player leaves the page and goes back to it, and the browser shows it again out of its memory
+// leaves  the player leaves while the page is busy in the storage: the next page gets in all the same
+// swift   the player leaves or closes the page right after a deed: how soon is it safe?
+// readonly the browser lets the page read its marks but not write them: the only tab there is isn't locked out
+// nomarks the browser keeps no marks at all: an older tab still hears of the newer one, and brings nothing old back
 // clock   the clock was a day ahead for one visit: later saves arrive all the same
 // full    the browser refuses to store: the player hears of it, and it is made up for
 // early   the page is left before its files have arrived: that deletes nothing
@@ -242,11 +247,16 @@ const stored = (b) => b.run(`const { name } = (await indexedDB.databases()).find
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const told = async (b, start, since) => (await b.lines(since)).map((l) => l[1]).filter((l) => l.startsWith(start)).join(', ');
 const close = async (b) => { b.send('Page.close').catch(() => {}); await wait(1500); };
+// What a resting tab says; nothing when the game is on.
+const resting = (b) => b.run('const n = document.getElementById("note"); return n.hidden ? "" : n.textContent');
 // Runs in every page that this tab opens from now on, before the page itself; gives what takes it out again.
 const before = async (b, source) => {
   const { result } = await b.send('Page.addScriptToEvaluateOnNewDocument', { source });
   return () => b.send('Page.removeScriptToEvaluateOnNewDocument', result);
 };
+// Which page is there; and another address in this tab, or a step back or forward, which gives the page that is there then.
+const born = (b) => b.run('return window.born = window.born || Math.random()');
+const go = async (b, js) => { await b.run(`setTimeout(() => { ${js} }, 50)`); await wait(1500); return born(b); };
 // A new browser has to find the home as it was, with that many deeds once one more is done.
 const comes_back = async (profile, deeds) => {
   const b = await browser(profile);
@@ -263,6 +273,8 @@ const HOLD = `{ const { transaction } = IDBDatabase.prototype; IDBDatabase.proto
   ask();
   return one;
 }; }`;
+
+const REFUSES = 'Storage.prototype.setItem = function () { throw new DOMException("no room", "QuotaExceededError"); };'; // no page can leave a mark
 
 const jobs = {
   async play(profile) {
@@ -360,8 +372,7 @@ const jobs = {
     await two.front();
     await two.visit(30);
     must((await two.lines()).some((l) => l[1].startsWith('[home] fine')), 'the second tab knows the home');
-    const note = () => one.run('return document.getElementById("note").hidden ? "" : document.getElementById("note").textContent');
-    must(/another tab/.test(await note()), 'the first tab says: ' + await note());
+    must(/another tab/.test(await resting(one)), 'the first tab says: ' + await resting(one));
     await two.listen('play', 1000);
     await one.front();
     await one.picture('8-other-tab');
@@ -369,7 +380,7 @@ const jobs = {
     await wait(1000);
     await one.until('[ready]', 30);
     const lines = (await one.lines()).map((l) => l[1]);
-    must(lines.includes('[home] fine ') && !/another tab/.test(await note()), 'after a tap the first one goes on');
+    must(lines.includes('[home] fine ') && !/another tab/.test(await resting(one)), 'after a tap the first one goes on');
     await one.listen('nap', 800);
     // Four deeds in all: adopt, feed, play, nap. The third tab counts the saves the others made.
     must((await one.lines()).some((l) => l[1] === '[save] 4'), 'nobody\'s deeds got lost: ' + (await one.lines()).map((l) => l[1]).filter((l) => l.startsWith('[save')).join(', '));
@@ -424,79 +435,64 @@ const jobs = {
     await comes_back(profile, 6);
   },
 
-  async asleep(profile) {
-    const one = await browser(profile);
-    // The news that another tab is there gets lost in this one.
-    await before(one, `addEventListener('storage', (e) => e.stopImmediatePropagation(), true); window.BroadcastChannel = class { postMessage() {} };`);
-    await one.visit(30);
-    await one.listen('adopt', 1000);
-    const two = await one.another();
-    await two.front();
-    await two.visit(30);
-    for (const deed of ['feed', 'play', 'nap']) await two.listen(deed, 700);
-    const had = await stored(two);
-    await one.front();
-    await wait(500);
-    must(/another tab/.test(await one.run('return document.getElementById("note").hidden ? "" : document.getElementById("note").textContent')), 'the older tab notices by itself');
-    await close(one);
-    must(same(await stored(two), had), 'and leaves the storage alone');
-    await one.kill();
-    await comes_back(profile, 5);
-  },
+  asleep: (profile) => slept(profile, ''),
+  unmarked: (profile) => slept(profile, REFUSES),
 
   async memory(profile) {
     const b = await browser(profile);
-    const born = () => b.run('return window.born = window.born || Math.random()');
-    const note = () => b.run('return document.getElementById("note").hidden ? "" : document.getElementById("note").textContent');
-    // Another address in this tab, or a step back or forward; gives which page is there then.
-    const go = async (js) => { await b.run(`setTimeout(() => { ${js} }, 50)`); await wait(1500); return born(); };
     await b.visit(30);
     await b.listen('adopt', 900);
-    const first = await born();
-    await go('location.href = "/parts/none"');
-    must(await go('history.back()') === first, 'the page comes out of the memory');
+    const first = await born(b);
+    await go(b, 'location.href = "/parts/none"');
+    must(await go(b, 'history.back()') === first, 'the page comes out of the memory');
     must((await b.listen('feed', 900)).lines.includes('[save] 2'), 'and goes on');
     // If this page fell asleep with the storage in its hands, Edge would throw it out of its memory once a newer
     // one wants to save, and Safari would let the newer one wait for ever.
     await b.visit(30, '?again');
     for (const deed of ['play', 'nap']) await b.listen(deed, 900);
-    const second = await born(), had = await stored(b);
-    must(await go('history.back()') === first && /another tab/.test(await note()), 'an older page of the same tab says: ' + await note());
+    const second = await born(b), had = await stored(b);
+    must(await go(b, 'history.back()') === first && /another tab/.test(await resting(b)), 'an older page of the same tab says: ' + await resting(b));
     await wait(6000); // longer than it waits before it tries to save again
     must(same(await stored(b), had), 'and leaves the storage alone');
-    must(await go('history.forward()') === second && same(await stored(b), had) && !await note(), 'the newer one is back and still has the home');
+    must(await go(b, 'history.forward()') === second && same(await stored(b), had) && !await resting(b), 'the newer one is back and still has the home');
     must((await b.listen('wash', 900)).lines.includes('[save] 5'), 'and goes on');
-    await go('history.back()');
+    await go(b, 'history.back()');
     await b.touch(200, 400);
     await wait(1000);
     await b.until('[ready]', 30);
     must((await b.listen('pet', 900)).lines.includes('[save] 6'), 'after a tap the older one goes on, with everybody\'s deeds');
+    // The same with a newer page that can neither leave a mark nor say anything (for that Edge would throw the older
+    // one away): what it has saved tells the older one.
+    const older = await born(b);
+    await before(b, REFUSES + 'window.BroadcastChannel = class { postMessage() {} };');
+    await b.visit(30, '?unmarked');
+    for (const deed of ['pet', 'pet']) await b.listen(deed, 900); // what always counts, also with a pet that needs nothing
+    const now = await stored(b);
+    must(await go(b, 'history.back()') === older && /another tab/.test(await resting(b)) && same(await stored(b), now), `an older page also notices a newer one without a mark: ${await born(b) === older ? 'from the memory' : 'loaded anew'}, ${await resting(b)}`);
     const errors = b.errors.filter((e) => !/AudioContext was not|status of 404/.test(e)); // there is no page /parts/none
     must(!errors.length, 'no other errors ' + errors.join(' | '));
     await b.kill();
-    await comes_back(profile, 7);
+    await comes_back(profile, 9);
   },
 
   // The player leaves while the page is busy in the storage. If it kept its hands on it in its sleep, the game would
   // never start again in Safari, and Edge would throw the page out of its memory.
   async leaves(profile) {
     const b = await browser(profile);
-    const born = () => b.run('return window.born = window.born || Math.random()');
-    const go = async (js) => { await b.run(`setTimeout(() => { ${js} }, 50)`); await wait(1500); return born(); };
     const copy = async () => Math.max(...Object.values(await stored(b)).map((text) => +(/^copy (\d+) /.exec(text) || [])[1] || 0));
     await b.visit(30);
     await b.listen('adopt', 900);
-    const first = await born();
+    const first = await born(b);
     await b.run(`const { transaction } = IDBDatabase.prototype; ${HOLD}
       addEventListener('pageshow', () => { IDBDatabase.prototype.transaction = transaction; }, { capture: true, once: true })`);
     await b.listen('feed', 900);
-    await go('location.href = "/parts/none"');
-    must(await go('history.back()') === first && await copy() === 2, `left in the middle of a copy, the page comes out of the memory and makes up for it: copy ${await copy()}`);
+    await go(b, 'location.href = "/parts/none"');
+    must(await go(b, 'history.back()') === first && await copy() === 2, `left in the middle of a copy, the page comes out of the memory and makes up for it: copy ${await copy()}`);
     await b.run(HOLD);
     await b.listen('play', 900);
     await b.visit(10, '?next');
     must(await told(b, '[home]') === '[home] fine ' && await copy() === 3, `left like that for the game itself, which starts: ${await told(b, '[home]')}, copy ${await copy()}`);
-    must(await go('history.back()') === first, 'the older page is still in the memory');
+    must(await go(b, 'history.back()') === first, 'the older page is still in the memory');
 
     const free = await before(b, HOLD + "addEventListener('pageshow', (e) => { if (e.persisted) sessionStorage.setItem('back', 'from the memory'); });");
     await b.send('Page.navigate', { url: `http://localhost:${server.address().port}/?held` });
@@ -505,13 +501,90 @@ const jobs = {
     await free();
     await b.visit(10, '?next');
     must(await told(b, '[home]') === '[home] fine ', 'left like that, the game starts: ' + await told(b, '[home]'));
-    await go('history.back()');
+    await go(b, 'history.back()');
     await b.until('[ready]', 10);
     must(await b.run('return sessionStorage.getItem("back")') === 'from the memory' && await told(b, '[home]') === '[home] fine ', 'the older page comes out of the memory and opens the home anew: ' + await told(b, '[home]'));
     const errors = b.errors.filter((e) => !/AudioContext was not|status of 404|in flight at once/.test(e));
     must(!errors.length, 'no other errors ' + errors.join(' | '));
     await b.kill();
     await comes_back(profile, 4);
+  },
+
+  async swift(profile) {
+    const b = await browser(profile);
+    await b.visit(30);
+    await b.listen('adopt', 1000);
+    const eye = await b.another(); // a tab that only looks into the storage
+    await eye.send('Page.navigate', { url: `http://localhost:${server.address().port}/love.js` });
+    const copy = async () => Math.max(...Object.values(await stored(eye)).map((text) => +(/^copy (\d+) /.exec(text) || [])[1] || 0));
+    let deeds = 1;
+    await b.front();
+    for (const pause of [0, 3, 10, 30, 100]) {
+      await b.visit(30, '?' + pause);
+      const page = await born(b);
+      await b.run(`const { log } = console; console.log = (...a) => { log(...a); if (/^\\[save\\]/.test(a[0])) setTimeout(() => { location.href = '/parts/none'; }, ${pause}); }`);
+      await b.tap('pet');
+      await wait(1500);
+      const there = await copy();
+      say(`to another page ${pause} ms after a save: the deed is ${there > deeds ? 'there' : 'not there yet'}`);
+      must(await go(b, 'history.back()') === page && await copy() === ++deeds, `and after going back it is there: copy ${await copy()}, ${deeds} is right`);
+    }
+    for (const pause of [0, 30, 100, 300]) {
+      const last = await b.another();
+      await last.front();
+      await last.visit(30, '?' + pause);
+      await last.tap('pet');
+      await wait(pause);
+      await close(last);
+      const there = await copy(), what = `the tab is closed ${pause} ms after a tap: the deed is ${there > deeds ? 'there' : 'not there'}`;
+      if (pause < 100) say(what); else must(there === deeds + 1, what);
+      deeds = there;
+    }
+    await b.kill();
+    await comes_back(profile, deeds + 1);
+  },
+
+  async readonly(profile) {
+    const one = await browser(profile);
+    await one.visit(30);
+    await one.listen('adopt', 1000);
+    await before(one, REFUSES);
+    for (const visit of ['the first', 'the second']) {
+      await one.visit(30);
+      await wait(400);
+      must(!await resting(one), visit + ' visit without a mark of its own: the game is on');
+    }
+    await one.listen('feed', 900);
+    const two = await one.another();
+    await before(two, REFUSES);
+    await two.front();
+    await two.visit(30);
+    await wait(400);
+    must(!await resting(two) && /another tab/.test(await resting(one)), 'a second tab has the home, and the first says: ' + await resting(one));
+    await two.listen('play', 900);
+    await one.kill();
+    await comes_back(profile, 4);
+  },
+
+  async nomarks(profile) {
+    const none = 'Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } });';
+    const one = await browser(profile);
+    await before(one, none);
+    await one.visit(30);
+    await one.listen('adopt', 1000);
+    const two = await one.another();
+    await before(two, none);
+    await two.front();
+    await two.visit(30);
+    for (const deed of ['feed', 'play', 'nap', 'wash']) await two.listen(deed, 700);
+    const had = await stored(two);
+    await one.front();
+    await wait(300);
+    must(/another tab/.test(await resting(one)), 'the older tab says: ' + (await resting(one) || 'nothing'));
+    await close(one);
+    must(same(await stored(two), had), 'closing it leaves the storage alone');
+    await one.kill();
+    await comes_back(profile, 6);
   },
 
   async clock(profile) {
@@ -616,6 +689,27 @@ const jobs = {
     await b.kill();
   },
 };
+
+async function slept(profile, source) {
+  const one = await browser(profile);
+  // The news that another tab is there gets lost in this one.
+  await before(one, `addEventListener('storage', (e) => e.stopImmediatePropagation(), true); window.BroadcastChannel = class { postMessage() {} };`);
+  await one.visit(30);
+  await one.listen('adopt', 1000);
+  const two = await one.another();
+  if (source) await before(two, source);
+  await two.front();
+  await two.visit(30);
+  for (const deed of ['feed', 'play', 'nap']) await two.listen(deed, 700);
+  const had = await stored(two);
+  await one.front();
+  await wait(500);
+  must(/another tab/.test(await resting(one)), 'the older tab notices by itself');
+  await close(one);
+  must(same(await stored(two), had), 'and leaves the storage alone');
+  await one.kill();
+  await comes_back(profile, 5);
+}
 
 async function slowed(profile, mbit, latency, rate) {
   const b = await browser(profile);

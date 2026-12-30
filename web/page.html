@@ -34,7 +34,7 @@
   try { language = localStorage.getItem('language') || navigator.language.slice(0, 2); } catch (e) { /* English, then */ }
   const word = (key) => (WORDS[language] || {})[key] || WORDS.en[key];
   const show = (key) => { note.textContent = word(key); note.hidden = false; };
-  const fail = (why) => { console.error('the game stopped:', why); show('web_failed'); };
+  const fail = (why) => { if (leaving) return; console.error('the game stopped:', why); show('web_failed'); };
 
   // Once a newer tab has the home, this one hears no keys; its note covers it from fingers and the mouse.
   // This comes first, so that it is asked before anything else on the page.
@@ -98,6 +98,7 @@
       over = true;
       clearTimeout(late);
       busy = false;
+      if (problem === 'a newer tab has saved') { rest(); return; }
       trouble.hidden = !problem;
       if (problem) {
         console.error('not saved:', problem);
@@ -119,7 +120,8 @@
   // ---- Leaving, and coming back ----
   // A browser may keep a page in its memory, fast asleep, and show it again when the player goes back to it. If it
   // fell asleep with the storage in its hands, nobody else gets in: in the iPhone's Safari the game never
-  // started again. So a page that leaves lets go of the storage, and begins nothing new.
+  // started again. So a page that may be kept lets go of the storage, and begins nothing new until it is back. One
+  // that goes for good can lock nobody out, and what it has begun may still end well.
   const inside = new Set(); // what goes on in the storage
   if (window.IDBDatabase) {
     const { transaction } = IDBDatabase.prototype;
@@ -130,7 +132,8 @@
       return one;
     };
   }
-  addEventListener('pagehide', () => {
+  addEventListener('pagehide', (e) => {
+    if (!e.persisted) return;
     leaving = true;
     if (busy) stop();
     for (const one of inside) try { one.abort(); } catch (e) { /* all is handed over, and the browser finishes it */ }
@@ -145,8 +148,10 @@
   // Two tabs with the same home would write over each other's saves. The newest tab has it; an older one
   // rests: it says so, stands still and copies nothing any more, not even while it closes. The browser tells
   // it at once. It also looks for itself before it copies, since a phone may put a tab to sleep and wake it
-  // up without the news.
+  // up without the news. A tab that can't leave its mark says so on a channel. And if neither got here, the storage
+  // tells: a page copies nothing over what it hasn't written or read itself (tools/game.js).
   const me = String(crypto.getRandomValues(new Uint32Array(1))[0]);
+  let old = null; // the mark that was there before this tab: no newer one, even if ours can't be written
   const rest = () => {
     if (resting) return;
     resting = true;
@@ -159,11 +164,16 @@
   const look = () => {
     try {
       const newest = localStorage.getItem('tab');
-      if (newest && newest !== me) rest();
-    } catch (e) { /* a browser that keeps nothing at all: then there is nothing to write over either */ }
+      if (newest && newest !== me && newest !== old) rest();
+    } catch (e) { /* no marks in this browser: then the channel has to do */ }
   };
   const mayKeep = () => { look(); return opened && !resting && !leaving; };
-  try { localStorage.setItem('tab', me); } catch (e) { /* the same */ }
+  const channel = (() => { try { return new BroadcastChannel('fuzzbury'); } catch (e) { return null; } })();
+  if (channel) channel.onmessage = rest;
+  try {
+    old = localStorage.getItem('tab');
+    localStorage.setItem('tab', me);
+  } catch (e) { if (channel) channel.postMessage('a newer tab is here'); }
   addEventListener('storage', look);
   addEventListener('pageshow', look);
 
@@ -174,6 +184,7 @@
       audible.forEach((s) => s.suspend());
     } else {
       look();
+      keep();
       if (!resting) audible.forEach((s) => s.resume());
     }
   });

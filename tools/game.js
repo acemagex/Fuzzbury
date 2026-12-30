@@ -130,6 +130,12 @@ const KEEPING = [
     'IDBFS.removeRemoteEntry(store,path,done)}});if(dst.type==="remote"&&transaction.commit)transaction.commit()}};var FS='],
   // hears it when the page has cut off its reading
   ['transaction.onerror=function(e){callback(this.error);', 'transaction.onerror=function(e){callback(this.error||"cut off");'],
+  // copies nothing once something lies in the storage that this page has neither read nor handed over itself
+  ['IDBFS.getRemoteSet(mount,function(err,remote){if(err)return callback(err);',
+    'IDBFS.getRemoteSet(mount,function(err,remote){if(err)return callback(err);'
+    + 'var known=IDBFS.known=IDBFS.known||{},there=remote.entries,here=local.entries,p;'
+    + 'if(!populate)for(p in there)if(!known[p+" "+ +there[p].timestamp])return callback("a newer tab has saved");'
+    + 'for(p in there)known[p+" "+ +there[p].timestamp]=true;if(!populate)for(p in here)known[p+" "+ +here[p].timestamp]=true;'],
   // copies every file whose time differs, not only a later one: a clock that was once ahead stopped all later saves
   ['if(!e2||e["timestamp"]>e2["timestamp"])', 'if(!e2||+e["timestamp"]!==+e2["timestamp"])'],
   // never deletes anything in the storage: the game never deletes a file

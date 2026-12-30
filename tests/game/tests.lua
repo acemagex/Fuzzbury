@@ -324,6 +324,44 @@ return function(t)
     yes(kept:find("name First", 1, true) and kept:find("name Second", 1, true), "both homes that were lost are there")
   end)
 
+  test("a pet adopted after a loss is kept too, even if its only copy breaks", function()
+    local disk = t.stand_ins.disk()
+    adopt({ disk = disk }).tap("pet")
+    for _, name in ipairs(ALL) do disk.files[name] = (disk.files[name] or ""):gsub("name %a+", "name First", 1) end
+    start({ disk = disk }).tap("adopt")
+    local last = newest(disk)
+    disk.files[last] = disk.files[last]:gsub("name %a+", "name Second", 1)
+    local game = start({ disk = disk })
+    yes(game.has_said("[home] lost") and game.app.news, "the player hears that a pet is gone: " .. game.has_said("[home]"))
+    same(game.app.screen.name, "adopt", "the screen")
+    game.tap("adopt")
+    game.tap("pet")
+    local kept = ""
+    for name, text in pairs(disk.files) do if name:find("broken") then kept = kept .. text end end
+    yes(kept:find("name First", 1, true) and kept:find("name Second", 1, true), "both homes that were lost are there")
+    yes(start({ disk = disk }).has_said("[home] fine"), "the next start is a usual one")
+  end)
+
+  test("an older copy goes on only under a new label that is on the disk", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    for _ = 1, 3 do game.tap("pet") end
+    disk.files[newest(disk)] = "rubbish"
+    local old, before = disk.files["hand.txt"], files_of(disk)
+    disk.refuses = "hand"
+    local again = start({ disk = disk })
+    yes(again.has_said("[home] older"), "one copy was damaged")
+    again.tap("pet")
+    yes(again.has_said("[save failed]") and again.app.news, "the player hears that it isn't saved")
+    for _, name in ipairs(ALL) do same(disk.files[name], before[name], name) end
+    disk.refuses = nil
+    again.tap("pet")
+    local third = start({ disk = disk })
+    yes(third.has_said("[home] fine"), "once there is room, it is saved")
+    same(core.household.changes(third.app.household), core.household.changes(again.app.household), "the deeds")
+    yes(third.app.household.hand == again.app.household.hand and third.app.household.hand ~= old, "the new label is on the disk")
+  end)
+
   test("everything is damaged and there is no room to keep it: nothing is written over", function()
     local disk = t.stand_ins.disk()
     adopt({ disk = disk }).tap("pet")
