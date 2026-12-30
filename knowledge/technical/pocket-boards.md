@@ -3,7 +3,7 @@ title: Pocket Boards
 summary: The game on small Waveshare touch boards (ESP32-S3), which models, what they share, and how the game gets there.
 kind: spec
 status: draft
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Pocket boards
@@ -52,7 +52,7 @@ LÖVE can't run here. A small player of our own, `pocket/`, written in C, shows 
 ## Mind
 
 - Rules in `core/` stay small and thrifty with memory. A pet takes about 1.1 KB on the PC; not measured on a board yet.
-- **Espressif's Lua (5.5.1) always counts with 32 bits:** its [build file](https://github.com/espressif/idf-extra-components/blob/master/lua/CMakeLists.txt) sets `LUA_32BITS=1`, read on 2026-12-29. Whole numbers end at 2147483647, and broken ones are exact to about 7 digits. `core/` keeps to that; no test runs with 32 bits yet.
+- **Espressif's Lua (5.5.1) always counts with 32 bits:** its [build file](https://github.com/espressif/idf-extra-components/blob/master/lua/CMakeLists.txt) sets `LUA_32BITS=1`, read on 2026-12-29. Whole numbers end at 2147483647, and broken ones are exact to about 7 digits. `core/` keeps to that, and GitHub tests it with this version built the same way, on an ordinary computer.
 - AMOLED screens keep a trace of a picture that never moves, so the screen dims and goes dark when nobody plays.
 - Espressif's [emulator](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/tools/qemu.html) can show a picture, so the first test needs no board. Touch, sound and speed need a real one.
 

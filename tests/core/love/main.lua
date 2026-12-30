@@ -1,8 +1,7 @@
--- Started by tools/test-core.js with the folder of the repository.
+-- Started by tools/test-core.js with the file that holds the tests.
 function love.load(args)
-  FUZZBURY_ROOT = args[1]
-  local fine, failed = xpcall(function() return dofile(FUZZBURY_ROOT .. "/tests/core/run.lua") end, debug.traceback)
-  if not fine then print(failed) end
+  local fine, why = xpcall(function() dofile(args[1]) end, debug.traceback)
+  if not fine then print(why) end
   io.flush()
-  os.exit(fine and failed == 0 and 0 or 1)
+  os.exit(fine and 0 or 1)
 end

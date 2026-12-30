@@ -6,7 +6,7 @@
 // 2. Secrets in every tracked file (tools/secret-scan.ps1)
 // 3. Size limits, so that instructions and pages stay short
 // 4. Nothing personal: no path with a user name in it
-// 5. The tests of core/, the rules of a pet, in every Lua that is here (tools/test-core.js)
+// 5. The tests of core/, the rules of a pet, in every Lua that is here (tools/test-core.js). GitHub has all four
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -62,4 +62,4 @@ if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n` + problems.map((p) => '  - ' + p).join('\n'));
   process.exit(1);
 }
-console.log(core.missing.length ? `All checks passed, but core/ was NOT tested on ${core.missing.join(' and ')}.` : 'All checks passed.');
+console.log(core.missing.length ? `All checks passed, but core/ was NOT tested on ${core.missing.join(', ')}. GitHub does that.` : 'All checks passed.');
