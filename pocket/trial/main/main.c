@@ -16,32 +16,40 @@
 #define INSIDE (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
 #define OUTSIDE (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 
-extern const char files[]; // gather.js: a list, a zero, the texts
+extern const char files[], code[], lines[]; // gather.js: a list, a zero, what is in the files
 extern const uint8_t drawing_letters[];
 
 // ---- The files ----
 
+typedef enum { TEXT, IN_PLACE, IN_PLACE_WITH_LINES, FORMS } form_t;
+static const char *form_names[] = { "compiled on the board", "compiled before, read in the storage", "the same, with line numbers for errors" };
+static form_t form;
+static bool repaired;
+
 typedef struct {
     char path[48];
-    const char *text;
-    int size;
-    void *code; // compiled, and how long
-    size_t code_size;
+    struct {
+        const char *at;
+        int size;
+    } as[FORMS];
 } file_t;
 static file_t list[96];
 static int count;
 
-static void read_list(void)
+// All three hold the same files in the same order.
+static void read_list(const char *from, form_t as)
 {
-    const char *texts = files + strlen(files) + 1;
-    int at;
-    for (const char *line = files; *line; line = strchr(line, '\n') + 1) {
-        assert(count < 96);
-        file_t *f = &list[count++];
-        int found = sscanf(line, "%47s %d %d", f->path, &at, &f->size);
+    const char *contents = from + (strlen(from) + 4) / 4 * 4;
+    int number = 0, at, size;
+    for (const char *line = from; *line; line = strchr(line, '\n') + 1) {
+        assert(number < 96);
+        file_t *f = &list[number++];
+        int found = sscanf(line, "%47s %d %d", f->path, &at, &size);
         assert(found == 3);
-        f->text = texts + at;
+        f->as[as].at = contents + at;
+        f->as[as].size = size;
     }
+    count = number;
 }
 
 static file_t *find(const char *path)
@@ -75,45 +83,6 @@ static void *hand_out(void *counted, void *old, size_t old_size, size_t size)
     return block;
 }
 
-// ---- Three ways to load a file ----
-
-typedef enum { TEXT, IN_PLACE, IN_PLACE_WITH_LINES } form_t;
-static const char *form_names[] = { "compiled on the board", "compiled before, read in the storage", "the same, with line numbers for errors" };
-static form_t form;
-static bool repaired;
-
-static int keep(lua_State *L, const void *bytes, size_t size, void *to)
-{
-    file_t *f = to;
-    if (!size) return 0;
-    f->code = heap_caps_realloc(f->code, f->code_size + size, OUTSIDE);
-    assert(f->code);
-    memcpy((char *)f->code + f->code_size, bytes, size);
-    f->code_size += size;
-    return 0;
-}
-
-// Compiles everything once, as a PC would do it beforehand. The memory outside plays the storage here.
-static void compile_all(bool strip)
-{
-    lua_State *L = lua_newstate(hand_out, NULL, 1);
-    size_t all = 0;
-    for (int i = 0; i < count; i++) {
-        heap_caps_free(list[i].code);
-        list[i].code = NULL;
-        list[i].code_size = 0;
-        if (luaL_loadbuffer(L, list[i].text, list[i].size, list[i].path) != LUA_OK) {
-            printf("LUA STOPPED: %s\n", lua_tostring(L, -1));
-            abort();
-        }
-        lua_dump(L, keep, &list[i], strip);
-        lua_pop(L, 1);
-        if (strncmp(list[i].path, "plain/", 6) && !strstr(list[i].path, "play.lua") && strcmp(list[i].path, "letters.lua")) all += list[i].code_size;
-    }
-    lua_close(L);
-    printf("CODE compiled %s: %u bytes\n", strip ? "without line numbers" : "with line numbers", (unsigned)all);
-}
-
 static int on_load(lua_State *L)
 {
     char path[56];
@@ -123,7 +92,7 @@ static int on_load(lua_State *L)
     if (!f) return 0;
     path[0] = '@';
     strcpy(path + 1, f->path);
-    int result = form == TEXT ? luaL_loadbuffer(L, f->text, f->size, path) : luaL_loadbufferx(L, f->code, f->code_size, path, "B");
+    int result = luaL_loadbufferx(L, f->as[form].at, f->as[form].size, path, form == TEXT ? "t" : "B"); // "B": and it stays there
     if (result != LUA_OK) return lua_error(L);
     return 1;
 }
@@ -298,7 +267,7 @@ static int p_finish(lua_State *L) { return 0; }
 
 // ---- Counting ----
 
-volatile uint32_t trial_mark; // whoever watches from outside sees when a stretch of work begins and ends
+volatile uint32_t trial_mark; // for work.c: 1 update, 2 draw, 0 over, 3 write the sums down
 static uint32_t steps;
 typedef struct {
     const char *name;
@@ -319,7 +288,7 @@ static int on_slot(lua_State *L)
     uint32_t steps_before = steps;
     uint64_t made_before = made;
     lua_settop(L, 2);
-    trial_mark = 1;
+    trial_mark = 1 + (s - slots);
     uint32_t start = esp_cpu_get_cycle_count();
     lua_call(L, 0, 0);
     uint32_t took = esp_cpu_get_cycle_count() - start;
@@ -336,6 +305,7 @@ static int on_slot(lua_State *L)
 
 static int on_report(lua_State *L)
 {
+    trial_mark = 3;
     for (slot_t *s = slots; s < slots + 2; s++) {
         if (!s->times) continue;
 #define EACH(what) (unsigned)((s->what + s->times / 2) / s->times)
@@ -391,6 +361,7 @@ typedef struct {
     const char *name;
     bool outside, repaired, painting, steps;
     form_t form;
+    int pause; // Lua tidies up when its memory has grown to so many percent; 250 is its own
 } part_t;
 
 static void run(part_t p)
@@ -400,10 +371,13 @@ static void run(part_t p)
     form = p.form, repaired = p.repaired, painting = p.painting;
     printf("PART %s %d %s, %s, memory %s, %s\n", p.what, p.board, p.name ? p.name : "", form_names[form],
            p.outside ? "outside" : "inside", repaired ? "repaired" : "as it is");
+    if (p.pause) printf("PAUSE %d %%\n", p.pause);
     uint32_t start = xTaskGetTickCount();
     lua_State *L = lua_newstate(hand_out, &held, 1);
     if (L) {
         luaL_openlibs(L);
+        if (p.pause) lua_gc(L, LUA_GCPARAM, LUA_GCPPAUSE, p.pause);
+        printf("MEMORY Lua with all of its own libraries: %u KB\n", (unsigned)(held + 512) / 1024);
         static const luaL_Reg on[] = { { "load", on_load }, { "list", on_list }, { "memory", on_memory }, { "slot", on_slot },
                                        { "report", on_report }, { "picture", on_picture }, { NULL, NULL } };
         static const luaL_Reg platform[] = { { "open", p_open }, { "frame", p_frame }, { "fill", p_fill }, { "picture", p_picture },
@@ -463,7 +437,7 @@ static void enlarge(void)
     int w = canvas.w * 2;
     uint16_t *strip = heap_caps_malloc(w * 32 * sizeof(*strip), INSIDE);
     assert(strip);
-    trial_mark = 1;
+    trial_mark = 2;
     uint32_t start = esp_cpu_get_cycle_count();
     for (int y = 0; y < canvas.h; y++) {
         const uint8_t *from = canvas.px + y * canvas.w;
@@ -473,23 +447,34 @@ static void enlarge(void)
     }
     uint32_t took = esp_cpu_get_cycle_count() - start;
     trial_mark = 0;
+    trial_mark = 3;
     printf("WORK enlarging %dx%d for the screen: %u cycles\n", canvas.w, canvas.h, (unsigned)took);
     heap_caps_free(strip);
 }
 
 void app_main(void)
 {
-    read_list();
+    read_list(files, TEXT);
+    read_list(code, IN_PLACE);
+    read_list(lines, IN_PLACE_WITH_LINES);
     printf("FREE inside %u, the largest piece %u; outside %u\n", (unsigned)heap_caps_get_free_size(INSIDE),
            (unsigned)heap_caps_get_largest_free_block(INSIDE), (unsigned)heap_caps_get_free_size(OUTSIDE));
     calibrate();
 
+#ifdef ONLY_WORK // for the emulator with the plug-in, which is slower
+    run((part_t){ "work", 1, "Lua outside, no painting", .outside = true, .repaired = true, .form = IN_PLACE });
+    run((part_t){ "work", 1, "Lua outside", .outside = true, .repaired = true, .painting = true, .form = IN_PLACE });
+    enlarge();
+    run((part_t){ "work", 1, "Lua outside, tidied up early", .outside = true, .repaired = true, .painting = true, .form = IN_PLACE, .pause = 130 });
+    run((part_t){ "work", 1, "Lua inside, tidied up early", .outside = false, .repaired = true, .painting = true, .form = IN_PLACE, .pause = 130 });
+    run((part_t){ "work", 2, "round, Lua outside", .outside = true, .repaired = true, .painting = true, .form = IN_PLACE });
+    enlarge();
+#else
     run((part_t){ "memory", .outside = true, .repaired = true });
-    compile_all(false);
     run((part_t){ "memory", .outside = true, .repaired = true, .form = IN_PLACE_WITH_LINES });
-    compile_all(true);
     run((part_t){ "memory", .outside = true, .repaired = true, .form = IN_PLACE });
-    run((part_t){ "memory", .outside = false, .repaired = true, .form = IN_PLACE });
+    run((part_t){ "memory", .outside = true, .repaired = true, .form = IN_PLACE, .pause = 130 });
+    run((part_t){ "memory", .outside = false, .repaired = true, .form = IN_PLACE, .pause = 130 });
 
     run((part_t){ "story", 1, .outside = true, .form = IN_PLACE });
     run((part_t){ "clocks", .outside = true, .form = IN_PLACE });
@@ -497,12 +482,8 @@ void app_main(void)
     run((part_t){ "story", 2, .outside = true, .repaired = true, .form = IN_PLACE });
 
     run((part_t){ "work", 1, "steps of Lua", .outside = true, .repaired = true, .steps = true, .form = IN_PLACE });
-    run((part_t){ "work", 1, "without painting", .outside = true, .repaired = true, .form = IN_PLACE });
-    run((part_t){ "work", 1, "with painting", .outside = true, .repaired = true, .painting = true, .form = IN_PLACE });
-    enlarge();
     run((part_t){ "pictures", 1, .outside = true, .repaired = true, .painting = true, .form = IN_PLACE });
-    run((part_t){ "work", 2, "round, with painting", .outside = true, .repaired = true, .painting = true, .form = IN_PLACE });
-    enlarge();
     run((part_t){ "pictures", 2, .outside = true, .repaired = true, .painting = true, .form = IN_PLACE });
+#endif
     printf("TRIAL over\n");
 }

@@ -105,7 +105,7 @@ function play.start(o)
   local story, load = o.story, loader()
   local function memory(what) if o.memory then on.memory(what) end end
 
-  memory("Lua alone")
+  memory("the trial itself")
   load("core")
   memory("and core/")
   local function read_table(path)
@@ -340,7 +340,7 @@ function play.memory()
     game.live(20, 0.1)
   end
   on.memory("after every screen was open")
-  game.live(4320, 0.1, 20)
+  game.live(4320, 0.1, 20, 10)
   on.memory("after a day")
 end
 

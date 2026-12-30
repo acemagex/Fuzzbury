@@ -16,7 +16,7 @@ concurrency:
 jobs:
   trial:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 40
     env:
       # espressif/idf:v6.1.1
       IMAGE: espressif/idf@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
@@ -26,26 +26,44 @@ jobs:
         id: kept
         with:
           path: ~/luas
-          key: luas-${{ runner.os }}-${{ hashFiles('tools/get-luas.sh') }}
+          key: luas-ubuntu-24.04-${{ hashFiles('tools/get-luas.sh') }}
       - name: Build Lua 5.1 and Lua 5.5 with 32 bits, fetch Luau
         if: steps.kept.outputs.cache-hit != 'true'
         run: bash tools/get-luas.sh ~/luas
-      - name: Play on the Luas of this machine
+      - uses: actions/cache@v6
+        id: emulator
+        with:
+          path: ~/emulator
+          key: emulator-with-plugins-${{ hashFiles('pocket/trial/get-emulator.sh') }}
+      - name: Build Espressif's emulator with plug-ins
+        if: steps.emulator.outputs.cache-hit != 'true'
+        run: bash pocket/trial/get-emulator.sh ~/emulator
+      - name: What the emulator needs to run
+        run: sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libfdt1 libglib2.0-dev > /dev/null
+      - name: Play on the Luas of this machine, and compile the game for the board
         run: |
           node tools/art.js pack
           export FUZZBURY_LUA51=~/luas/lua51 FUZZBURY_LUA55=~/luas/lua55 FUZZBURY_LUAU=~/luas/luau
           node pocket/trial/gather.js pc
-          node pocket/trial/gather.js pc repaired verbose
+          node pocket/trial/gather.js pc repaired verbose > /dev/null
           gzip -9 build/trial/*-verbose.txt
+          node pocket/trial/gather.js compile
       - name: Fetch Espressif's tools
         run: docker pull -q "$IMAGE" && df -h /
-      - name: Build, and run in the emulator
+      - name: Build
         run: docker run --rm -v "$PWD:/fuzzbury" -w /fuzzbury "$IMAGE" bash pocket/trial/build.sh
+      - name: Run it in the emulator
+        run: bash pocket/trial/emulate.sh ~/emulator all
+      - name: Count the work with the plug-in
+        if: always()
+        run: |
+          bash pocket/trial/emulate.sh ~/emulator work
+          node pocket/trial/sums.js build/trial/work.log build/trial/sums.txt | tee build/trial/sums-explained.txt
       - name: Make pictures
         if: always()
         run: |
           cd build/trial
-          tr -d '\r' < emulator.log | awk '/^PICTURE [^E]/ { file = $2 ".picture" } file { print > file } /^PICTURE END/ { file = "" }'
+          tr -d '\r' < all.log | awk '/^PICTURE [^E]/ { file = $2 ".picture" } file { print > file } /^PICTURE END/ { file = "" }'
           for one in *.picture; do node ../../pocket/picture.js "$one" "${one%.picture}.png"; done
       - name: Keep what came out
         if: always()

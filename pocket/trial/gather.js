@@ -2,6 +2,7 @@
 // say about themselves (build/pack/love/*.lua), and the trial's own files.
 //
 //   node pocket/trial/gather.js        writes build/trial/files.bin, which goes into the program for the board
+//   node pocket/trial/gather.js compile   that, and the same files compiled: code.bin and lines.bin (needs FUZZBURY_LUA55)
 //   node pocket/trial/gather.js pc     runs the trial on the Luas that are here: LuaJIT, FUZZBURY_LUA51, _LUA55, _LUAU
 //                                      with "repaired" only the repaired files, with "verbose" every call in a file
 //
@@ -47,23 +48,38 @@ function gather() {
   return files;
 }
 
-// "<path> <where> <bytes>" for each file, a zero, then the texts with a zero behind each.
+// "<path> <where> <bytes>" for each file, a zero, then what is in them. Each begins at a multiple of four, as compiled
+// code has to when it is read where it lies.
 function blob(files) {
+  const padded = (bytes) => Buffer.concat([bytes, Buffer.alloc(4 - bytes.length % 4)]); // with one zero at least
   let at = 0;
-  const texts = Object.entries(files).map(([name, text]) => {
-    const bytes = Buffer.from(text), line = `${name} ${at} ${bytes.length}\n`;
-    at += bytes.length + 1;
-    return { line, bytes };
+  const parts = Object.entries(files).map(([name, content]) => {
+    const bytes = Buffer.from(content), line = `${name} ${at} ${bytes.length}\n`, part = padded(bytes);
+    at += part.length;
+    return { line, part };
   });
-  const zero = Buffer.from([0]);
-  return Buffer.concat([Buffer.from(texts.map((t) => t.line).join('')), zero, ...texts.flatMap((t) => [t.bytes, zero])]);
+  return Buffer.concat([padded(Buffer.from(parts.map((p) => p.line).join(''))), ...parts.map((p) => p.part)]);
 }
 
-function sizes(files) {
-  const parts = { 'core/': /^core/, 'content/': /^content/, 'game/ without LÖVE': /^game/, "the drawings' tables": /^art/, "the trial's paint.lua": /paint/ };
-  for (const [what, test] of Object.entries(parts)) {
-    console.log(`TEXT ${what}: ${Object.entries(files).reduce((n, [name, text]) => n + (test.test(name) ? Buffer.byteLength(text) : 0), 0)} bytes`);
+// The same files, compiled by Lua 5.5 with 32 bits (compile.lua): code.bin without line numbers, lines.bin with them.
+function compile(files) {
+  const folder = path.join(OUT, 'compile'), names = Object.keys(files);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'names.txt'), names.join('\n') + '\n');
+  names.forEach((name, i) => fs.writeFileSync(path.join(folder, `${i + 1}.lua`), files[name]));
+  const r = spawnSync(process.env.FUZZBURY_LUA55, [path.join(__dirname, 'compile.lua'), folder], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('compile.lua: ' + (r.stderr || r.error));
+  for (const ending of ['code', 'lines']) {
+    const made = Object.fromEntries(names.map((name, i) => [name, fs.readFileSync(path.join(folder, `${i + 1}.${ending}`))]));
+    fs.writeFileSync(path.join(OUT, ending + '.bin'), blob(made));
+    sizes(made, ending === 'code' ? 'COMPILED without line numbers' : 'COMPILED with line numbers');
   }
+}
+
+function sizes(files, how) {
+  const parts = { 'core/': /^core/, 'content/': /^content/, 'game/ without LÖVE': /^game/, "the drawings' tables": /^art/, "the trial's paint.lua": /paint/ };
+  const all = Object.entries(parts).map(([what, test]) => [what, Object.entries(files).reduce((n, [name, content]) => n + (test.test(name) ? Buffer.byteLength(content) : 0), 0)]);
+  console.log(`${how}: ${all.map(([what, n]) => `${what} ${n}`).join(', ')}, together ${all.reduce((n, [, m]) => n + m, 0)} bytes`);
 }
 
 function onPc(files, options) {
@@ -100,5 +116,6 @@ function onPc(files, options) {
 const files = gather();
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'files.bin'), blob(files));
-sizes(files);
+sizes(files, 'TEXT');
+if (process.argv[2] === 'compile') compile(files);
 if (process.argv[2] === 'pc') onPc(files, process.argv.slice(3));

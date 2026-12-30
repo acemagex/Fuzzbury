@@ -4,8 +4,13 @@ idf_component_register(
   SRCS main.c ${repo}/pocket/main/art.c
   REQUIRES esp_psram esp_hw_support heap)
 
-# All Lua files in one, from pocket/trial/gather.js.
-target_add_binary_data(${COMPONENT_LIB} ${repo}/build/trial/files.bin BINARY RENAME_TO files ALIGN 4)
+# All Lua files, as texts and compiled, from pocket/trial/gather.js.
+foreach(part files code lines)
+  target_add_binary_data(${COMPONENT_LIB} ${repo}/build/trial/${part}.bin BINARY RENAME_TO ${part} ALIGN 4)
+endforeach()
+if(ONLY_WORK)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE ONLY_WORK=1)
+endif()
 
 # The packed drawings, as in pocket/main/CMakeLists.txt.
 file(GLOB_RECURSE drawings ${repo}/build/pack/pocket/*.bin)
