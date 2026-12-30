@@ -46,13 +46,14 @@ The web page was played in Apple's simulator on 2026-12-30, with Apple's own tes
 
 | | iPhone 16e, iOS 18.5 | iPhone 17, iOS 27.2 |
 |---|---|---|
-| First start, right after the phone's own | 2.1 and 2.4 s | 6.0 and 5.2 s |
+| First start, right after the phone's own | 2.1 and 2.4 s | 5.2 to 6.0 s |
 | First visit at 9 Mbit/s | 2.7 s | 2.8 s |
 | After Safari was ended | 1.0 and 1.4 s | 0.6 and 0.7 s |
-| From the home screen, the first time and later | 1.4 and 0.7 s | 2.1 and 1.2 s |
+| From the home screen, the first time | 1.4 s | 2.1 and 2.4 s |
+| From the home screen, later | 0.7 s | 1.2 and 1.6 s |
 | The page on the home screen, in points | 390x797 of 390x844 | 402x812 of 402x874 |
 
-A deed was heard at most 0.2 seconds after the finger left.
+A deed was heard at most 0.3 seconds after the finger left.
 
 **Going back:** Safari keeps the page in its memory. The game goes on, with its sound, or rests if a newer page has the home.
 
