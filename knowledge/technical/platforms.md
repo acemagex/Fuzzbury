@@ -49,20 +49,22 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 
 ## Android
 
-`gh workflow run android.yml -f folder=tests/engine` makes an app for testing out of a folder that holds a whole LÖVE program, and tries it in Android's emulator if the folder brings an `android/try.js`. Everything happens on GitHub's machine; the app is in the run's artifact.
+`gh workflow run android.yml` makes the [game](game.md) into an app for testing and plays it in Android's emulator (`tests/game/android.js`): adopting by touch, turning, leaving, starting again, backups. Everything happens on GitHub's machine; the app and its pictures are in the run's artifact. Each Android takes about 6 of GitHub's free minutes, and `-f api=36` tries only that one.
 
-- **What it takes:** LÖVE's [ready-made app for packing a game into](https://github.com/love2d/love-android/releases/tag/11.5a) (11.5a), [Apktool](https://github.com/iBotPeaches/Apktool) 3.0.3 to open and close it, Java 17, and Android's build tools 36.0.0. Nothing gets compiled. `tools/android/build.js` puts in the program, our `AndroidManifest.xml` and a signature.
-- **Size:** 7.7 MB to download, nearly all of it the engine. The game's own files come on top.
-- **Reach:** LÖVE says Android 4.1 and later, on ARM processors, which nearly every phone has. Tried on Android 11 and 16.
+- **What it takes:** LÖVE's [ready-made app for packing a game into](https://github.com/love2d/love-android/releases/tag/11.5a) (11.5a), [Apktool](https://github.com/iBotPeaches/Apktool) 3.0.3 to open and close it, Java 17, and Android's build tools 36.0.0. Nothing gets compiled. `tools/android/build.js` puts in the game, our icon, our `AndroidManifest.xml`, the rules for backups and a signature.
+- **Icon:** drawn in `art/pictures/icon-android.txt`. Each phone cuts its own shape out of it, so the ground goes on around the pet.
+- **Size:** 7.7 MB to download. The game itself is 0.07 MB of it.
+- **Reach:** LÖVE says Android 4.1 and later, on ARM processors, which nearly every phone has. Tried on Android 11 and 16; the emulators of older ones can't run the very same app. Not tried: a real phone.
 - **Permissions:** none. LÖVE's own manifest asks for the network, Bluetooth, vibration and the microphone. The account will need the network, and a buzz needs vibration; Android grants both without asking the player.
-- **A new test app doesn't install over an older one,** because each gets a key of its own that is thrown away. Remove the old one first; its save goes with it.
+- **A new test app doesn't install over an older one,** because each gets a key of its own that is thrown away. Remove the old one first; its save goes with it, and no backup brings it back.
 
-**What the game has to know** (what `fullscreen` and a locked turning do is read in LÖVE's code, not tried)
+**What the game does for Android**
 
-- Without `t.window.fullscreen = true`, Android keeps its bars on the screen, and a black strip beside the camera. With it, `love.window.getSafeArea` says what the camera covers.
-- It turns even on a phone whose turning is locked. LÖVE repaired that [after 11.5a](https://github.com/love2d/love-android/commit/3d1503f9173364d3a1e7baa9a77fa06c66454fbe).
-- An app opened within seconds of being installed can stay silent until its next start, because Android's sound service didn't know it yet and LÖVE asks only once. Seen once, on GitHub's slow machine.
-- The test app has Android's own backup off, because of the device's label: see [Backups](#backups).
+- **It fills the screen** (`t.window.fullscreen`). Otherwise Android's bars stay, and a black strip beside the camera. `love.window.getSafeArea` says what the camera covers, and nothing to touch lies there. When a phone is turned right over, the camera changes sides without a new window size, so the game asks once a second.
+- **Back** reaches it as Escape. With no card open it calls `love.window.minimize()`: the game leaves the screen, falls silent and stays in memory.
+- **It stays open** when the phone changes its colours, its letters or to dark mode meanwhile, because our manifest names all of that ([why](../lessons/android.md)).
+- **It turns even on a phone whose turning is locked.** LÖVE repaired that [after 11.5a](https://github.com/love2d/love-android/commit/3d1503f9173364d3a1e7baa9a77fa06c66454fbe).
+- **It can stay silent until its next start** if it is opened within seconds of being installed: Android's sound service doesn't know it yet, and LÖVE asks only once. Seen once, on GitHub's slow machine.
 
 **What Google Play asks for, and this app can't do yet** (read on 2026-12-30)
 
@@ -72,7 +74,7 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 | libraries laid out for [memory pages of 16 KB](https://developer.android.com/guide/practices/page-sizes) | 4 KB, measured in all of LÖVE's libraries |
 | an [app bundle](https://developer.android.com/guide/app-bundle), not an APK | an APK |
 | a lasting key of ours | a throwaway one |
-| our own icon | LÖVE's |
+| the back button [in a new way](https://developer.android.com/about/versions/16/behavior-changes-16), once the app is built for Android 16 | comes as a key. `android:enableOnBackInvokedCallback="false"` keeps that for a while |
 
 The second can't be added to finished libraries. So for the store the engine has to be compiled from [love-android](https://github.com/love2d/love-android), with newer Android tools than it names. For testing that brings nothing.
 
@@ -80,10 +82,13 @@ The second can't be added to finished libraries. So for the store the engine has
 
 ## Backups
 
-A backup may bring the save and the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). So these two lie in files of their own. Read on 2026-12-30, not tried.
+A backup may bring the save and the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). So these two lie in files of their own.
 
-- **Android:** `allowBackup="false"`, as in the test app, isn't enough. On phones of some makers it stops the cloud, but not [copying from phone to phone](https://developer.android.com/about/versions/12/behavior-changes-12). The real app needs [rules](https://developer.android.com/identity/data/autobackup) that name the save and the home key and nothing else, once for the cloud and once for copying: a part that is left out means everything. Android 11 and older want a second file of rules.
-- **iPhone:** a backup takes an app's data, so the save too, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup): the label and the device's own key get that mark. Writing a file anew can take it away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
+- **Android:** the app has [rules](https://developer.android.com/identity/data/autobackup) in `tools/android/res/xml/` that name the files of the save and nothing else, once for the cloud and once for [copying from phone to phone](https://developer.android.com/about/versions/12/behavior-changes-12), where a part that is left out means everything. Android 11 and older have a file of their own. **A new file of the save has to be named there,** and so does the home key once there is one.
+  - Tried in the emulator on 2026-12-30 with Android's own backup commands, on Android 11 (cloud) and 16 (cloud, and copying, also with Google's own program for it): the pet was back before the first start, with a new label, and the label's file was never in the package.
+  - Not tried: a real Google account, and two real phones.
+  - Open: the newest Android 16 can also [copy to an iPhone](https://developer.android.com/identity/data/autobackup), with a part of its own in the rules. The page doesn't say what happens without one.
+- **iPhone** (read, not tried): a backup takes an app's data, so the save too, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup): the label and the device's own key get that mark. Writing a file anew can take it away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
 - **Steam Cloud** takes the files that [we name](https://partner.steamgames.com/doc/features/cloud).
 
 ## Raspberry Pi
