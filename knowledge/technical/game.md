@@ -67,10 +67,10 @@ A finished program (`.exe`) keeps its saves in another folder than a `.love` fil
 
 **For whoever builds accounts:**
 
-- `saving.sendable(now)` gives what may be sent to the cloud, or nil: only what is on the disk, and only with a clock that is set.
-- The hand (`hand.txt`) must stay on its device. Android's and Apple's own backups would carry it to a new phone, and then two devices count as one. Leave that file out of them.
-- If the cloud knows more deeds of a hand than the device itself, the device is running from an older copy and needs a new hand.
-- Safari deletes what a website stored after seven days without a visit, unless the page was put on the home screen ([WebKit](https://webkit.org/tracking-prevention/); not tried by us). Our page asks browsers to keep the save, but developers report that Safari deletes it all the same. So a home on the web is only safe with an account.
+- `saving.sendable(now)` gives what may be sent to the cloud, or nil: only what is on the disk, only with a clock that is set, and nothing once a newer game has taken over. **Open:** on the web it says so before the browser has stored the deed.
+- The hand (`hand.txt`) must never get into a [backup](platforms.md#backups).
+- **Open:** a device that goes back to an older copy, such as a folder that was copied back, goes on under its old hand and can then lose deeds in a merge. Counting deeds doesn't show it: 4 here and 4 in the cloud can be different ones.
+- A home on the web is only safe with an account, because of [Safari](accounts.md#every-device-is-lost). Our page asks browsers to keep the save, but developers report that Safari deletes it all the same.
 
 ## Screens
 

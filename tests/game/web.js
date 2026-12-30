@@ -231,7 +231,7 @@ async function tab(page) {
 }
 
 // What lies in the browser's storage: each file of the game with its text.
-const stored = (b) => b.run(`return await new Promise((r) => { const o = indexedDB.open('/home/web_user/love'); o.onsuccess = () => {
+const stored = (b) => b.run(`const { name } = (await indexedDB.databases()).find((d) => d.name.endsWith('/love')); return await new Promise((r) => { const o = indexedDB.open(name); o.onsuccess = () => {
   const files = {}; o.result.transaction(['FILE_DATA']).objectStore('FILE_DATA').openCursor().onsuccess = (e) => {
     const c = e.target.result;
     if (!c) { o.result.close(); return r(files); }

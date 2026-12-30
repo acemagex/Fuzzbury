@@ -1,0 +1,5 @@
+# What lies where in the 16 MB. The rest is free.
+# name,  type, subtype, offset,  size
+nvs,     data, nvs,     0x9000,  0x6000
+phy,     data, phy,     0xf000,  0x1000
+player,  app,  factory, 0x10000, 4M

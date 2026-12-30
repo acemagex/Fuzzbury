@@ -12,5 +12,8 @@ updated: 2026-12-30
 |---|---|
 | [Architecture](architecture.md) | write code, or decide where something belongs |
 | [The game program](game.md) | work on screens, saving, sound or the web page, or add a species or a language |
+| [Accounts](accounts.md) | work on the account server, joining, the parent's lock, or what is stored about a player |
+| [Device label](device-label.md) | touch `hand` in `core/`, or write the privacy page |
+| [Names and friends](names-and-friends.md) | work on the name filter, friend codes, requests or visits |
 | [Pocket boards](pocket-boards.md) | work on the version for small Waveshare touch boards |
 | [Platforms](platforms.md) | build for a platform, or need a store's rules, costs or waiting times |
