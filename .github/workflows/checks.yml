@@ -20,4 +20,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: Fetch LÖVE 11.5, whose LuaJIT runs the tests of core/
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'love.zip'
+          Invoke-WebRequest 'https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip' -OutFile $zip
+          $sum = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($sum -ne 'BA6E56BE2685E53C817749C4A5007F51137136FE5A3AB64920508BABC2E74369') { throw "not the LÖVE we know: $sum" }
+          Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'love')
+          "FUZZBURY_LOVE=$(Join-Path $env:RUNNER_TEMP 'love/love-11.5-win64/lovec.exe')" >> $env:GITHUB_ENV
       - run: node tools/check.js

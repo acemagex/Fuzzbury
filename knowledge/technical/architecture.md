@@ -1,14 +1,18 @@
 ---
 title: Architecture
-summary: The parts of the game and the one rule between them. A proposal until the engine test is done.
+summary: The parts of the game, the one rule between them, and how to use the rules in core/.
 kind: spec
 status: draft
 updated: 2026-12-29
+covers:
+  - core/
+  - tests/core/
+  - tools/test-core.js
 ---
 
 # Architecture
 
-A proposal. The [engine](../decisions/0002-engine.md) isn't settled, and none of these folders exist yet.
+A proposal: the [engine](../decisions/0002-engine.md) isn't settled. Of the folders below, `core/` exists.
 
 ## The one rule
 
@@ -23,11 +27,59 @@ A proposal. The [engine](../decisions/0002-engine.md) isn't settled, and none of
 | `art/`, `sound/` | the sources that images and sounds are made from |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |
 
+## core/
+
+```lua
+local core = require("core")
+local h = core.household.new(hand)              -- or: core.save.read(text, hand)
+local p = core.household.adopt(h, { species = "dog", coat = "brown", personality = "calm", name = "Bo" }, now, random)
+local moment = core.pet.step(p, now, random)    -- as often as you like; an idle moment that starts now, or nil
+core.household.care(h, p, "feed")               -- the coins it earned, or nil when the pet declines
+core.pet.mood(p); core.pet.age(p); core.pet.level(p, "food"); p.poops
+local text = core.save.write(h)
+```
+
+| File | What it holds |
+|---|---|
+| `numbers.lua` | every number, and nothing else has any |
+| `pet.lua` | one pet: needs, mood, age, poop, idling |
+| `household.lua` | a player's pets and coins; every deed of the player goes through here |
+| `save.lua`, `upgrades.lua` | a household as text and back; how an older save becomes a newer one |
+| `init.lua` | loads the others. Roblox needs one of its own |
+
+**What `game/` hands in**
+
+- `now`: whole seconds since 1 January 2026 UTC, which is Unix time minus `core.numbers.epoch`.
+- `random`: gives 0 up to, but not, 1. It has to start differently on each device, like `love.math.random` and unlike LuaJIT's `math.random`: the labels of pets and devices are made with it.
+- `hand`: this device's own label, made once with `core.household.new_hand(random)`. It says which device did something, and nothing about the player. It is kept beside the save, not in it, and no visitor gets to see it.
+
+**Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
+
+**Tests:** `node tools/check.js` runs them, and says which Lua was missing. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
+
 ## Saves and accounts
 
 - The game always plays offline. The cloud only keeps devices in step.
-- A save has a number that goes up by one with each change. Two devices that changed the same pet are merged by rule; neither silently wins. Leia works this way, on a Firebase Realtime Database.
-- A newer game opens every older save.
+- **Two devices that changed the same pet** are merged by `household.merge`. Neither silently wins, and it doesn't matter who merges first, or how often.
+
+| What | Rule |
+|---|---|
+| coins, deeds | counted for each device, and added up |
+| needs | care given on one device is added on the other; a meal digested long ago isn't |
+| coins spent twice | both things stay bought, and the debt is forgiven |
+| age | the older one; turning young again on either device counts, once |
+| poop | the cleaner floor |
+| name | the later one. If neither device knew of the other's, the game gets told which name gave way, to tell the player |
+
+- **The number of changes** (`household.changes`) goes up by one with each deed. Two different saves can have the same number: `household.knows` tells whether one holds everything the other does.
+- **A newer game opens every older save.** An older game says `newer` and must leave the save alone. When the lines of a save change, add a step to `upgrades.lua` and an old save to `tests/core/saves/`.
+- **A damaged save** is refused with a reason, so `game/` keeps the copy from before as well.
+
+**What `game/` has to keep to,** or a merge can lose something:
+
+1. Write to the disk first, then send to the cloud.
+2. After opening an older copy of the save, make a new hand.
+3. Send only from a device whose clock is set. A pocket board gets the time over Wi-Fi first.
 
 ## Open questions
 
