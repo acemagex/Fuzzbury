@@ -1,5 +1,10 @@
 # Exact versions; ../dependencies.lock also fixes what these bring along.
 dependencies:
   idf: ">=6.1"
-  espressif/lua: "5.5.1"            # MIT
-  espressif/esp_lcd_co5300: "2.2.0" # Apache 2.0
+  espressif/lua: "5.5.1"                    # MIT
+  espressif/esp_lcd_co5300: "2.2.0"         # Apache 2.0, as all below
+  espressif/esp_lcd_touch: "1.2.1"
+  espressif/esp_lcd_touch_ft5x06: "1.1.1"
+  espressif/esp_lcd_touch_cst816s: "1.1.2"
+  waveshare/esp_lcd_touch_cst9217: "1.0.4"
+  espressif/esp_codec_dev: "1.6.2"          # from 2.0 on under a licence for Espressif's chips alone

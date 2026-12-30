@@ -1,5 +1,8 @@
 # What lies where in the 16 MB. The rest is free.
-# name,  type, subtype, offset,  size
-nvs,     data, nvs,     0x9000,  0x6000
-phy,     data, phy,     0xf000,  0x1000
-player,  app,  factory, 0x10000, 4M
+# The homes of the pets lie at the very end. A program is installed from address 0 on, which writes over everything up to its
+# own end and nothing behind it. So `saves` must never move, shrink or get another name: pets would be lost.
+# name,  type, subtype, offset,   size
+nvs,     data, nvs,     0x9000,   0x6000
+phy,     data, phy,     0xf000,   0x1000
+player,  app,  factory, 0x10000,  4M
+saves,   data, nvs,     0xfc0000, 256K

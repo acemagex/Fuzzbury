@@ -41,7 +41,7 @@ const PARTS = [
   {
     name: 'game/ and content/', run: 'tests/game/run.lua', alike: 'the same day', // without LÖVE's own part, love2d/
     files: () => [...gameFiles().filter(([name]) => /^(core|game|content|art)\//.test(name)), ...inFolder('tests/core'),
-      ...inFolder('tests/game').filter(([name]) => /\/(run|day|note|fits|content|platform)\.lua$/.test(name))],
+      ...inFolder('tests/game').filter(([name]) => /\/(run|day|lines|note|fits|content|platform)\.lua$/.test(name))],
   },
 ];
 

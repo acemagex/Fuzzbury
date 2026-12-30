@@ -1,10 +1,12 @@
-# ONLY ON THE BRANCH OF ISSUE 68, never on main: here this workflow runs the trial in pocket/trial/ instead of
-# building the player. GitHub starts by hand only workflows whose name is on main, so it borrows this one.
-#   gh workflow run pocket.yml --ref <this branch>
+# Builds the player for pocket boards and tries it on emulated ones: pocket/try.js. About 20 minutes.
+# By hand: gh workflow run pocket.yml --ref <branch>
 name: pocket
 
 on:
   workflow_dispatch:
+  pull_request:
+    # checks.yml tries the game itself on every Lua. This is for what only the boards have.
+    paths: ['pocket/**', '.github/workflows/pocket.yml', 'game/platform.lua', 'tests/game/platform.lua', 'tools/art-pack.js', 'tools/sounds.*']
 
 permissions:
   contents: read
@@ -14,9 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  trial:
+  pocket:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       # espressif/idf:v6.1.1
       IMAGE: espressif/idf@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
@@ -27,63 +29,39 @@ jobs:
         with:
           path: ~/luas
           key: luas-ubuntu-24.04-${{ hashFiles('tools/get-luas.sh') }}
-      - name: Build Lua 5.1 and Lua 5.5 with 32 bits, fetch Luau
+      - name: Build Lua 5.5 with 32 bits
         if: steps.kept.outputs.cache-hit != 'true'
         run: bash tools/get-luas.sh ~/luas
-      - uses: actions/cache/restore@v6
-        id: emulator
-        with:
-          path: ~/emulator
-          key: emulator-with-plugins-${{ hashFiles('pocket/trial/get-emulator.sh') }}
-      - name: Build Espressif's emulator with plug-ins
-        if: steps.emulator.outputs.cache-hit != 'true'
-        run: bash pocket/trial/get-emulator.sh ~/emulator
-      - uses: actions/cache/save@v6 # at once: the usual way keeps nothing when a later step fails
-        if: steps.emulator.outputs.cache-hit != 'true'
-        with:
-          path: ~/emulator
-          key: ${{ steps.emulator.outputs.cache-primary-key }}
-      - name: What the emulator needs to run
-        run: sudo apt-get update -y -q > /dev/null && sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libslirp0 libglib2.0-dev > /dev/null
-      - name: Play on the Luas of this machine, and compile the game for the board
+      - name: Gather the game, its drawings and its sounds
         run: |
+          export FUZZBURY_LUA55=~/luas/lua55
           node tools/art.js pack
-          export FUZZBURY_LUA51=~/luas/lua51 FUZZBURY_LUA55=~/luas/lua55 FUZZBURY_LUAU=~/luas/luau
-          node pocket/trial/gather.js pc
-          story() { grep '^story' "build/trial/$1.txt"; }
-          test "$(story lua51-plain | wc -l)" -ge 24
-          diff <(story lua51-plain) <(story lua51-repaired) # the repairs change nothing where numbers are long
-          echo "Lua 5.5 with 32 bits, repaired, against Lua 5.1:"
-          diff <(story lua51-plain) <(story lua55-repaired) && echo "the same, line for line"  || true
-          node pocket/trial/gather.js pc repaired verbose > /dev/null
-          gzip -9 build/trial/*-verbose.txt
-          node pocket/trial/gather.js compile
+          node pocket/files.js
+          node pocket/files.js tests
       - name: Fetch Espressif's tools
-        run: docker pull -q "$IMAGE" && df -h /
+        run: df -h / && docker pull -q "$IMAGE" && df -h /
       - name: Build
-        run: docker run --rm -v "$PWD:/fuzzbury" -w /fuzzbury "$IMAGE" bash pocket/trial/build.sh
-      - name: Run it in the emulator
-        run: bash pocket/trial/emulate.sh ~/emulator all
-      - name: Count the work with the plug-in
-        if: always()
+        run: docker run --rm -v "$PWD:/fuzzbury" -w /fuzzbury "$IMAGE" bash pocket/build.sh
+      - name: Take the emulator out of the image, so that its power can be cut at once
         run: |
-          bash pocket/trial/emulate.sh ~/emulator work
-          node pocket/trial/sums.js build/trial/work.log build/trial/sums.txt | tee build/trial/sums-explained.txt
-      - name: Make pictures
-        if: always()
-        run: |
-          cd build/trial
-          tr -d '\r' < all.log | awk '/^PICTURE [^E]/ { file = $2 ".picture" } file { print > file } /^PICTURE END/ { file = "" }'
-          for one in *.picture; do node ../../pocket/picture.js "$one" "${one%.picture}.png"; done
+          sudo apt-get update -y -q > /dev/null
+          sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libsdl2-2.0-0 libslirp0 > /dev/null
+          mkdir -p ~/emulator
+          docker run --rm -v ~/emulator:/to "$IMAGE" bash -c 'cp -r "$(dirname "$(which qemu-system-xtensa)")"/.. /to'
+          ~/emulator/bin/qemu-system-xtensa --version
+      - name: Try it on emulated boards
+        run: QEMU=~/emulator/bin/qemu-system-xtensa FUZZBURY_LUA55=~/luas/lua55 node pocket/try.js 1.8 1.75
       - name: Keep what came out
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: trial
+          name: pocket
           path: |
-            build/trial/*.txt
-            build/trial/*.gz
-            build/trial/*.log
-            build/trial/*.png
-            build/trial/sdkconfig
+            build/pocket/1.8.bin
+            build/pocket/1.75.bin
+            build/pocket/*.log
+            build/pocket/day/
+            build/pocket/player/
+            build/pocket/sdkconfig
+            pocket/dependencies.lock
           retention-days: 14
