@@ -148,7 +148,7 @@ function pocketRest(files, art) {
 
 // ---- All together ----
 
-// Prints what happened. Gives the problems, and whether LÖVE was missing.
+// Prints what happened. Gives the problems, whether LÖVE was missing, and what was packed.
 function testArt() {
   let art, packer, made;
   try {
@@ -180,7 +180,7 @@ function testArt() {
     else compare('the pack for LÖVE', said);
   }
   if (!problems.length) console.log(`art: ${right.length} lists of looks are the same in the drawings, on the boards${missing ? '' : ' and in LÖVE'}`);
-  return { problems, missing };
+  return { problems, missing, made };
 }
 
 module.exports = { testArt };

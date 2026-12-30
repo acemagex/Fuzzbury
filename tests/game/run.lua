@@ -1,5 +1,5 @@
--- Runs game/ and content/ in whatever Lua loads this file, in the cage of tests/core/cage.lua: a few tests, and then
--- the day of day.lua, whose pictures, sounds and saves become one line for each scene. All Luas have to tell the same.
+-- Runs game/ and content/ in whatever Lua loads this file, in the cage of tests/core/cage.lua: a few tests, those of
+-- content.lua, and then the day of day.lua, whose pictures, sounds and saves become one line for each scene. All Luas have to tell the same.
 -- Start it with: node tools/test-luas.js
 --
 -- FUZZBURY_FILES holds the files as texts. With FUZZBURY_SCENE, such as "phone, adopted", it also tells everything that
@@ -214,6 +214,11 @@ test("a save can be read again, whatever the clock shows", function()
   same(state, "fine", "the home when it is opened again")
 end)
 
+part("tests/game/content.lua")({
+  load = load_module, test = test, start = start, tap = tap, fits = part("tests/game/fits.lua"),
+  draw = function() return part("tests/game/note.lua")(load_module, load_module("core.plain").digits, nothing) end,
+})
+
 local failed = 0
 for _, one in ipairs(tests) do
   local fine, why = pcall(one.body)
@@ -234,14 +239,31 @@ local function tell(text)
   sum = (sum * 31 + 10) % 65521
 end
 
+-- The English words, but one that isn't there is an error. The game itself shows the name of the word instead.
+local function strict(words, path)
+  local copy = {}
+  for key, word in pairs(words) do copy[key] = type(word) == "table" and key ~= "letters" and strict(word, path .. key .. ".") or word end
+  return setmetatable(copy, { __index = function(_, key) error("content/words/en.lua has no " .. path .. tostring(key), 0) end })
+end
+local english = strict(load_module("content.words.en"), "")
+
 local digits = load_module("core.plain").digits
-local note = part("tests/game/note.lua")
+local note, fits, see = part("tests/game/note.lua"), part("tests/game/fits.lua"), nil
 local fine, why = pcall(function()
   part("tests/game/day.lua")({
-    load = load_module, chance = cage.chance, tell = tell,
-    draw = function(load_here) return note(load_here, digits, tell) end,
+    load = function(name)
+      if name == "content.words.en" then return english end
+      return load_module(name)
+    end,
+    chance = cage.chance, tell = tell,
+    draw = function(load_here)
+      local draw
+      draw, see = fits(note(load_here, digits, tell), load_module("game.letters")(load_module("art.pack").letters))
+      return draw
+    end,
     picture = function(app)
       pictures = pictures + 1
+      see(app.view)
       app.draw()
     end,
     scene = function(screen, name)
