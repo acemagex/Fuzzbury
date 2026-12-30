@@ -903,20 +903,35 @@ return function(T)
   test("a step makes nothing new in memory", function()
     local _, p, random = begin()
     if jit then jit.off() jit.flush() end -- its machine code counts as memory too
-    pet.step(p, START + 1, random)
-    collectgarbage()
-    pcall(collectgarbage, "stop") -- Luau's can't be stopped
-    local before = collectgarbage("count")
-    for second = 2, 100000 do
-      pet.step(p, START + second, random)
-      pet.mood(p)
-      pet.age(p)
-      pet.level(p, "food")
+    local second, most = 0, 0
+    local function steps(count) -- gives what they made, in KB
+      local before = collectgarbage("count")
+      for _ = 1, count do
+        second = second + 1
+        pet.step(p, START + second, random)
+        pet.mood(p)
+        pet.age(p)
+        pet.level(p, "food")
+      end
+      local made = collectgarbage("count") - before
+      most = math.max(most, math.abs(made))
+      return made
     end
-    local after = collectgarbage("count")
+    steps(1)
+    collectgarbage()
+    -- Luau's clean-up can't be stopped. So there many short rounds are weighed: steps that made something would
+    -- show in nearly every one, and the clean-up's own work only in a few.
+    local rounds = pcall(collectgarbage, "stop") and 1 or 100
+    steps(1) -- the clean-up gave back room that Lua keeps for calls, and the first step takes it again
+    most = 0
+    local clean = 0
+    for _ = 1, rounds do
+      if math.abs(steps(100000 / rounds)) < 0.01 then clean = clean + 1 end
+    end
     pcall(collectgarbage, "restart")
     if jit then jit.on() end
-    yes(after - before < 0.01, "100000 steps made " .. (after - before) .. " KB")
+    if rounds > 1 then note(string.format("a step makes nothing in %d of %d rounds; at most %.0f KB", clean, rounds, most)) end
+    yes(clean > rounds / 2, string.format("steps made something in %d of %d rounds, at most %.2f KB", rounds - clean, rounds, most))
   end)
 
   test("one pet is small", function()
