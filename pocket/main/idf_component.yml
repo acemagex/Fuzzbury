@@ -1,0 +1,5 @@
+# Exact versions; ../dependencies.lock also fixes what these bring along.
+dependencies:
+  idf: ">=6.1"
+  espressif/lua: "5.5.1"            # MIT
+  espressif/esp_lcd_co5300: "2.2.0" # Apache 2.0
