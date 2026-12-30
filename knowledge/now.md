@@ -19,3 +19,4 @@ Beside it, since neither touches the same files: [the rules of a pet](https://gi
 - [Unlocking, pet slots and how much content](https://github.com/acemagex/Fuzzbury/issues/6)
 - [Buying fuzzbury.com and fuzzbury.app](https://github.com/acemagex/Fuzzbury/issues/8)
 - Which small Raspberry Pi may be used for tests
+- Who can try a test program on a [Waveshare 1.8 board](https://github.com/acemagex/Fuzzbury/issues/13)
