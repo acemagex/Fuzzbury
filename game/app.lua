@@ -3,7 +3,7 @@
 -- It never calls LÖVE. The world is handed in, so a test can run all of it without a window:
 --   load(module)       like require; nil when there is no such file
 --   list(folder)       the names of its files
---   disk               read and write, see saving.lua
+--   disk               read and write, and on the web page kept; see saving.lua
 --   now(), random()    see knowledge/technical/architecture.md
 --   sound              play(name, voice, pitch), volume(kind, 0 to 1); see sound.lua
 --   art                the packed drawings, see pack.lua
@@ -30,6 +30,7 @@ return function(world)
   local layout = world.load("game.layout")
   local spots_said = false
   local saving = world.load("game.saving")(core, world.disk, world.random)
+  app.saving = saving -- for whoever talks to the cloud, one day
 
   -- Species: whatever lies in content/species/.
   app.species = {}
@@ -93,7 +94,6 @@ return function(world)
     if name == "language" then app.speak(value) end
     app.volumes()
     app.fresh = true
-    world.say("[settings] %s", name) -- the web page keeps them as well
   end
 
   -- The radio in the room. Music plays only once somebody has asked for it.

@@ -259,6 +259,32 @@ return function(numbers, plain)
     return gave_way
   end
 
+  -- See household.came_from.
+  function pet.came_from(p, before)
+    for hand, had in pairs(before.given) do
+      for i = 1, #names do
+        local need = names[i]
+        if had[need] > (p.given[hand] and p.given[hand][need] or 0) then return false end
+      end
+    end
+    return pet.same(p, before)
+  end
+
+  -- What `old` did since `before`, an older copy of this pet or nil, was done by `hand`. `deeds`: what `old` had
+  -- done by then. See household.split.
+  function pet.split(p, before, old, deeds, hand)
+    local given, since = p.given[old], {}
+    if given then
+      for i = 1, #names do
+        local need = names[i]
+        local had = before and before.given[old] and before.given[old][need] or 0
+        since[need], given[need] = given[need] - had, had
+      end
+      p.given[hand] = since
+    end
+    if p.named_by == old and p.named_deed > deeds then p.named_by, p.named_deed = hand, p.named_deed - deeds end
+  end
+
   -- After loading: a version with other numbers may have saved it.
   function pet.fit(p)
     for i = 1, #names do

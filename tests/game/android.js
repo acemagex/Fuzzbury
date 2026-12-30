@@ -265,7 +265,7 @@ function roundTrip(name, parameters) {
   shell(`settings put secure backup_local_transport_parameters '${parameters}'`);
   pack();
   const inside = packed('backup-' + name);
-  const right = files().filter((f) => f !== 'hand.txt').map((f) => `apps/${app.app}/f/save/${app.folder}/${f}`);
+  const right = files().filter((f) => !['hand.txt', 'cloud.txt'].includes(f)).map((f) => `apps/${app.app}/f/save/${app.folder}/${f}`);
   must(files().includes('hand.txt') && JSON.stringify(inside) === JSON.stringify(right), `packed was: ${inside.join(', ')}\nand not: ${right.join(', ')}`);
   return { packed: inside, back: anew(1), ...returned(before, '7-back-' + name) };
 }

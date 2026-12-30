@@ -65,11 +65,18 @@ Each deed is on the disk before the next picture.
 
 **Where:** a finished program keeps them in `%APPDATA%/fuzzbury` on Windows, and in [its folder on each other system](desktop.md#where-the-pets-live). A `.love` file has another folder, `%APPDATA%/LOVE/fuzzbury`. So players only ever get finished programs.
 
-**For whoever builds accounts:**
+**For whoever builds accounts:** the device's side is ready in `game/saving.lua`, and nothing calls it yet. It needs a cloud that keeps the last save and gives it a number, no more; the tests have a stand-in like that.
 
-- `saving.sendable(now)` gives what may be sent to the cloud, or nil: only what is on the disk, only with a clock that is set, and nothing once a newer game has taken over. **Open:** on the web it says so before the browser has stored the deed.
-- The hand (`hand.txt`) must never get into a [backup](platforms.md#backups), and a new file of the save has to be named in Android's rules for one.
-- **Open:** a device that goes back to an older copy, such as a folder that was copied back, goes on under its old hand and can then lose deeds in a merge. Counting deeds doesn't show it: 4 here and 4 in the cloud can be different ones.
+1. Each time the home was opened, ask the cloud for its newest save and hand it to `saving.arrived(home, text, number, now)`, or nil and 0 when it has none.
+2. `saving.sendable(now)` gives what may be sent, and the number of the cloud's save that is in it. It gives nil while something has to come first: the question in step 1, a clock that is set, or on the web page the browser, which stores a deed later than the game says "saved". Then ask again a moment later.
+3. If the cloud still has that number, it stores the save under the next one: `saving.stored(number)`. If not, it answers with its newest save, which goes to `arrived`. Only one save at a time may be under way.
+
+- **When a whole folder comes back from a backup,** the device has forgotten deeds that the cloud knows. Counting them all doesn't show it: 4 here and 4 in the cloud can be different ones. So a device notes in `cloud.txt` how many deeds of its own hand may have gone out, and the home as it was when the cloud last had them all, or at the first start if it never did. The game writes this with the first deed, long before there is a cloud. If step 1 brings more deeds than that number, all that was done since then goes on under a new hand (`household.split`). The same happens when one of the two copies breaks before the cloud is asked.
+- **When only a part comes back:** without `hand.txt` the device has a new hand anyway. If `cloud.txt` is missing or damaged, or doesn't fit the save because only one of the two came back, the device starts from the home it has: that costs at most a new hand, unless the whole folder came back before that.
+- **What can count twice:** nobody can tell when a folder came back. So whatever the device did between the cloud's last answer and the backup counts twice, if it has reached the cloud as well. For a device that has never talked to a cloud, that is all since its first start. The same goes for a copy that breaks after an answer that never came. Only a mark of each start in the save itself could tell more.
+- **What can still get lost:** if `cloud.txt` breaks after a folder has come back and before the cloud is asked, the deeds in between. Also if it is missing there and can't be written. The home is saved all the same.
+- **A folder copied to a second PC** makes two devices with [one hand](architecture.md). Used by turns they lose nothing, also without a connection, unless a save that one of them sent never arrives. Deeds can count twice as above. At the same time they lose some.
+- `hand.txt` and `cloud.txt` must never get into a [backup](platforms.md#backups). Any other new file of the save has to be named in Android's rules for one.
 - A home on the web is only safe with an account, because of [Safari](accounts.md#every-device-is-lost). Our page asks browsers to keep the save, but developers report that Safari deletes it all the same.
 
 ## Screens
@@ -96,7 +103,7 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 |---|---|
 | `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
 | `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file; with `-Program <Fuzzbury.exe>` the finished one |
-| `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, going back, a wrong clock and a full storage |
+| `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, going back, a wrong clock and a full storage. With `?cloud` in its address the page says what it could send to a cloud |
 | `gh workflow run android.yml` | plays the [Android app](platforms.md#android) in the emulator, on GitHub's machine |
 | `gh workflow run iphone.yml -f phones=both` | plays the web page in the iPhone's Safari and from its home screen, in Apple's simulator on GitHub's Mac. It costs free minutes, so try a change with `node tests/game/iphone/measure.js stand-in` first: the same play in Edge |
 

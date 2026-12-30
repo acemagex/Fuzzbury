@@ -84,9 +84,11 @@
   // ---- Saving ----
   // love.js keeps files in memory and copies them into the browser's storage only when it hears that the
   // page is closing, which phones often don't say. So the page asks for it each time the game has written
-  // something, and not when it closes or is hidden: then there is nothing left to copy. What our copy of love.js
-  // does differently from the original, and why: tools/game.js.
+  // something, and not when it closes or is hidden: then there is nothing left to copy. Then it tells the game, since
+  // only what the browser has stored may go to the cloud. What our copy of love.js does differently from the original,
+  // and why: tools/game.js.
   let opened = false, busy = false, again = false, retry = 0, asked = false, leaving = false, stop = null;
+  let wrote = '0', soon = false; // how many times the game has written, as it counts them; often a visit writes nothing
   const keep = () => {
     if (busy) { again = true; return; }
     if (!mayKeep()) return;
@@ -94,6 +96,7 @@
     busy = true;
     again = false;
     let over = false;
+    const all = wrote;
     const answer = (problem) => {
       if (over) return;
       over = true;
@@ -105,14 +108,22 @@
         console.error('not saved:', problem);
         trouble.textContent = word('save_failed');
         retry = setTimeout(keep, 5000);
-      } else if (again) keep();
+        return;
+      }
+      try { Module.FS_unlink('/kept'); } catch (e) { /* the first time there is none */ }
+      Module.FS_createDataFile('/', 'kept', all, true, true, true);
+      if (again) keep();
     };
     const late = setTimeout(answer, 10000, 'the browser gives no answer');
     stop = () => { over = true; clearTimeout(late); busy = false; };
     Module.keepFiles(answer);
   };
+  // Once the game has done all that it does for this picture: it often writes more than one file.
+  const keepSoon = () => {
+    if (!soon) Promise.resolve().then(() => { soon = false; keep(); });
+    soon = true;
+  };
   const saved = () => {
-    keep();
     // Browsers may throw a page's storage away when space runs out, unless it asks them not to.
     if (!asked && navigator.storage && navigator.storage.persist) navigator.storage.persist();
     asked = true;
@@ -216,8 +227,9 @@
   // twice in Safari.
   const engine = fetch('love.wasm').then((r) => { if (!r.ok) throw new Error('love.wasm ' + r.status); return r; });
   const program = fetch('first.love').then((r) => { if (!r.ok) throw new Error('first.love ' + r.status); return r.arrayBuffer(); });
-  // Trying things out is for our own PC: ?later=12 starts with the clock 12 hours ahead (game/main.lua).
-  const later = location.hostname === 'localhost' && new URLSearchParams(location.search).get('later');
+  // Trying things out is for our own PC: ?later=12 starts with the clock 12 hours ahead, ?cloud says what could be
+  // sent to one (game/main.lua).
+  const trial = new URLSearchParams(location.hostname === 'localhost' ? location.search : '');
 
   // The engine measures its picture when the window gets another size. A page on an iPhone's home screen gets its last
   // size only after that, and its picture was squeezed. So it measures again when the picture doesn't fit its place.
@@ -230,7 +242,7 @@
 
   const Module = {
     canvas: document.getElementById('canvas'),
-    arguments: ['./first.love', '--chance', String(crypto.getRandomValues(new Uint32Array(1))[0]), ...(later ? ['--later', later] : [])],
+    arguments: ['./first.love', '--chance', String(crypto.getRandomValues(new Uint32Array(1))[0]), ...(trial.get('later') ? ['--later', trial.get('later')] : []), ...(trial.has('cloud') ? ['--cloud'] : [])],
     INITIAL_MEMORY: 32 * 1024 * 1024,
     instantiateWasm(needs, done) {
       engine.then((r) => (r.headers.get('content-type') === 'application/wasm' ? WebAssembly.instantiateStreaming(r, needs) : r.arrayBuffer().then((b) => WebAssembly.instantiate(b, needs))))
@@ -241,7 +253,8 @@
       console.log(line);
       const [, what, more] = /^\[([a-z ]+)\] ?(.*)$/.exec(line) || [];
       if (what === 'home') opened = true; // its files are there, so there is something to copy
-      if (what === 'home' || what === 'settings') keep();
+      if (what === 'wrote') wrote = more;
+      if (what === 'home' || what === 'wrote') keepSoon();
       if (what === 'ready') {
         if (resting) Module.pauseMainLoop();
         else note.hidden = true;

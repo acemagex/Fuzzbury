@@ -56,7 +56,7 @@ local text = core.save.write(h)
 
 **Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, take every chance through `plain.between` (a pocket board rounds the product of a broken number, so the same chance could end differently there), make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
 
-**A new rule about saves or merging** is tried against `core/` with random lives before it goes on a page. One that was only worked out on paper doubled coins in 1,458 of 2,000. See first that the trial finds a mistake you know of: lives that hardly ever got into debt showed one in only 3 of 4,000.
+**A new rule about saves or merging** is tried against `core/` with random lives before it goes on a page. One that was only worked out on paper doubled coins in 1,458 of 2,000. See first that the trial finds a mistake you know of: lives that hardly ever got into debt showed one in only 3 of 4,000. Vary also when something happens for the first time: 20,000 lives that all began with a talk to the cloud lost nothing, 4,000 with the first talk at any time lost 230 deeds.
 
 **Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. The [pocket boards](pocket-boards.md) run them too, but only by hand after a change to `core/` alone. The emulator is over 100 times as slow and gives up after 6 minutes: a test that takes 3 s in LuaJIT with `jit.off()` was too much. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
 
@@ -76,6 +76,7 @@ local text = core.save.write(h)
 | name | the later one. If neither device knew of the other's, the game gets told which name gave way, to tell the player |
 
 - **The number of changes** (`household.changes`) goes up by one with each deed. Two different saves can have the same number: `household.knows` tells whether one holds everything the other does.
+- **A device whose save went back to an older one,** while the cloud knows what it did after that, gets a new hand for all that it has done since: `household.split`. The result is the same save, to the letter, as if another device had done it (60 lives by chance).
 - **How forgiven debts add up:** `household.forgiven` tries every choice, as long as no more than 16 debts hang together through homes they share. Four homes can't have more than 15. Above that a quick sum has to do, which may forgive a few coins too many and never one too few. Without that end, a save made on purpose could freeze whoever opens it.
 - **A newer game opens every older save.** When the lines of a save change, add a step to `upgrades.lua` and an old save to `tests/core/saves/`.
 - **A save that can't be read** is refused with a reason. `damaged`: its sum is wrong, so `game/` keeps the copy from before as well. `newer`: a newer game made it. `unknown`: its sum is right, and still it makes no sense, which is a mistake of ours. The last two must be left alone until an update.
@@ -83,9 +84,10 @@ local text = core.save.write(h)
 **What `game/` has to keep to,** or a merge can lose something (`game/saving.lua` does):
 
 1. Write to the disk first, then send to the cloud.
-2. After opening an older copy of the save, make a new hand, and have it on the disk before the home.
+2. After opening an older copy of the save, make a new hand, and have it on the disk before the home. Only when deeds move to the new hand (`household.split`), the home goes first.
 3. Send only from a device whose clock is set. A pocket board gets the time over Wi-Fi first.
-4. Keep the hand out of every backup and copy. Two devices with the same hand lose deeds, and `household.knows` doesn't notice.
+4. After each start, look at what the cloud has before sending anything: [For whoever builds accounts](game.md#saving).
+5. Keep the hand out of every backup and copy. Two devices that use the same hand at the same time lose deeds, and `household.knows` doesn't notice.
 
 ## Open questions
 

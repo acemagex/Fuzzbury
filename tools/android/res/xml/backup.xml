@@ -3,7 +3,7 @@
      named here goes, and a part that is missing would mean "everything". So a new file of the save has to be
      added in both parts, and in backup_before_12.xml.
      Never hand.txt, the device's own label: two devices with the same one would count as one when saves are
-     merged (knowledge/technical/platforms.md, "Backups"). -->
+     merged (knowledge/technical/platforms.md, "Backups"). Nor cloud.txt, which says what went out under it. -->
 <data-extraction-rules>
   <cloud-backup>
     <include domain="file" path="save/@@folder@@/home-a.txt" />

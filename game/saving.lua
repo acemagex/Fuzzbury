@@ -5,12 +5,15 @@
 --   home-broken.txt          copies that couldn't be read, to look into. One with a home in it is never
 --                            written over: the next lost home goes to home-broken-2.txt
 --   hand.txt                 this device's own label. A backup must not carry it to another device
+--   cloud.txt                how many deeds under that label may be in the cloud, and the home from before anybody
+--                            else could have done some. It stays on this device too
 --
 -- A copy is a line "copy <number> <when> <check>", and below it what core/ made of the home.
--- `disk` is handed in: read(name) gives a text or nil; write(name, text) gives true, or nil and why.
+-- `disk` is handed in: read(name) gives a text or nil; write(name, text) gives true, or nil and why. On the web
+-- page also kept(): whether the browser has stored all that was written.
 
 local SLOTS = { "home-a.txt", "home-b.txt" }
-local DAY, HAND = "home-day.txt", "hand.txt"
+local DAY, HAND, CLOUD = "home-day.txt", "hand.txt", "cloud.txt"
 local A_DAY = 24 * 60 * 60
 local CLOCK_IS_SET = 363 * A_DAY -- there was no game before 30 December 2026: such a clock was never set
 
@@ -23,6 +26,13 @@ return function(core, disk, random)
   local locked -- "newer" or "unknown": a save lies here that isn't ours to change, so write nothing
   local lost -- broken copies that may be all that is left of a home: { text, name }
   local hand, hand_on_disk
+  local home_first -- the hand goes onto the disk after the home, not before it
+
+  -- See "The cloud" below.
+  local sent, note -- how many deeds under our hand may be in the cloud; the text of cloud.txt as we know it
+  local start -- the home as it was when the cloud last had all that was done under our hand, or when the hand was new
+  local asked, base -- whether the cloud was asked since the home was opened; the number of its save that is in ours
+  local given -- what `sendable` gave last, until the cloud has answered or is asked again
 
   -- One wrong digit here would pass an older copy off as the newest, so the line has a check of its own.
   local function first_line(count, when)
@@ -67,6 +77,40 @@ return function(core, disk, random)
     return true
   end
 
+  local function own_deeds(home)
+    local mine = home and home.hands[hand]
+    return mine and mine.deeds or 0
+  end
+
+  -- cloud.txt is "sent <hand> <deeds>", and below it `start`. A folder can come back from a backup or get a twin on
+  -- another PC without anybody noticing, and the game can be opened many times before it gets to the cloud. So each
+  -- time it takes `start` from there.
+  local function look_at_note()
+    note = disk.read(CLOUD)
+    local whose, deeds, below = string.match(note or "", "^sent ([a-z0-9]+) (%d+)\n(.*)$")
+    if whose == hand then return tonumber(deeds), below end
+  end
+  -- Without a note that fits the home we start from here, and nothing was sent as far as we know. At worst that costs
+  -- a new hand. It doesn't fit when only the save came back, or only the note.
+  local function read_note(home, body)
+    sent, start = 0, body
+    local deeds, below = look_at_note()
+    local before = deeds and deeds <= own_deeds(home) and core.save.read(below)
+    if before and core.household.came_from(home, before) then sent, start = deeds, below end
+  end
+  -- Another window may have sent something since.
+  local function hear()
+    if disk.read(CLOUD) ~= note then sent = math.max(sent, look_at_note() or 0) end
+  end
+  local function keep_note() -- only once the hand is on the disk
+    hear()
+    local text = string.format("sent %s %.0f\n", hand, sent) .. start
+    if text == note then return true end
+    local fine, why = put(CLOUD, text)
+    if fine then note = text end -- else the old one still counts as known, or it would pass for another window's
+    return fine, why
+  end
+
   local function renew_day(text, when)
     if (not day or math.abs(when - day) >= A_DAY) and put(DAY, text) then day = when end
   end
@@ -91,6 +135,13 @@ return function(core, disk, random)
     return true
   end
 
+  local function keep_hand()
+    if hand_on_disk then return true end -- without it the next start would go on under the old one
+    local fine, why = put(HAND, hand)
+    hand_on_disk = fine
+    return fine, why
+  end
+
   -- Gives true once the home is on the disk; else nil and why:
   --   "newer", "unknown"   the save isn't ours to change
   --   "moved"              another window has saved since: open it again, or its deeds get lost
@@ -102,10 +153,10 @@ return function(core, disk, random)
     if not readable then return nil, "it could not be read again: " .. tostring(details) end
     local kept, why_not = keep_lost()
     if not kept then return nil, why_not end
-    if not hand_on_disk then -- without it the next start would go on under the old one
-      local fine, why = put(HAND, hand)
+    if not home_first then
+      local fine, why = keep_hand()
       if not fine then return nil, why end
-      hand_on_disk = true
+      keep_note() -- if there is no room for it, the home is saved all the same
     end
 
     local when = math.floor(math.max(0, now))
@@ -118,7 +169,19 @@ return function(core, disk, random)
     number, slot = number + 1, 3 - slot
     newest, body_of_it, tried = text, body, {}
     renew_day(text, when) -- here too: a Raspberry Pi may run for months
+    if home_first then
+      home_first = false
+      return keep_hand()
+    end
     return true
+  end
+
+  -- What was done since `start` goes on under a new hand. If the game ends between the two writes, the old hand
+  -- finds the same again. The other way round the new hand would stand beside a home where nothing has been split.
+  local function split(home)
+    hand, hand_on_disk, sent = core.household.new_hand(random), false, 0
+    home_first = core.household.split(home, core.save.read(start) or core.household.new(hand), hand)
+    start = core.save.write(home)
   end
 
   -- Opens the newest copy that can be read. Gives the home and what happened:
@@ -130,6 +193,7 @@ return function(core, disk, random)
   -- The third value is for a log.
   function saving.open(now)
     number, slot, newest, body_of_it, tried, locked, lost = 0, 1, nil, nil, {}, nil, nil
+    home_first, sent, note, start, asked, base, given = false, 0, nil, nil, false, nil, nil
     local found, best, from = {}, nil, nil
     local broken, details = {}, {}
     for _, name in ipairs({ SLOTS[1], SLOTS[2], DAY }) do
@@ -181,17 +245,28 @@ return function(core, disk, random)
       state = "older"
     end
 
-    -- What an older copy has forgotten may be known elsewhere under this device's label,
-    -- so its deeds go on under a new one. It is written with the first save.
+    local home
+    if hand and best then
+      home = core.save.read(best.body, hand)
+      read_note(home, best.body)
+    end
     hand_on_disk = hand ~= nil and state == "fine"
-    if not hand_on_disk then hand = core.household.new_hand(random) end
+    if not hand_on_disk then
+      -- What an older copy has forgotten may be known elsewhere under this device's label, so its deeds go on under
+      -- a new one, together with those since `start`. It is written with the first save.
+      if home then split(home)
+      else
+        hand = core.household.new_hand(random)
+        home = best and core.save.read(best.body, hand) or core.household.new(hand)
+        start = core.save.write(home)
+      end
+    end
 
     if best then
       number, newest, body_of_it = best.number, best.text, best.body
       slot = from == SLOTS[1] and 2 or 1
     end
     day = whole(found[DAY]) and found[DAY].home and found[DAY].when or nil
-    local home = best and core.save.read(best.body, hand) or core.household.new(hand)
 
     if state == "fine" then
       renew_day(best.text, best.when)
@@ -201,10 +276,65 @@ return function(core, disk, random)
     return home, state, table.concat(details, "; ")
   end
 
-  -- What may be sent to the cloud, once there is one: only what is on the disk already, and only
-  -- from a device that knows what time it is. Else nil.
+  -- ---- The cloud, once there is one ----
+  --
+  -- It keeps the last save and gives it a number. A device asks for that one whenever it has opened its home,
+  -- and tells `arrived`. Then it sends what `sendable` gives, with the number that is in there. If the cloud
+  -- has another number by now, it stores nothing and answers with its newest save, which goes to `arrived` again.
+  --
+  -- A save can go back to an older one, as when a whole folder comes back from a backup. If the cloud then has more
+  -- deeds under this device's hand than cloud.txt knows of, what was done since `start` goes on under a new hand.
+  -- This shows only before the device sends anything itself, so it always asks first. Nobody can tell when the
+  -- folder came back. So some deeds may count twice, which is better than none.
+
+  -- The newest save in the cloud and its number; nil and 0 when there is none. Gives the names that had to give
+  -- way (household.merge) once all of it is in `home` and on the disk. Else nil and why, and then nothing may be
+  -- sent: what saving.write says, "no clock", "unreadable" with core.save.read's reason, or household.merge's.
+  function saving.arrived(home, text, count, now)
+    if locked then return nil, locked end
+    if saving.moved() then return nil, "moved" end
+    if now < CLOCK_IS_SET then return nil, "no clock" end
+    local names, theirs, why = {}, nil, nil
+    if text then
+      theirs, why = core.save.read(text)
+      if not theirs then return nil, "unreadable", why end
+      hear()
+      if own_deeds(theirs) > sent then
+        split(home)
+        local fine, why_not = saving.write(home, now)
+        if not fine then return nil, why_not end
+      end
+      names, why = core.household.merge(home, theirs, now)
+      if not names then return nil, why end
+    end
+    -- With deeds that the cloud doesn't have yet, `start` waits for `stored`: somebody else could get there first.
+    if own_deeds(home) == own_deeds(theirs) then start = core.save.write(home) end
+    if text then
+      local fine, why_not = saving.write(home, now)
+      if not fine then return nil, why_not end
+    end
+    asked, base, given = true, count, nil
+    return names
+  end
+
+  -- What may be sent now, and the number of the cloud's save that is in it. Nil while there is nothing, or while
+  -- something has to come first: asking the cloud, a clock that is set, or the browser, which stores later than it
+  -- says. Then ask again a moment later.
   function saving.sendable(now)
-    if now >= CLOCK_IS_SET then return body_of_it end
+    if not body_of_it or not asked or home_first or now < CLOCK_IS_SET or saving.moved() then return nil end
+    local home = core.save.read(body_of_it)
+    sent = math.max(sent, own_deeds(home))
+    if not keep_hand() or not keep_note() then return nil end
+    if disk.kept and not disk.kept() then return nil end
+    given = body_of_it
+    return body_of_it, base
+  end
+
+  -- The cloud has stored what `sendable` gave last, under this number.
+  function saving.stored(count)
+    if not given then return end -- an answer that comes too late
+    base, start, given = count, given, nil
+    keep_note() -- now, or a backup made after the game is closed would hold deeds that seem not to be sent
   end
 
   return saving
