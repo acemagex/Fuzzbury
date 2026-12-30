@@ -12,7 +12,7 @@ status: stable
 **There is a [first game](technical/game.md):** one home, one pet, all rules of `core/`. It runs
 
 - on [Windows, Raspberry Pi and Mac](technical/desktop.md), ready to start; the last two only on GitHub's machines so far
-- as a [web page](technical/web-page.md), also in the iPhone's Safari, there only in Apple's simulator so far
+- as a [web page](technical/web-page.md), also on a real Android phone; in the iPhone's Safari only in Apple's simulator so far
 - as an [Android app](technical/android.md) and an [iPhone app](technical/iphone-app.md), only in emulators so far
 
 **Drafts that wait for a decision:** [accounts](decisions/0003-account-server.md) and [Roblox](technical/roblox.md). The [pocket boards](technical/pocket-boards.md) have a first program of their own, so far only in an emulator.
@@ -21,7 +21,7 @@ status: stable
 
 - [Which licence](https://github.com/acemagex/Fuzzbury/issues/78) the now public repository gets
 - [Six choices about accounts](https://github.com/acemagex/Fuzzbury/issues/43); nothing of them is built before
-- Trying the real game on their phone: [the web page](https://github.com/acemagex/Fuzzbury/issues/21) or [the Android app](https://github.com/acemagex/Fuzzbury/issues/2), and whether test apps get a lasting key
+- Trying [the Android app](https://github.com/acemagex/Fuzzbury/issues/2) on their phone, and whether test apps get a lasting key
 - [Unlocking, pet slots and how much content](https://github.com/acemagex/Fuzzbury/issues/6)
 - [Buying fuzzbury.com and fuzzbury.app](https://github.com/acemagex/Fuzzbury/issues/8)
 - [Which small Raspberry Pi](https://github.com/acemagex/Fuzzbury/issues/3) may be used for tests
