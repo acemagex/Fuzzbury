@@ -7,8 +7,9 @@ $ErrorActionPreference = 'Stop'
 $scanner = Join-Path $PSScriptRoot 'secret-scan.ps1'
 $git = (Get-Command git -ErrorAction SilentlyContinue).Source
 if (-not $git) { $git = 'C:\Program Files\Git\cmd\git.exe' }
-$repo = Join-Path ([IO.Path]::GetTempPath()) ("scan-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory $repo | Out-Null
+# In our own temp folder, which git ignores. The new repository in it is one of its own.
+$repo = Join-Path (Split-Path $PSScriptRoot) ("local\temp\scan-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force $repo | Out-Null
 $savedCeiling = $env:GIT_CEILING_DIRECTORIES
 Push-Location $repo
 $failures = 0
