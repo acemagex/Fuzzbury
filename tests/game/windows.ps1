@@ -24,6 +24,7 @@ else {
   $start = "`"$love`" `"$game`""
 }
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
+$hidden = "FuzzburyTest$PID" # each run has a desktop of its own, so two at the same time don't press each other's mouse
 
 Add-Type -TypeDefinition @'
 using System;
@@ -78,7 +79,7 @@ function Invoke-Run([string] $name, [string[]] $taps, [string] $extra) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   # A program without a console is one that cmd doesn't wait for by itself.
   $line = "cmd /s /c `"start `"`" /b /wait $start --seconds $Seconds --picture $extra > `"$log`" 2>&1`""
-  $id = [Hidden]::Run($line, 'FuzzburyTest')
+  $id = [Hidden]::Run($line, $hidden)
   try {
     while (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern '^\[ready\]' -Quiet))) {
       if ($clock.Elapsed.TotalSeconds -gt 20) { Get-Content $log; throw "$name never got ready" }
@@ -108,7 +109,7 @@ function Invoke-Run([string] $name, [string[]] $taps, [string] $extra) {
   if ($picture) { Move-Item -Force $picture.FullName (Join-Path $Out "$name.png") }
 }
 
-[Hidden]::Open('FuzzburyTest')
+[Hidden]::Open($hidden)
 try {
   $env:ALSOFT_CONF = $config
   Invoke-Run 'first' @('adopt', 'pet', 'feed', 'radio', 'pet') ''
