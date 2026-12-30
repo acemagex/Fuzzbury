@@ -66,18 +66,24 @@ function waitFor(what, mark) {
   }
 }
 
-// While it starts, a slow Android complains about its own programs ("System UI isn't responding"). That window
-// lies over every app and takes its taps. The setting keeps new ones away, but an open one stays: press "Wait".
-function closeComplaints() {
-  shell('settings put global hide_error_dialogs 1');
+// A tap goes to whatever is in front, so ask before each one. After a slow return the program comes late. And a
+// slow Android complains about its own programs ("System UI isn't responding"): that window lies over every app,
+// and stays until somebody presses "Wait".
+function waitForFront() {
+  const until = Date.now() + PATIENCE * 1000;
   const page = '/data/local/tmp/window.xml';
-  for (let tries = 0; shell('dumpsys window').includes('Application Not Responding'); tries++) {
-    if (tries === 5) throw new Error("Android's own complaint stays on the screen");
-    const seen = shell(`rm -f ${page}; uiautomator dump ${page} 2>&1; cat ${page} || true`);
-    const wait = seen.match(/resource-id="android:id\/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-    console.log(`Android's own complaint covers the screen: ${wait ? 'pressing Wait' : 'no button in ' + seen.slice(0, 300)}`);
-    if (wait) shell(`input tap ${(+wait[1] + +wait[3]) >> 1} ${(+wait[2] + +wait[4]) >> 1}`);
-    sleep(2);
+  for (;;) {
+    const windows = shell('dumpsys window | grep -E "mCurrentFocus|Application Not Responding" || true');
+    const complaint = windows.includes('Application Not Responding');
+    if (!complaint && windows.includes(app.app)) return;
+    if (Date.now() > until) throw new Error('the program is not in front, but:\n' + windows);
+    if (complaint) {
+      const seen = shell(`rm -f ${page}; uiautomator dump ${page} 2>&1; cat ${page} || true`);
+      const wait = seen.match(/resource-id="android:id\/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+      console.log(`  (Android's own complaint covers the screen; ${wait ? 'pressing Wait' : 'its button is not to be seen yet'})`);
+      if (wait) shell(`input tap ${(+wait[1] + +wait[3]) >> 1} ${(+wait[2] + +wait[4]) >> 1}`);
+    }
+    sleep(1);
   }
 }
 
@@ -85,6 +91,7 @@ function start() {
   const mark = printed().length;
   shell(`am start -W -n ${START}`);
   const [, kept, w, h] = waitFor(/\[ready\] (\d+) pats kept, (\d+)x(\d+)/, mark);
+  waitForFront();
   return { kept: +kept, w: +w, h: +h };
 }
 
@@ -92,6 +99,7 @@ function start() {
 // bars, which differ; taking them for equally thick is near enough for the pet. A picture has to come in
 // the same breath, because the hop lasts half a second.
 function tap({ w, h }, name) {
+  waitForFront();
   const mark = printed().length;
   const scale = Math.max(1, Math.floor(Math.min(w, h) / 80));
   const ground = Math.floor(Math.ceil(h / scale) * 0.72);
@@ -118,7 +126,7 @@ function main() {
     screen: shell('wm size').replace(/^.*: /, ''),
   };
   console.log(result.device);
-  closeComplaints();
+  shell('settings put global hide_error_dialogs 1'); // no new complaints; one that is open already stays
   shell('settings put system accelerometer_rotation 1');
   listen();
 
