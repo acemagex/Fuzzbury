@@ -7,7 +7,7 @@ status: stable
 
 # Current focus
 
-**The technical side,** as the author asked on 2026-12-30. The [art style](design/art-style.md) is a placeholder until then. Next, everything but a thin part of each platform becomes [one game](technical/one-game.md) that runs on all of them, the boards and Roblox too.
+**The technical side,** as the author asked on 2026-12-30. The [art style](design/art-style.md) is a placeholder until then. Everything but a thin part of each platform is now [one game](technical/one-game.md): the web page, the phones and the computers run it. The pocket boards [move to it now](https://github.com/acemagex/Fuzzbury/issues/68); Roblox comes later.
 
 **There is a [first game](technical/game.md):** one home, one pet, all rules of `core/`. It runs
 
@@ -15,7 +15,7 @@ status: stable
 - as a [web page](technical/web-page.md), also in the iPhone's Safari, there only in Apple's simulator so far
 - as an [Android app](technical/android.md) and an [iPhone app](technical/iphone-app.md), only in emulators so far
 
-**Drafts that wait for a decision:** [accounts](decisions/0003-account-server.md) and [Roblox](technical/roblox.md). The [pocket boards](technical/pocket-boards.md) have a first pet, so far only in their emulator.
+**Drafts that wait for a decision:** [accounts](decisions/0003-account-server.md) and [Roblox](technical/roblox.md). The [pocket boards](technical/pocket-boards.md) have a first pet of their own program, so far only in their emulator.
 
 # Waiting for the author
 
