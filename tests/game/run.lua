@@ -35,7 +35,7 @@ end
 
 -- A game without a picture and a sound, for tests that need no more. `other` changes what the platform gives.
 local nothing = function() end
-local function start(files, other)
+local function platform_for(files, other)
   local platform = {
     load = load_module, soon = nothing, random = cage.chance(1), now = function() return 40000001 end, say = nothing,
     can = { type = true },
@@ -53,8 +53,9 @@ local function start(files, other)
     },
   }
   for name, one in pairs(other or {}) do platform[name] = one end
-  return load_module("game.app")(platform)
+  return platform
 end
+local function start(files, other) return load_module("game.app")(platform_for(files, other)) end
 -- Touches what has this id on the screen, or gives false.
 local function tap(app, id)
   for _, spot in ipairs(app.screen.spots()) do
@@ -85,6 +86,14 @@ test("a platform gives the whole list, and the game gets nothing else", function
   for _, now in ipairs({ 40000001.5, math.type and 40000001 / 1 or 0.5 }) do
     same(pcall(start, {}, { now = function() return now end }), false, "whether a broken time will do")
   end
+end)
+
+test("the small test for a platform's own part runs here too, with stand-ins", function()
+  local try, draw = part("tests/game/platform.lua"), part("tests/game/note.lua")(load_module, load_module("core.plain").digits, nothing)
+  local function show(paint) paint() end
+  try(platform_for({}, { draw = draw }), show)
+  same(pcall(try, platform_for({ ["home-a.txt"] = "copy 1 1 1\n" }, { draw = draw }), show), false, "whether it touches a player's save")
+  same(pcall(try, platform_for({}, { draw = draw, random = function() return 1 end }), show), false, "whether a chance of 1 will do")
 end)
 
 test("where nobody can type, a name can still be chosen", function()

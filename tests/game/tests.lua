@@ -1403,6 +1403,20 @@ return function(t)
     for _, species in ipairs(require("content.list").species) do try(species, require("content.species." .. species).voice) end
   end)
 
+  -- With a window the pictures try it too: tests/game/pictures/main.lua.
+  for _, system in ipairs({ "Windows", "Web", "iOS" }) do
+    test("LÖVE's part passes the small test for a platform's own part, on " .. system, function()
+      love.graphics, love.audio = t.stand_ins.graphics(), t.stand_ins.audio()
+      local real = love.system.getOS
+      love.system.getOS = function() return system end
+      local made, platform = pcall(require("love2d.platform"), function() end, 0, function() end)
+      love.system.getOS = real
+      if not made then error(platform) end
+      require("tests.platform")(platform, function(paint) paint() end)
+      for _ = 1, 40 do platform.update(0.05) end
+    end)
+  end
+
   test("the files for other platforms sound the same as what LÖVE makes", function()
     local files, count = require("tests.sounds"), 0
     local synth = require("love2d.synth")

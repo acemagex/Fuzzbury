@@ -1,13 +1,15 @@
-// Whether the game still looks as it did: plays the day of tests/game/day.lua with the game's real drawing, takes a
-// picture at the end of each scene, and compares two such rows of pictures pixel by pixel.
+// Whether the game still looks as it did: tries LÖVE's own part (tests/game/platform.lua), plays the day of
+// tests/game/day.lua with the game's real drawing, takes a picture at the end of each scene, and compares two such rows of
+// pictures pixel by pixel.
 //
 //   node tools/art.js pack
 //   node tests/game/pictures.js windows [--of <folder>] [--to <folder>]    in LÖVE, on a hidden desktop
 //   node tests/game/pictures.js web [--of <folder>] [--to <folder>]        as a web page, in a hidden Edge
 //   node tests/game/pictures.js compare <folder> <folder>                  ends with 1 when a picture differs
 //
-// --of names another checkout, such as one of main: its game and its own day. Its drawings have to be packed as well. The pictures land in build/day-windows/ or build/day-web/. They don't go into git. Chance, clock
-// and fingers are fixed, and there is no sound. Pictures from another graphics card may differ, so take both here.
+// --of names another checkout, such as one of main: its game and its own day. Its drawings have to be packed as well. The
+// pictures land in build/day-windows/ or build/day-web/. They don't go into git. Chance, clock and fingers are fixed, and
+// there is no sound. Pictures from another graphics card may differ, so take both here.
 'use strict';
 const args = process.argv.slice(2);
 const what = args.shift();
@@ -29,7 +31,8 @@ function option(name, usual) {
 
 // The files that make the game a photographer: [name in the program, where it lies]. Each version of the game has its own.
 const photographer = (game) => [['main.lua', 'game/pictures/main.lua'], ['conf.lua', 'game/pictures/conf.lua'], ['tests/day.lua', 'game/day.lua'],
-  ['tests/cage.lua', 'core/cage.lua']].map(([name, from]) => [name, path.join(game.root, 'tests', from)]);
+  ['tests/platform.lua', 'game/platform.lua'], ['tests/cage.lua', 'core/cage.lua']].map(([name, from]) => [name, path.join(game.root, 'tests', from)])
+  .filter(([, from]) => fs.existsSync(from));
 
 // Takes what the program prints, line by line, and writes the pictures. Gives true once it is at its end.
 function album(folder) {
