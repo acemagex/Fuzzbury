@@ -1,0 +1,76 @@
+// A hidden, muted Edge that measure.js can use instead of the simulator, to try the test itself without
+// spending minutes on GitHub's Mac. It answers the same calls as simulator.js. What it finds says
+// nothing about Safari.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find((f) => fs.existsSync(f));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const BAR = { up: 59, left: 20, right: 20 }; // the page starts below a bar, as in Safari
+
+module.exports = async (folder) => {
+  const profile = path.join(folder, 'edge');
+  let child, over, ws, id = 0, turned = 'up', said = [];
+  const waiting = {};
+  const send = (method, params = {}) => new Promise((r) => { waiting[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
+  const size = () => (turned === 'up' ? { w: 390, h: 844 } : { w: 844, h: 390 });
+  const shape = () => send('Emulation.setDeviceMetricsOverride', { width: size().w, height: size().h - BAR[turned], deviceScaleFactor: 3, mobile: true });
+  const finger = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - BAR[turned] }] });
+
+  async function launch() {
+    fs.rmSync(path.join(profile, 'DevToolsActivePort'), { force: true });
+    const own = path.join(profile, 'temp');
+    fs.mkdirSync(own, { recursive: true });
+    child = spawn(EDGE, ['--headless=new', '--mute-audio', '--disable-sync', '--disable-extensions', '--no-first-run', '--no-default-browser-check',
+      '--autoplay-policy=document-user-activation-required', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore', windowsHide: true, env: { ...process.env, TEMP: own, TMP: own } });
+    over = new Promise((r) => child.on('exit', r));
+    let page;
+    for (let i = 0; i < 60 && !page; i++) {
+      await wait(250);
+      let port;
+      try { port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { continue; }
+      page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page'), () => null);
+    }
+    if (!page) throw new Error('Edge did not open');
+    ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((r) => { ws.onopen = r; });
+    ws.onmessage = (m) => {
+      const got = JSON.parse(m.data), p = got.params;
+      if (got.id) waiting[got.id](got);
+      else if (got.method === 'Runtime.consoleAPICalled') said.push(`${p.type} (console-api): ${p.args.map((a) => a.value || a.description).join(' ')}`);
+      else if (got.method === 'Log.entryAdded') said.push(`${p.entry.level} (${p.entry.source}): ${p.entry.text}`);
+    };
+    for (const domain of ['Runtime', 'Page', 'Log']) await send(domain + '.enable');
+    await shape();
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  }
+  const tap = async (x, y) => { await finger('touchStart', x, y); await wait(60); await finger('touchEnd'); };
+
+  return {
+    name: 'stand-in (Edge)',
+    start: launch,
+    load: () => 'no load measured',
+    open: async (url) => { if (!child) await launch(); said = []; await send('Page.navigate', { url }); },
+    front: async () => size(),
+    tap,
+    twice: async (x, y) => { await tap(x, y); await wait(80); await tap(x, y); },
+    stroke: async (x, y, x2, y2) => {
+      await finger('touchStart', x, y);
+      for (let i = 1; i <= 10; i++) { await finger('touchMove', x + (x2 - x) * i / 10, y + (y2 - y) * i / 10); await wait(16); }
+      await finger('touchEnd');
+    },
+    turn: async (side) => { turned = side; await shape(); },
+    home: async () => {},
+    tree: async () => 'nothing to tell',
+    picture: async (file) => fs.writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')),
+    kill: async () => { child.kill(); await over; ws.close(); child = null; return 1; },
+    console: async () => said,
+    stop: async () => {
+      if (child) { child.kill(); await over; }
+      await wait(1000);
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    },
+  };
+};
