@@ -73,13 +73,16 @@ function start() {
   return { kept: +kept, w: +w, h: +h };
 }
 
-// Taps the pet's middle, reckoned as in main.lua's layout(). A picture has to come in the same breath,
-// because the hop lasts half a second.
+// Taps the pet's middle, reckoned as in main.lua's layout(). The program's window lies between Android's
+// bars, which differ; taking them for equally thick is near enough for the pet. A picture has to come in
+// the same breath, because the hop lasts half a second.
 function tap({ w, h }, name) {
   const mark = printed().length;
   const scale = Math.max(1, Math.floor(Math.min(w, h) / 80));
   const ground = Math.floor(Math.ceil(h / scale) * 0.72);
-  const touch = `input tap ${Math.floor(w / 2)} ${Math.floor((ground - 6.5) * scale)}`;
+  const [short, long] = result.device.screen.split('x').map(Number).sort((a, b) => a - b);
+  const [wide, high] = w > h ? [long, short] : [short, long];
+  const touch = `input tap ${Math.floor(wide / 2)} ${Math.floor((high - h) / 2 + (ground - 6.5) * scale)}`;
   if (name) picture(name, touch + '; ');
   else shell(touch);
   const [, pats, by] = waitFor(/\[pat\] (\d+) by (\w+)/, mark);

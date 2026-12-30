@@ -15,6 +15,6 @@ covers:
 - Set `ANDROID_AVD_HOME` on GitHub's machine: `avdmanager` and `emulator` look for the device in different folders there, and the emulator ends with "Unknown AVD name". (2026-12-30)
 - Watch the emulator's process while waiting for it. `adb wait-for-device` waits on for a dead one, and that cost five minutes. (2026-12-30)
 - The emulator of Android 16 wants 7.4 GB free, and GitHub's machine has sometimes a little less. Neither `-partition-size` nor the device's `config.ini` made it want less, so the workflow removes the compilers it doesn't need. (2026-12-30)
-- Give the emulator a small screen in its `config.ini`, before it starts, and every `adb` command a time limit. Two processor cores that draw 1080x2400 themselves need minutes for a tap. (2026-12-30)
-- `sys.boot_completed` doesn't mean that Android has time for an app. After a first start, wait until the processor is partly idle; an app installed too early made Android's watchdog end the whole system. (2026-12-30)
+- GitHub's machine has two processor cores and no graphics chip, so Android's own animations can take all of it, until its watchdog ends the whole system. Small screen and 20 pictures a second in the emulator's `config.ini`, animations off, and the app only once the processor is partly idle: `sys.boot_completed` comes too early. (2026-12-30)
+- Give every `adb` command a time limit, and name the slow ones: a swamped emulator otherwise just stands there. Let `adb logcat` run into a file; asking for the log took up to 10 seconds each time. (2026-12-30)
 - Android ends and restarts an app when something changes that `configChanges` in the manifest doesn't name. LÖVE's own list lacks dark mode and language; ours has them. (2026-12-30)

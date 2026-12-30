@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(format('[{0}]', inputs.api || '36, 35')) }}
+        api: ${{ fromJSON(format('[{0}]', inputs.api || '36')) }}
     env:
       FOLDER: ${{ inputs.folder || 'tests/engine' }}
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
@@ -82,7 +82,10 @@ jobs:
             "$adb" shell settings put global $what 0
           done
           for _ in $(seq 25); do
-            idle=$("$adb" shell vmstat 3 2 | tail -1 | awk '{ print $15 }')
+            idle=$("$adb" shell 'head -1 /proc/stat; sleep 3; head -1 /proc/stat' | awk '
+              { all = 0; for (i = 2; i <= 9; i++) all += $i }
+              NR == 1 { free = $5; before = all }
+              NR == 2 { printf "%d", 100 * ($5 - free) / (all - before) }')
             [ "${idle:-0}" -lt 33 ] || break
           done
           echo "calm after $SECONDS seconds, $idle % free"
