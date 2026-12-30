@@ -82,7 +82,12 @@ function love.load(args)
     local stays = { ["hand.txt"] = "device/hand.txt", ["cloud.txt"] = "device/cloud.txt" }
     local read, write = disk.read, disk.write
     function disk.read(name) return read(stays[name] or name) end
-    function disk.write(name, text) return write(stays[name] or name, text) end
+    function disk.write(name, text)
+      -- The app couldn't make the folder if the phone was full, and without it nothing at all would be saved. One made
+      -- here has no mark until the next start, when the app sets it.
+      if stays[name] then love.filesystem.createDirectory("device") end
+      return write(stays[name] or name, text)
+    end
   end
 
   if on_the_web then

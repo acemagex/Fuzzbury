@@ -14,6 +14,7 @@
 // again     ended without a goodbye; the next start finds the pet
 // sideways  the same, started while the phone is held sideways
 // backup    what must not get into a backup is marked; without it, as after a new phone, the pet is there under a new hand
+// full      a first start on a phone that had no room to make the folder device/: the game makes it and saves
 //
 // A part that fails doesn't stop the others. The game says where its buttons are ("[spots]", see game/app.lua).
 // Everything lands in build/iphone/: result.txt, what the game printed, the hand's log, and the pictures.
@@ -349,6 +350,34 @@ const parts = {
     must(after.hand && after.hand !== before.hand, 'the hand is the old one');
     must(after.deeds[before.hand] === before.deeds[before.hand] && after.deeds[after.hand] === 1, `the deeds are counted wrongly: ${JSON.stringify(after.deeds)}`);
     return `in a backup: ${kept.map(([f]) => f).join(' ')}; not: ${alone.join(' ')} (${marks.split('\n')[0]}); ${after.name} is back under a new hand`;
+  },
+
+  async full() {
+    await home();
+    await phone.end();
+    await until('its end', 15, () => running.ended);
+    await phone.uninstall();
+    await phone.install();
+    // Gone before the start, and once more after it, because on a Mac the app has just made it (tools/iphone/main.m).
+    const device = path.join(await phone.saves(), 'device');
+    const gone = () => fs.rmSync(device, { recursive: true, force: true });
+    gone();
+    const first = await start();
+    gone();
+    must(first === 'new' && !fs.existsSync(device), `the first start is "${first}", the folder is ${fs.existsSync(device) ? 'there' : 'gone'}`);
+    const mark = await tap('adopt');
+    await said(/^\[save\]/, mark);
+    await said(/^\[spots\] home /, mark);
+    await stroke();
+    const before = await saved();
+    must(before.hand, 'the hand was not kept: ' + before.files.join(' '));
+    await phone.end();
+    await until('its end', 15, () => running.ended);
+    const state = await start(), deeds = await stroke(), after = await saved();
+    must(state === 'fine' && after.pet === before.pet && after.hand === before.hand, `the next start is "${state}": ${JSON.stringify(after)}`);
+    const marks = (await phone.marks(device)).trim();
+    must(/exclude/i.test(marks), 'the next start did not mark the folder: ' + (marks || 'nothing'));
+    return `${after.name}, ${deeds} deeds, one hand (${marks.split('\n')[0]})`;
   },
 };
 

@@ -84,7 +84,8 @@ A backup may bring the save and the home key to a new phone, never the device's 
   - Tried in the emulator on 2026-12-30 with Android's own backup commands, on Android 11 (cloud) and 16 (cloud, and copying, also with Google's own program for it): the pet was back before the first start, with a new label, and neither the label's file nor `cloud.txt` was ever in the package.
   - Not tried: a real Google account, and two real phones.
   - Open: the newest Android 16 can also [copy to an iPhone](https://developer.android.com/identity/data/autobackup), with a part of its own in the rules. The page doesn't say what happens without one.
-- **iPhone:** a backup takes whatever isn't [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup). A file written anew can lose its mark, so the label and `cloud.txt` lie in a marked folder, `device/`; the device's own key belongs there too. The home key goes into the key chain. [Tried](iphone-app.md#what-was-tried) in the simulator, without Apple's own backup, and without copying from one iPhone to another.
+- **iPhone:** a backup takes whatever isn't [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup). A file written anew can lose its mark, so the label and `cloud.txt` lie in a marked folder, `device/`; the device's own key belongs there too. The home key goes into the key chain. [Tried](iphone-app.md#what-was-tried) in the simulator, without Apple's own backup.
+  - Open: whether copying straight from one iPhone to another leaves marked files behind. If it doesn't, two phones share one label and lose deeds. **To be settled before [accounts](accounts.md) are built.**
 - **Steam Cloud** takes the files that [we name](https://partner.steamgames.com/doc/features/cloud).
 
 ## Windows, Raspberry Pi and Mac

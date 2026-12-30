@@ -14,6 +14,7 @@ covers:
 
 - In a shader, `number` is LÖVE's own word for `float`. A variable of that name fails with "syntax error, unexpected FLOAT". (2026-12-30)
 - A program that fails shows LÖVE's blue screen and waits for somebody to close it, so a script that started it hangs. Give a test program a `love.errorhandler` that prints and ends, as in `tests/art/love/main.lua`, and start it with a time limit. (2026-12-30)
+- `love.filesystem.write` makes no folder: a file in one that is missing is refused. Call `love.filesystem.createDirectory` before each write, also when something else was to make the folder; that can fail, as on a full phone. (2026-12-30)
 
 ## On the iPhone
 
