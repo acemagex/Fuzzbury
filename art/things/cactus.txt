@@ -1,0 +1,11 @@
+size 16x22
+letters w=snow+ r=rose
+part body
+  oval leaf 8,9 4.6,7.4
+part spikes outline=no
+  dot leaf+ 6,5 9,8 6,11 10,12
+  stamp 6,0
+  | .rr.
+  | rrrr
+part pot
+  poly rose 3,14 13,14 12,22 4,22

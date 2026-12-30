@@ -1,0 +1,23 @@
+# Everything together, to say yes or no to.
+size 180x566
+make png scale=6
+part ground outline=no shade=no
+  box cream+ -2,-2 190,580
+part coats outline=no shade=no
+  box lilac+ 2,454 176,57 r=5
+  oval lilac 28,506 20,3
+  oval lilac 82,506 18,3
+  oval lilac 142,506 27,3
+text "fuzzbury" 90,5 ink- scale=2 centre
+text "art style, first draft" 90,25 ink centre
+view pictures/home 0,38 30,42 180x204
+text "baby" 26,246 ink- centre
+text "adult" 82,246 ink- centre
+text "elder" 145,246 ink- centre
+view pictures/family 0,257 0,0 180x178
+text "other coats, same drawings" 90,441 ink- centre
+pet dog adult 29,507 coat=cocoa
+pet cat adult 82,507 coat=ink
+pet snail adult 141,507 coat=mint
+text "one palette for everything" 90,515 ink- centre
+swatches 5,526 13x9

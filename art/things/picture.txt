@@ -1,0 +1,10 @@
+size 24x22
+part frame
+  box cocoa 1,1 22,20 r=1
+  on box cream+ 4,4 16,14
+part paw outline=no shade=no
+  oval rose 12,13 3,2.4
+  oval rose 8,10 1.2,1.4
+  oval rose 10.6,7.6 1.2,1.4
+  oval rose 13.6,7.6 1.2,1.4
+  oval rose 16,10 1.2,1.4

@@ -1,0 +1,18 @@
+# A cardboard box, for cats and other explorers.
+size 48x32
+letters r=rose
+part back
+  poly cocoa 8,10 40,10 40,16 8,16
+part flap-left
+  poly honey+ 8,10 1,15 5,18 9,14
+part flap-right flip flap-left
+part front
+  box honey 7,14 34,17
+  on box honey- 7,14 34,1
+  on box honey+ 21,15 6,8
+part heart outline=no
+  stamp 12,21
+  | rr.rr
+  | rrrrr
+  | .rrr.
+  | ..r..

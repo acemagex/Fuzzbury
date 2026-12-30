@@ -1,0 +1,16 @@
+size 60x36
+part legs
+  both box cocoa 6,30 4,6
+part body
+  box honey 3,4 54,28 r=1
+  on box honey- 29.4,8 1,20
+  on box honey+ 6,9 21,1
+  on box honey+ 33,9 21,1
+part doors outline=no
+  both line honey- 6,9 26,9 26,28 6,28 6,9
+  both stamp 22,16
+  | cc
+  | cc
+part top
+  box honey+ 1,2 58,4 r=1
+letters c=cocoa-

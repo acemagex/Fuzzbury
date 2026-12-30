@@ -1,0 +1,183 @@
+species dog
+
+coat honey  fur=honey ear=cocoa soft=cream nose=ink pad=rose
+coat cocoa  fur=cocoa ear=ink   soft=cream nose=ink pad=rose
+coat snow   fur=snow  ear=honey soft=snow  nose=ink pad=rose
+
+letters o=ink* i=ink+ w=snow+ n=nose* h=nose+ p=pad b=pad- l=fur- f=fur s=soft+ d=soft-
+
+age baby 40x32
+part tail
+  rope fur 27,29 33,28 36,23 w=4,3
+part tail/up
+  rope fur 27,29 33,29 38,25 w=4,3
+part body
+  oval fur 20,25 8.5,7
+  on oval soft 20,28 5,6
+part feet
+  both oval soft 15.5,29.6 3.2,2.4
+part head
+  oval fur 20,13 12.5,10.6 n=2.25
+  on curve soft 20,1 22,8 27,15 26,22 20,24 14,22 13,15 18,8
+part ear-left
+  curve ear 10,3 6,3 1.5,8 1,14 3.5,18 7,16 8.5,10 11,6
+part ear-left/perk
+  curve ear 10,3 5,2 0,5 -2,11 0,15 4,14 8,9 11,6
+part ear-right flip ear-left
+part face outline=no shade=no
+  oval soft+ 20,18.5 5,3.4
+  stamp 18,15
+  | nhhn
+  | nnnn
+  | .nn.
+  line soft* 16,18 17,19 18,19 19,18 20,18 21,19 22,19 23,18
+  both stamp 8,18
+  | ppp
+part eyes
+  stamp 11,10
+  | .ooo.
+  | owwoo
+  | owwoo
+  | ooooo
+  | oooio
+  | .oio.
+  stamp 24,10
+  | .ooo.
+  | owwoo
+  | owwoo
+  | ooooo
+  | oooio
+  | .oio.
+part eyes/shut
+  both stamp 11,13
+  | o...o
+  | .ooo.
+group head head ear-left ear-right face eyes
+breath 24
+  12-23 squash 24
+moment blink 2 weight=3
+  0-1 eyes=shut
+moment wag 10
+  0-1 tail=up
+  4-5 tail=up
+  8-9 tail=up
+moment listen 9
+  0-8 ear-left=perk
+
+age adult 52x48
+part tail
+  rope fur 36,42 43,39 46,33 44,28 w=5,5,4,3
+part tail/up
+  rope fur 36,42 44,40 49,35 49,29 w=5,5,4,3
+part body
+  curve fur 26,20 33,24 36,34 40,42 36,47 26,47.4 16,47 12,42 16,34 19,24
+  on curve soft 26,20 31,26 31,34 26,38 21,34 21,26
+part haunch-left
+  curve fur 15,34 19,37 20,43 18,47 13,46.9 11.4,42 12,37
+part haunch-right flip haunch-left
+part leg-left
+  curve fur 20,31 24,32 24.6,40 25,46.9 18,46.9 19,40
+  on box soft 17,43 8.5,4
+part leg-right flip leg-left
+part head
+  oval fur 26,14 12.6,11 n=2.2
+  on curve soft 26,1 27.5,8 32,14 33,21 26,26 19,21 20,14 24.5,8
+part ear-left
+  curve ear 17,3.5 13,3 9,8 7,16 8,22 11.5,23 14,18 15,11 18,7
+part ear-left/perk
+  curve ear 17,3.5 12,2 7,5 4,12 4,18 7.5,20 11,16 14,11 18,7
+part ear-right flip ear-left
+part face outline=no shade=no
+  oval soft+ 26,19.5 5.6,4
+  stamp 24,15
+  | nhhn
+  | nnnn
+  | .nn.
+  dot soft* 25,18 26,18
+  line soft* 22,19 23,20 24,20 25,19 26,19 27,20 28,20 29,19
+  both stamp 16,18
+  | pp
+part eyes
+  stamp 18,10
+  | .oo.
+  | owoo
+  | owoo
+  | oooo
+  | ooio
+  | .oo.
+  stamp 30,10
+  | .oo.
+  | owoo
+  | owoo
+  | oooo
+  | ooio
+  | .oo.
+part eyes/shut
+  both stamp 18,13
+  | o..o
+  | .oo.
+group head head ear-left ear-right face eyes
+breath 30
+  15-29 squash 28
+moment blink 2 weight=3
+  0-1 eyes=shut
+moment wag 10
+  0-1 tail=up
+  4-5 tail=up
+  8-9 tail=up
+moment listen 9
+  0-8 ear-left=perk
+
+age elder 52x40
+part tail
+  rope fur 38,37 46,37 51,32 w=5,4,3
+part tail/up
+  rope fur 38,37 47,38 53,35 w=5,4,3
+part body
+  curve fur 26,16 36,19 41,27 43,35 39,39 26,39 13,39 9,35 11,27 16,19
+  on curve soft 26,20 33,26 33,34 26,38 19,34 19,26
+part paws
+  both oval soft 19.5,36.4 4.8,2.6
+  both line soft- 18,37 18,38
+  both line soft- 21,37 21,38
+part head
+  oval fur 26,16 13.5,11 n=2.2
+  on curve soft 26,3 29,9 35,16 36,23 26,28 16,23 17,16 23,9
+part ear-left
+  curve ear 16,6 12,6 8,13 5,24 7,31 11.5,30 14,21 14.6,14 17,10
+part ear-right flip ear-left
+part face outline=no
+  oval soft+ 26,22.4 7.4,5
+  stamp 24,17
+  | nhhn
+  | nnnn
+  | .nn.
+  line soft* 25,20 26,20
+  line soft* 20,20 21,21 22,22 23,22 24,21 25,21 26,21 27,21 28,22 29,22 30,21 31,20
+part eyes
+  stamp 17,13
+  | .ooo.
+  | owooo
+  | ooooo
+  | .oio.
+  stamp 30,13
+  | .ooo.
+  | owooo
+  | ooooo
+  | .oio.
+part eyes/shut
+  both stamp 17,14
+  | o...o
+  | .ooo.
+part brows outline=no shade=no
+  both curve soft+ 15.5,11.5 17,9 20,7 23,7.4 22.6,9.6 19,10.4 16.6,13
+group head head ear-left ear-right face eyes brows
+breath 40
+  20-39 squash 30
+moment blink 4 weight=3
+  0-3 eyes=shut
+moment doze 40
+  0-39 eyes=shut
+moment wag 9
+  0-2 tail=up
+  6-8 tail=up

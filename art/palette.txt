@@ -1,0 +1,17 @@
+# The shared palette. Everything in the game is painted with these colours and no others.
+# One line is one family: its name, then line, dark, base and light.
+# Dark tones lean towards plum and light ones towards cream, so that all families belong together.
+
+ink     2b2140 433457 6b5a80 9a8bb0
+cocoa   4a3040 80564f a87a63 cda387
+honey   7a4638 cc8a58 ecb473 fad596
+cream   8f6a5c e2c29f f7e3c2 fff6e2
+butter  96693a e8b95e f9dd8a fff3c0
+peach   9a5248 ec9c80 fac0a0 ffdfc6
+rose    8a4560 dd8798 f5b3b8 ffd8d6
+lilac   5a4880 a18ac8 c8b4e4 e9ddf7
+sky     466590 86b2da b6d8f0 e2f3fc
+mint    3c6e70 79bda8 aee0c6 dcf5e2
+leaf    3d5f52 6fa073 a0cb8c cfe8b0
+smoke   48455f 8784a4 b3b2c8 dcdcea
+snow    7c7196 cdc6de f3eff8 ffffff

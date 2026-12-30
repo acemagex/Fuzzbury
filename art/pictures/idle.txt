@@ -1,0 +1,7 @@
+# The first species at home and at every age, breathing, blinking and resting.
+size 180x346
+make gif scale=5 ticks=120
+view pictures/home 0,0 30,76 180x164
+view pictures/family 0,168 0,0 180x178
+part line outline=no shade=no
+  box cream+ 0,164 180,4

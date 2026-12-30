@@ -1,0 +1,8 @@
+size 26x16
+part thread outline=no
+  line lilac- 14,14 18,15 22,14 24,12 21,11
+part ball
+  oval lilac 8,8 7,7
+  on rope lilac- 2,6 8,4 13,8 w=1
+  on rope lilac- 2,10 8,8 12,12 w=1
+  on rope lilac+ 5,2 10,7 10,14 w=1

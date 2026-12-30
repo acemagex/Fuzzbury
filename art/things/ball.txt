@@ -1,0 +1,5 @@
+size 14x14
+part ball
+  oval rose 7,7 6.4,6.4
+  on rope butter 1,9 7,7 13,3 w=3
+  on oval snow+ 4.4,4 1.2,1
