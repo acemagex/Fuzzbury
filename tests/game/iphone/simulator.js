@@ -1,6 +1,6 @@
 // An iPhone in Apple's simulator, for measure.js. Needs a Mac with Xcode; made for GitHub's.
 //
-// Touches, turning and the home button come from Hand.swift, a test for Apple's own XCUITest, which this
+// Touches, turning, the home button and Safari's menus come from Hand.swift, a test for Apple's own XCUITest, which this
 // file builds and starts. Everything else is Apple's `simctl`. Each thing it calls has a time limit,
 // because GitHub's machines are known to hang here (actions/runner-images issues 15553 and 15609).
 'use strict';
@@ -109,7 +109,15 @@ module.exports = async (name, system, folder, say) => {
   }
 
   // Only the simulator's programs: their files lie inside its own copy of the iPhone's system.
-  const SAFARI = 'RuntimeRoot/.*(MobileSafari.app/MobileSafari|com.apple.WebKit.(WebContent|Networking|GPU))';
+  const SAFARI = 'RuntimeRoot/.*(MobileSafari.app/MobileSafari|/Web.app/Web|com.apple.WebKit.(WebContent|Networking|GPU))';
+  const write = async (what, ...of) => fs.writeFileSync(path.join(folder, `menu-${what}.txt`), await order('tree', ...of));
+  // Presses the first of these names that is there within so many seconds; gives what it was, or null.
+  const press = async (where, seconds, ...names) => {
+    const said = await order('press', where, seconds, names.join('|'));
+    if (said !== 'none') say('pressed', said.replace(/^pressed /, ''));
+    return said === 'none' ? null : said;
+  };
+  let glass; // the screen's size
   const phone = {
     name: `${name}, iOS ${system}`,
     async start() {
@@ -122,7 +130,8 @@ module.exports = async (name, system, folder, say) => {
         try { await simctl(120, 'openurl', id, url); break; } catch (e) { if (i === 3) throw e; say('opening the page again:', e.message.slice(0, 300)); await wait(3000); }
       }
     },
-    front: async () => { const [w, h] = (await order('front')).split(' ').map(Number); return { w, h }; },
+    alone: false, // whether the page runs by itself, from the home screen
+    front: async () => { const [w, h] = (await order('front')).split(' ').map(Number); return glass = { w, h }; },
     tap: (x, y) => order('tap', x, y),
     twice: (x, y) => order('twice', x, y),
     stroke: (...from) => order('stroke', ...from),
@@ -134,6 +143,50 @@ module.exports = async (name, system, folder, say) => {
       // Turned the way the player holds the phone. Xcode 27 does that itself, 16 gives the upright phone's.
       const head = fs.readFileSync(file), wide = head.readUInt32BE(16) > head.readUInt32BE(20);
       if (turned !== 'up' && !wide) await run(60, 'sips', '--rotate', turned === 'left' ? '270' : '90', file);
+    },
+    // Puts the page that Safari shows on the home screen, through Safari's own menus. They differ from
+    // system to system, so it tries several names and leaves what the screen held at each step.
+    async install(title, picture) {
+      if (!await press('safari', 2, 'ShareButton', 'Share')) { // newer systems have it behind "•••"
+        await write('1-safari');
+        if (!await press('safari', 2, 'MoreMenuButton', 'MoreButton', 'More', 'Page Menu')) {
+          say('no "•••" by name, so the corner where it is');
+          await order('tap', glass.w - 45, glass.h - 50);
+        }
+        await wait(1000);
+        await picture('menu-2-more');
+        await write('2-more');
+        if (!await press('safari', 4, 'Share', 'Share…', 'Share...', 'ShareButton')) throw new Error('no "Share"');
+      }
+      await wait(2000);
+      await picture('menu-3-share');
+      await write('3-share');
+      let found;
+      for (let i = 0; i < 6 && !found; i++) {
+        found = await press('safari', 1, 'Add to Home Screen');
+        if (!found && i === 2) await press('safari', 1, 'View More', 'Show More', 'More');
+        else if (!found) await order('stroke', glass.w / 2, glass.h * 0.8, glass.w / 2, glass.h * 0.4);
+        if (!found) await wait(700);
+      }
+      if (!found) throw new Error('no "Add to Home Screen"');
+      await wait(2000);
+      await picture('menu-4-add');
+      await write('4-add');
+      if (!await press('safari', 5, 'Add')) throw new Error('no "Add"');
+      await wait(2000);
+    },
+    // Starts it from its picture on the home screen.
+    async open_icon(title, picture) {
+      await order('home');
+      await wait(1500);
+      let found;
+      for (let i = 0; i < 4 && !found; i++) {
+        if (i) { await order('stroke', glass.w * 0.9, glass.h * 0.4, glass.w * 0.1, glass.h * 0.4); await wait(1000); }
+        await picture('menu-5-home-screen');
+        found = await press('board', 1, title);
+      }
+      if (!found) { await write('5-home-screen', 'board'); throw new Error('it is not on the home screen'); }
+      phone.alone = true;
     },
     // What a phone does when it needs the memory: no goodbye.
     async kill() {

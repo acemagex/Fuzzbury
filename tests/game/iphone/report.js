@@ -1,17 +1,22 @@
 // Runs in the page after listen.js, in the iPhone test. An ordinary Safari can't be asked from outside
 // what a page does, so the page itself tells the test's web host: what it prints, what goes wrong, each
-// touch, and each time it moves. It also fetches orders from there, small pieces of script.
+// touch, and each time it moves, leaves or comes back. It also fetches orders from there, small pieces of script.
 (() => {
   const load = Math.random().toString(36).slice(2, 8); // one name for each time the page is loaded
   const ask = window.fetch.bind(window);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Safari keeps a page in its memory only if nothing on it is unfinished, and a question to the host may
+  // count. So before the page leaves it stops asking, gives its last answer, and is quiet until it is shown again.
+  let quiet = false, leaves = false;
+  test.leave = (how) => { leaves = true; setTimeout(() => { quiet = true; }, 400); setTimeout(how, 800); };
 
   const notes = [];
   let sending = false;
   const send = async () => {
     if (sending) return;
     sending = true;
-    while (notes.length) {
+    while (notes.length && !quiet) {
       const some = notes.splice(0);
       try { await ask('/report?' + load, { method: 'POST', body: JSON.stringify(some) }); } catch { notes.unshift(...some); await wait(300); }
     }
@@ -21,7 +26,7 @@
 
   const { texImage2D, texSubImage2D } = WebGLRenderingContext.prototype;
   test.real = { texImage2D, texSubImage2D }; // for letters.js
-  note('open', { hidden: document.hidden, browser: navigator.userAgent });
+  note('open', { hidden: document.hidden, browser: navigator.userAgent, alone: navigator.standalone === true, address: location.href });
   for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
     const real = console[level];
     console[level] = (...a) => { note(level, a.map((x) => (x && x.stack) || String(x)).join(' ')); real.apply(console, a); };
@@ -35,10 +40,19 @@
   addEventListener('scroll', moved, true);
   visualViewport.addEventListener('scroll', moved);
   visualViewport.addEventListener('resize', moved);
-  document.addEventListener('visibilitychange', () => note('visible', !document.hidden));
+
+  document.addEventListener('visibilitychange', () => note('life', document.hidden ? 'hidden' : 'shown'));
+  addEventListener('beforeunload', () => note('life', 'beforeunload'));
+  addEventListener('pagehide', (e) => note('life', e.persisted ? 'pagehide, may be kept' : 'pagehide, thrown away'));
+  addEventListener('pageshow', (e) => {
+    note('life', e.persisted ? 'pageshow from memory' : 'pageshow, new');
+    quiet = leaves = false;
+    send();
+  });
 
   (async () => {
     for (;;) {
+      if (leaves) { await wait(50); continue; }
       let order;
       try { order = await (await ask('/orders?' + load)).json(); } catch { await wait(300); continue; }
       if (!order.id) continue;

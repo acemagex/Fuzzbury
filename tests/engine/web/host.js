@@ -26,9 +26,9 @@ module.exports = (folder, { headers = {}, page = (text) => text, more = () => fa
   }, 20).unref();
   return http.createServer((ask, answer) => {
     if (more(ask, answer)) return;
-    const name = path.basename(ask.url.split('?')[0]) || 'index.html';
+    const name = ask.url.split('?')[0].slice(1) || 'index.html';
     const file = path.join(folder, name);
-    if (!fs.existsSync(file)) { answer.writeHead(404); answer.end(); return; }
+    if (!file.startsWith(folder + path.sep) || !fs.existsSync(file)) { answer.writeHead(404); answer.end(); return; }
     packed[name] = packed[name] || zlib.gzipSync(name === 'index.html' ? page(fs.readFileSync(file, 'utf8')) : fs.readFileSync(file));
     answer.writeHead(200, {
       'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'content-encoding': 'gzip',

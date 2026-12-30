@@ -10,6 +10,7 @@
 // close   an older tab that never had a pet is closed, and another one tapped: the pet stays
 // keys    an older tab hears no keys, and closing it changes nothing
 // asleep  an older tab that never heard of the newer one, as on a phone that had put it to sleep
+// memory  the player leaves the page and goes back to it, and the browser shows it again out of its memory
 // clock   the clock was a day ahead for one visit: later saves arrive all the same
 // full    the browser refuses to store: the player hears of it, and it is made up for
 // early   the page is left before its files have arrived: that deletes nothing
@@ -434,6 +435,41 @@ const jobs = {
     must(same(await stored(two), had), 'and leaves the storage alone');
     await one.kill();
     await comes_back(profile, 5);
+  },
+
+  async memory(profile) {
+    const b = await browser(profile);
+    const born = () => b.run('return window.born = window.born || Math.random()');
+    const note = () => b.run('return document.getElementById("note").hidden ? "" : document.getElementById("note").textContent');
+    // Another address in this tab, or a step back or forward; gives which page is there then.
+    const go = async (js) => { await b.run(`setTimeout(() => { ${js} }, 50)`); await wait(1500); return born(); };
+    await b.visit(30);
+    await b.listen('adopt', 900);
+    const first = await born();
+    await go('location.href = "/parts/none"');
+    must(await go('history.back()') === first, 'the page comes out of the memory');
+    must((await b.listen('feed', 900)).lines.includes('[save] 2'), 'and goes on');
+    // A page that leaves begins one more copy of its files, and is put to sleep in the middle of it. Once a newer
+    // page saves, Edge throws the older one out of its memory for that. Here it stays, so without that copy.
+    await b.run(`const { keepFiles, mayKeep } = Module;
+      Object.assign(Module, { keepFiles: (done) => done(), mayKeep: () => false });
+      addEventListener('pageshow', () => Object.assign(Module, { keepFiles, mayKeep }), true)`);
+    await b.visit(30, '?again');
+    for (const deed of ['play', 'nap']) await b.listen(deed, 900);
+    const second = await born(), had = await stored(b);
+    must(await go('history.back()') === first && /another tab/.test(await note()), 'an older page of the same tab says: ' + await note());
+    await wait(6000); // longer than it waits before it tries to save again
+    must(same(await stored(b), had), 'and leaves the storage alone');
+    must(await go('history.forward()') === second && same(await stored(b), had) && !await note(), 'the newer one is back and still has the home');
+    must((await b.listen('wash', 900)).lines.includes('[save] 5'), 'and goes on');
+    await go('history.back()');
+    await b.touch(200, 400);
+    await wait(1000);
+    await b.until('[ready]', 30);
+    must((await b.listen('pet', 900)).lines.includes('[save] 6'), 'after a tap the older one goes on, with everybody\'s deeds');
+    b.no_errors();
+    await b.kill();
+    await comes_back(profile, 7);
   },
 
   async clock(profile) {

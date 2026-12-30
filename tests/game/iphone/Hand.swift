@@ -12,11 +12,27 @@ final class Hand: XCTestCase {
     try? text.write(to: desk.appendingPathComponent("answer.txt"), atomically: true, encoding: .utf8)
   }
 
+  // The first thing with one of these names that a finger can reach, the names in their order.
+  @MainActor func reach(_ names: [String], in app: XCUIApplication) -> XCUIElement? {
+    for name in names {
+      let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", name, name))
+      for i in 0..<min(all.count, 8) {
+        let one = all.element(boundBy: i)
+        if one.exists && one.isHittable { return one }
+      }
+    }
+    return nil
+  }
+
   @MainActor func testObey() {
     continueAfterFailure = true
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    let board = XCUIApplication(bundleIdentifier: "com.apple.springboard") // the home screen
+    // A page on the home screen runs in a program of Apple's that can't be asked by name. The home screen's
+    // own points are the same ones, whatever lies on top of it.
+    var glass = safari
     func point(_ x: Double, _ y: Double) -> XCUICoordinate {
-      return safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: x, dy: y))
+      return glass.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: x, dy: y))
     }
     var done = "0"
     answer("0 ready")
@@ -31,6 +47,7 @@ final class Hand: XCTestCase {
       var said = "ok"
       switch words[1] {
       case "front":
+        glass = safari
         safari.activate()
         said = "\(Int(safari.frame.width)) \(Int(safari.frame.height))"
       case "tap": point(n[0], n[1]).tap()
@@ -38,8 +55,20 @@ final class Hand: XCTestCase {
       case "stroke": point(n[0], n[1]).press(forDuration: 0.05, thenDragTo: point(n[2], n[3]))
       case "turn":
         XCUIDevice.shared.orientation = words[2] == "left" ? .landscapeLeft : words[2] == "right" ? .landscapeRight : .portrait
-      case "home": XCUIDevice.shared.press(.home)
-      case "tree": said = safari.debugDescription
+      case "home":
+        XCUIDevice.shared.press(.home)
+        glass = board
+      case "press": // press safari 5 Add to Home Screen|Add: looks for so many seconds
+        let app = words[2] == "board" ? board : safari
+        let names = words.dropFirst(4).joined(separator: " ").components(separatedBy: "|")
+        let end = Date(timeIntervalSinceNow: Double(words[3]) ?? 5)
+        var found: XCUIElement?
+        repeat { found = reach(names, in: app) } while found == nil && Date() < end
+        if let one = found {
+          said = "pressed \(one.elementType.rawValue) '\(one.label)' '\(one.identifier)' \(one.frame)"
+          one.tap()
+        } else { said = "none" }
+      case "tree": said = (words.count > 2 && words[2] == "board" ? board : safari).debugDescription
       case "stop": return
       default: said = "what?"
       }

@@ -132,6 +132,10 @@ const KEEPING = [
   ['var req=store.put(entry,path);', 'try{var req=store.put(entry,path)}catch(e){return callback(e)}'],
   ['transaction.oncomplete=function(e){if(!errored){callback(null)}};create',
     'transaction.onabort=function(e){done(this.error||"the browser took it back")};transaction.oncomplete=function(e){if(!errored){callback(null)}};create'],
+  // doesn't end the game while the page closes: browsers keep a page in memory and show it again when the player
+  // goes back to it, and then only a still picture was left
+  ['function _emscripten_set_beforeunload_callback_on_thread(userData,callbackfunc,targetThread){',
+    'function _emscripten_set_beforeunload_callback_on_thread(userData,callbackfunc,targetThread){return-1;'],
   // tells the page when the saves can't be read at the start, instead of waiting for ever
   ['FS.syncfs(true,function(err){if(err){Module["printErr"](err)}', 'FS.syncfs(true,function(err){if(err){Module["onAbort"](err)}'],
 ];

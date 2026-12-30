@@ -1,11 +1,12 @@
 name: iphone
 
-# The web page in the iPhone's Safari, in Apple's simulator. Started by hand only:
+# The game's web page in the iPhone's Safari, in Apple's simulator. Started by hand only:
 #
 #   gh workflow run iphone.yml -f phones=both
+#   gh workflow run iphone.yml -f phones=newest -f parts="start homescreen"
 #
-# A minute on a Mac counts as ten of the free ones, which the checks for merging share: about 30 of
-# them for the oldest phone and 60 for the newest. What the page did and the pictures are in the run's files.
+# A minute on a Mac counts as ten of the free ones, which the checks for merging share: about 150 of them for
+# both phones. What the page did and the pictures are in the run's files.
 on:
   workflow_dispatch:
     inputs:
@@ -13,6 +14,9 @@ on:
         description: Which iPhone system
         type: choice
         options: [both, oldest, newest]
+      parts:
+        description: Which parts of tests/game/iphone/measure.js; empty for all
+        default: ''
 
 permissions:
   contents: read
@@ -33,7 +37,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.phone == 'oldest' && '16.4' || '27.2' }}.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
-      - name: Fetch love.js, the commit that the engine test names
+      - name: Fetch love.js, the commit that we use
         uses: actions/checkout@v7
         with:
           repository: Davidobot/love.js
@@ -41,8 +45,10 @@ jobs:
           path: local/tools/love.js
           sparse-checkout: src/compat
           persist-credentials: false
-      - run: node tests/engine/web/build.js
-      - run: node tests/engine/web/iphone/measure.js ${{ matrix.phone == 'oldest' && '"iPhone 16e" 18.5' || '"iPhone 17" 27.2' }} 12
+      - run: node tools/art.js pack && node tools/game.js web
+      - run: node tests/game/iphone/measure.js ${{ matrix.phone == 'oldest' && '"iPhone 16e" 18.5' || '"iPhone 17" 27.2' }} 12 $PARTS
+        env:
+          PARTS: ${{ inputs.parts }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
