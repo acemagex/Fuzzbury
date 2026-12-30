@@ -29,7 +29,7 @@ return function(with)
   -- ---- Drawings, sounds and words for everything ----
 
   local function voiced(yes, tones, who)
-    yes(type(tones) == "table", who .. " has no sound")
+    yes(tones and #tones > 0, who .. " has no sound")
     for i, tone in ipairs(tones or {}) do
       local wave, from, to, seconds, loud, after = tone[1], tone[2], tone[3], tone[4], tone[5], tone[6] or 0
       yes(WAVES[wave] and from > 0 and to > 0 and seconds > 0 and seconds <= 5 and loud > 0 and loud <= 1 and after >= 0 and after <= 5,
@@ -45,7 +45,6 @@ return function(with)
       yes(about.order > order, name .. ": the order " .. about.order .. " belongs to another species as well")
       order = about.order
       yes(about.gait == "steps" or about.gait == "glides", name .. " neither steps nor glides")
-      yes(#about.voice > 0, name .. " has no voice")
       voiced(yes, about.voice, name)
       yes(words.species[name], "content/words/en.lua: species has no word for " .. name)
       yes(art.at("species/" .. name), "art/species/ has no " .. name)

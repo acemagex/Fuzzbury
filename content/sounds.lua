@@ -1,4 +1,4 @@
--- Stand-in sounds, made from these lines when the game starts (love2d/synth.lua).
+-- Stand-in sounds, made from these lines when the game starts (love2d/synth.lua), or as files (tools/sounds.js).
 --
 -- A sound is a list of tones: { wave, from, to, seconds, loud, after }. A tone slides from one pitch
 -- to another (in hertz) and fades out; `after` is when it starts. Waves: sine, triangle, square, noise.
@@ -8,7 +8,6 @@ return {
   coin = { { "square", 988, 988, 0.07, 0.12 }, { "square", 1319, 1319, 0.22, 0.12, 0.07 } },
   poop = { { "sine", 260, 120, 0.16, 0.4 } },
   clean = { { "noise", 2600, 900, 0.12, 0.18 }, { "noise", 2200, 800, 0.14, 0.18, 0.13 } },
-  saved = {},
 
   soft = { { "sine", 520, 560, 0.09, 0.14 } },
   step = { { "noise", 700, 400, 0.04, 0.14 } },

@@ -7,7 +7,9 @@
 local SLICE = 0.004 -- seconds of work on the tune in one step
 
 return function(load, clock, say)
-  local synth, sounds, music = load("love2d.synth"), load("content.sounds"), load("content.music")
+  local sounds, music = load("content.sounds"), load("content.music")
+  local function new(count, rate) return love.sound.newSoundData(count, rate, 16, 1) end
+  local synth = load("love2d.synth")(new, love.math.random)
   local sound = {}
   local volumes = { effects = 0, music = 0 }
   local made, asked = {}, {}
@@ -25,7 +27,7 @@ return function(load, clock, say)
   function sound.play(name, pitch)
     local species = string.match(name, "^voice%-(.+)$")
     local recipe = species and load("content.species." .. species).voice or sounds[name] or error("content/sounds.lua has no " .. name)
-    if volumes.effects == 0 or #recipe == 0 then return end
+    if volumes.effects == 0 then return end
     local one = source(recipe)
     one:stop()
     one:setPitch(pitch)
@@ -61,7 +63,7 @@ return function(load, clock, say)
       end
     else
       for _, recipe in pairs(sounds) do
-        if #recipe > 0 and not made[recipe] then
+        if not made[recipe] then
           source(recipe)
           break
         end

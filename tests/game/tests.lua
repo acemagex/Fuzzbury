@@ -1373,8 +1373,10 @@ return function(t)
     same(again.app.settings.music, 0, "the radio after a restart")
   end)
 
+  local function sound_data(count, rate) return love.sound.newSoundData(count, rate, 16, 1) end -- as in love2d/sound.lua
+
   test("the tune: loud enough, not too loud, and no seam", function()
-    local synth = require("love2d.synth")
+    local synth = require("love2d.synth")(sound_data, love.math.random)
     local work = synth.tune(require("content.music"), love.timer.getTime)
     local began, data = love.timer.getTime(), nil
     repeat data = work(0.01) until data
@@ -1391,15 +1393,35 @@ return function(t)
   end)
 
   test("every sound can be made", function()
-    local synth = require("love2d.synth")
+    local synth = require("love2d.synth")(sound_data, love.math.random)
     local function try(name, recipe)
-      if #recipe == 0 then return end
       local data, peak = synth.sound(recipe), 0
       for i = 0, data:getSampleCount() - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
       yes(peak > 0.03 and peak < 0.95, "the peak of " .. name .. " is " .. peak)
     end
     for name, recipe in pairs(require("content.sounds")) do try(name, recipe) end
     for _, species in ipairs(require("content.list").species) do try(species, require("content.species." .. species).voice) end
+  end)
+
+  test("the files for other platforms sound the same as what LÖVE makes", function()
+    local files, count = require("tests.sounds"), 0
+    local synth = require("love2d.synth")
+    files.all(require, function(name, file)
+      local mine = synth(sound_data, files.chance()) -- the same noise in both
+      local species, data = name:match("^voice%-(.+)$"), nil
+      if name == "music" then
+        data = mine.tune(require("content.music"), function() return 0 end)(1)
+      else
+        data = mine.sound(species and require("content.species." .. species).voice or require("content.sounds")[name])
+      end
+      same(data:getSampleCount(), #file.samples, "how many samples " .. name .. " has")
+      same(data:getSampleRate(), file.rate, "how many a second " .. name .. " has")
+      local off = 0
+      for i = 0, #file.samples - 1 do off = math.max(off, math.abs(data:getSample(i) * 32767 - file.samples[i + 1])) end
+      yes(off < 8, name .. " is off by " .. off .. " of 32767") -- LÖVE counts with fewer digits
+      count = count + 1
+    end)
+    yes(count > 20, "only " .. count .. " sounds")
   end)
 
   -- ---- Content ----
@@ -1422,10 +1444,10 @@ return function(t)
   end)
 
   test("every word comes from content/words/, and what a translation lacks is English", function()
-    local made_up = { language = "~made up~", letters = { "abc" } }
+    local made_up = { language = ":made up:", letters = { "abc" } }
     local function mark(from)
       local to = {}
-      for key, value in pairs(from) do to[key] = type(value) == "string" and "~" .. value or type(value) == "table" and key ~= "letters" and mark(value) or nil end
+      for key, value in pairs(from) do to[key] = type(value) == "string" and ":" .. value or type(value) == "table" and key ~= "letters" and mark(value) or nil end
       return to
     end
     for key, value in pairs(mark(require("content.words.en"))) do made_up[key] = made_up[key] or value end
@@ -1443,8 +1465,8 @@ return function(t)
     local function check(where)
       -- A line that is broken in two has its mark in the first part only, so each screen is read as one.
       for _, one in ipairs(game.draw().texts) do
-        local text = one.text
-        local known = text:find("~", 1, true) or text:find("^[%d+<_-]*$") or text == "nap" or #text == 1
+        local text = one.text:gsub("_$", "") -- where the next letter goes
+        local known = text:find(":", 1, true) or text:find("^[%d+<-]*$") or text == "nap" or #text == 1
           or names[text] or app.pet and text:find(app.pet.name:lower(), 1, true)
         if not known then
           local whole = false
