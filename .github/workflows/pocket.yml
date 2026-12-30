@@ -50,6 +50,11 @@ jobs:
           node tools/art.js pack
           export FUZZBURY_LUA51=~/luas/lua51 FUZZBURY_LUA55=~/luas/lua55 FUZZBURY_LUAU=~/luas/luau
           node pocket/trial/gather.js pc
+          story() { grep '^story' "build/trial/$1.txt"; }
+          test "$(story lua51-plain | wc -l)" -ge 24
+          diff <(story lua51-plain) <(story lua51-repaired) # the repairs change nothing where numbers are long
+          echo "Lua 5.5 with 32 bits, repaired, against Lua 5.1:"
+          diff <(story lua51-plain) <(story lua55-repaired) && echo "the same, line for line"  || true
           node pocket/trial/gather.js pc repaired verbose > /dev/null
           gzip -9 build/trial/*-verbose.txt
           node pocket/trial/gather.js compile

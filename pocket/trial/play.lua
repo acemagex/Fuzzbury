@@ -115,8 +115,8 @@ function play.start(o)
   local art = load("game.pack")(read_table, function(part) error("a drawing is missing: " .. part) end)
   for _, folder in ipairs({ "species", "things", "rooms" }) do
     for _, name in ipairs(art.index[folder]) do art.drawing(folder, name) end
+    memory("and what the drawings say about themselves: " .. #art.index[folder] .. " " .. folder)
   end
-  memory("and what the drawings say about themselves")
   local sounds = load("content.sounds")
   load("content.music")
   for _, name in ipairs({ "home", "moments", "names", "signs", "words.en" }) do load("content." .. name) end
@@ -270,15 +270,22 @@ end
 
 function play.clocks()
   local game = play.start({ board = BOARDS[1] })
+  adopt(game, "mops")
+  game.live(1)
   local actor = game.app.actor
   for _, dt in ipairs({ 0.005, 1 / 60, 0.05, 0.1 }) do
     local words = {}
     for _, days in ipairs({ 0, 0.5, 1, 1.5, 2, 3, 5, 7, 10, 14, 21, 28 }) do
-      local start = days * DAY + 1
-      actor.clock = start
-      local steps = math.floor(40 / dt + 0.5)
-      for _ = 1, steps do actor.update(dt) end
-      words[#words + 1] = string.format("%s d %.0f%%", tostring(days), (actor.clock - start) / 40 * 100)
+      actor.clock = days * DAY + 1
+      actor.update(dt)
+      local ticks, tick = 0, actor.pose().tick -- ten in a second
+      for _ = 1, math.floor(40 / dt + 0.5) do
+        actor.update(dt)
+        local now = actor.pose().tick
+        if now > tick then ticks = ticks + now - tick end -- less: it began anew
+        tick = now
+      end
+      words[#words + 1] = string.format("%s d %.0f%%", tostring(days), ticks / 400 * 100)
     end
     print(string.format("CLOCK a step of %.4f s, speed after so many days: %s", dt, table.concat(words, ", ")))
   end

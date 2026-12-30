@@ -68,6 +68,14 @@ static uint64_t made; // all bytes that were ever asked for
 
 static void *hand_out(void *counted, void *old, size_t old_size, size_t size)
 {
+#ifdef ONLY_WORK // counting the memory would count as work
+    if (!size) {
+        heap_caps_free(old);
+        return NULL;
+    }
+    if (!old || size > old_size) made += old ? size - old_size : size;
+    return heap_caps_realloc(old, size, where);
+#endif
     size_t before = old ? heap_caps_get_allocated_size(old) + 4 : 0;
     if (!size) {
         heap_caps_free(old);
@@ -198,10 +206,12 @@ typedef struct {
 
 static const letter_t *letter(int code)
 {
+    static const letter_t *known[256];
+    if (known[code]) return known[code];
     const letter_t *all = (const letter_t *)(drawing_letters + 12);
     int letters = *(const uint16_t *)(drawing_letters + 8);
     for (int i = 0; i < letters; i++) {
-        if (all[i].code == code) return &all[i];
+        if (all[i].code == code) return known[code] = &all[i];
     }
     return NULL;
 }
@@ -478,6 +488,7 @@ void app_main(void)
 
     run((part_t){ "story", 1, .outside = true, .form = IN_PLACE });
     run((part_t){ "clocks", .outside = true, .form = IN_PLACE });
+    run((part_t){ "clocks", .outside = true, .repaired = true, .form = IN_PLACE });
     run((part_t){ "story", 1, .outside = true, .repaired = true, .form = IN_PLACE });
     run((part_t){ "story", 2, .outside = true, .repaired = true, .form = IN_PLACE });
 

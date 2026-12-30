@@ -14,7 +14,7 @@ plugin=()
 if [ "$name" = work ]; then
   # shellcheck disable=SC2046
   gcc -O2 -Wall -Werror=implicit -shared -fPIC -I"$emulator" $(pkg-config --cflags glib-2.0) -o "$out/libwork.so" "$(dirname "$0")/work.c"
-  plugin=(-plugin "$out/libwork.so,mark=$(address trial_mark),outside=$(address _rodata_reserved_end),to=$out/sums.txt")
+  plugin=(-plugin "$out/libwork.so,mark=$(address trial_mark),outside=$(address _rodata_reserved_end),names=$out/$name.names,to=$out/sums.txt")
   echo "${plugin[1]}"
 fi
 
