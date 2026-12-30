@@ -13,9 +13,8 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
-const zlib = require('zlib');
 const { spawn } = require('child_process');
+const host = require('./host.js');
 
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find((f) => fs.existsSync(f));
 const which = process.argv[2] || 'compat';
@@ -24,49 +23,11 @@ const site = path.join(__dirname, '..', '..', '..', 'build', 'web-' + which);
 const pictures = site + '-pictures';
 const temp = path.join(__dirname, '..', '..', '..', 'local', 'temp'); // ours, not the PC's
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Like a plain web host: files packed with gzip, kept by the browser for ten minutes.
-const packed = {};
-const server = http.createServer((ask, answer) => {
-  const name = ask.url === '/' ? 'index.html' : path.basename(ask.url.split('?')[0]);
-  const file = path.join(site, name);
-  if (!fs.existsSync(file)) { answer.writeHead(404); return answer.end(); }
-  packed[name] = packed[name] || zlib.gzipSync(fs.readFileSync(file));
-  answer.writeHead(200, {
-    'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'content-encoding': 'gzip',
-    'content-length': packed[name].length, 'cache-control': 'max-age=600',
-    // The two headers that the release build can't start without.
-    ...(which === 'release' ? { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' } : {}),
-  });
-  answer.end(packed[name]);
-});
-
-// Runs in the page before anything else. Notes when each line was printed, and listens to what goes to
-// the speakers (muting happens after that).
-const LISTEN = `(() => {
-  const t = window.test = { lines: [], loud: [], states: [] };
-  const log = console.log;
-  console.log = (...a) => { t.lines.push([performance.now(), a.join(' ')]); log(...a); };
-  const connect = AudioNode.prototype.connect;
-  AudioNode.prototype.connect = function (to, ...more) {
-    if (to instanceof AudioDestinationNode) {
-      if (!t.ear) {
-        t.context = this.context;
-        t.ear = this.context.createAnalyser();
-        const heard = new Float32Array(t.ear.fftSize);
-        setInterval(() => {
-          t.ear.getFloatTimeDomainData(heard);
-          const peak = Math.max(...heard.map(Math.abs));
-          if (peak > 0.01) t.loud.push([performance.now(), peak]);
-        }, 20);
-      }
-      connect.call(this, t.ear);
-    }
-    return connect.call(this, to, ...more);
-  };
-})();`;
+// The two headers that the release build can't start without.
+const server = host(site, which === 'release' ? { headers: { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' } } : {});
+const LISTEN = fs.readFileSync(path.join(__dirname, 'listen.js'), 'utf8');
 
 async function browser(profile) {
   const own = path.join(profile, 'temp'); // Edge leaves things in it, and they go with the profile
