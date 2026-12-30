@@ -266,7 +266,7 @@ function roundTrip(name, parameters) {
   const inside = packed('backup-' + name);
   const right = files().filter((f) => f !== 'hand.txt').map((f) => `apps/${app.app}/f/save/${app.folder}/${f}`);
   must(files().includes('hand.txt') && JSON.stringify(inside) === JSON.stringify(right), `packed was: ${inside.join(', ')}\nand not: ${right.join(', ')}`);
-  return { packed: inside, back: anew(1), ...returned(before, '8-back-' + name) };
+  return { packed: inside, back: anew(1), ...returned(before, '7-back-' + name) };
 }
 
 // As https://developer.android.com/identity/data/testingbackup does it.
@@ -284,7 +284,7 @@ function googlesCopying() {
     shell(`bmgr transport ${GOOGLE}`);
     how = anew();
   } catch (e) { return 'could not be tried: ' + e.message; }
-  return { back: how, ...returned(before, '8-back-google') };
+  return { back: how, ...returned(before, '7-back-google') };
 }
 
 // ---- The parts ----
@@ -363,9 +363,6 @@ function leave() {
   sleep(4);
   picture('5-left');
   const left = players();
-  shell('input swipe 270 1000 270 200 200'); // the list of all apps, to look at the icon
-  sleep(3);
-  picture('6-icon');
   must(!left.includes('started'), 'the radio plays on while the game is gone: ' + left);
   must(shell(`pidof ${app.app} || true`) === pid, 'leaving ended the game');
   shell(`am start -W -n ${START}`);
@@ -386,12 +383,21 @@ function endAndStart() {
   sleep(1);
   const state = start();
   sleep(2);
-  picture('7-started-again');
+  picture('6-started-again');
   must(state === 'fine' && screen() === 'home', `the second start is "${state}" on the screen "${screen()}"`);
   const deeds = care('nap');
   const after = saved();
   must(after.pet === before.pet && after.name === NAME && deeds === 4, `saved is ${JSON.stringify(after)}`);
   return { state, pet: after.name, deeds, labels: Object.keys(after.deeds).length };
+}
+
+// Android's own page about the app shows the icon as this Android cuts it, and the name. Only to look at.
+function icon() {
+  shell(`am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${app.app}`);
+  for (let i = 0; i < 15 && !inFront().includes('com.android.settings'); i++) sleep(1);
+  must(inFront().includes('com.android.settings'), 'the page did not open: ' + inFront());
+  sleep(4);
+  picture('8-icon');
 }
 
 function main() {
@@ -419,9 +425,11 @@ function main() {
   part('back', leave);
   part('again', endAndStart);
   part('cloud', () => roundTrip('cloud', 'is_encrypted=true'));
-  if (result.device.api < 31) return;
-  part('transfer', () => roundTrip('transfer', 'is_device_transfer=true'));
-  part('google', googlesCopying);
+  if (result.device.api >= 31) {
+    part('transfer', () => roundTrip('transfer', 'is_device_transfer=true'));
+    part('google', googlesCopying);
+  }
+  part('icon', icon);
 }
 
 try { main(); } catch (e) { result.problems.push(e.stack); }
