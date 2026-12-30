@@ -29,6 +29,7 @@ covers:
 - Edge never answers a picture or a touch sent to a tab that lies behind another one, and a test then hangs without an error. Send `Page.bringToFront` first, and give every command a deadline, as in `tests/game/web.js`. (2026-12-30)
 - To hear whether music stutters, compare its silences with those the piece has itself: a rest of 145 ms looked just like a dropout. (2026-12-30)
 - Tap more than once in a test. The first tap can work and still have broken the game. (2026-12-29)
+- Let a stand-in for a server answer late, not at once. One that answered in the first picture hid that the page, once it had copied its files, never said again that they were safe. (2026-12-30)
 
 ## Every page with love.js in it copies these from `tests/engine/web/page.html`
 

@@ -570,7 +570,8 @@ const jobs = {
     await comes_back(profile, deeds + 1);
   },
 
-  // With ?cloud the game says "[sendable] 2" as soon as it might send its two deeds, as if there were an empty cloud.
+  // With ?cloud the game says "[sendable] 2" as soon as it might send its two deeds, as if there were an empty cloud that
+  // takes a second to answer. By then the page has long copied what it found at the start.
   async cloud(profile) {
     const deeds = (files) => Math.max(0, ...['home-a.txt', 'home-b.txt'].map((name) => [...(files[name] || '').matchAll(/^hand \S+ deeds (\d+)$/gm)].reduce((all, m) => all + Number(m[1]), 0)));
     const b = await browser(profile);
@@ -600,7 +601,8 @@ const jobs = {
     await b.kill();
     const again = await browser(profile);
     await again.visit(30, '?cloud');
-    must(await told(again, '[sendable]') === '[sendable] ' + had, `after the kill: ${await told(again, '[sendable]')} (${had} is right)`);
+    const [, says] = await again.until('[sendable]', 5).catch(() => [0, 'nothing']);
+    must(says === '[sendable] ' + had && !await told(again, '[wrote]'), `after the kill, without a new deed: ${says} (${had} is right), ${await told(again, '[wrote]') || 'and nothing was written'}`);
     // Killed as soon as it is sendable: it is still there.
     await again.tap('pet');
     await again.until('[sendable] ' + (had + 1), 10);

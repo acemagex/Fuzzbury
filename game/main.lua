@@ -3,7 +3,8 @@
 --
 -- For trying things out: --later <hours> sets the clock ahead, --size <width>x<height>, --mute,
 -- --seconds <n> ends the game after that time, and --picture then leaves picture.png beside the save.
--- --cloud says "[sendable] <deeds>" as soon as they might go to the cloud, as if there were an empty one.
+-- --cloud says "[sendable] <deeds>" as soon as they might go to the cloud, as if there were an empty one that takes
+-- a second to answer.
 
 local options = {}
 local app, paint, sound, parts
@@ -124,7 +125,7 @@ function love.update(dt)
   parts.update(dt)
   app.update(math.min(dt, 0.25))
   sound.update()
-  if options.cloud and app.household then say_sendable() end
+  if options.cloud and app.household and elapsed > 1 then say_sendable() end
   if options.seconds and elapsed > options.seconds then love.event.quit() end
 end
 

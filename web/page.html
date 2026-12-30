@@ -88,7 +88,7 @@
   // only what the browser has stored may go to the cloud. What our copy of love.js does differently from the original,
   // and why: tools/game.js.
   let opened = false, busy = false, again = false, retry = 0, asked = false, leaving = false, stop = null;
-  let wrote = '', soon = false; // how many times the game has written, as it counts them
+  let wrote = '0', soon = false; // how many times the game has written, as it counts them; often a visit writes nothing
   const keep = () => {
     if (busy) { again = true; return; }
     if (!mayKeep()) return;
