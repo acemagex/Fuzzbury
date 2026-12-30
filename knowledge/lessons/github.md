@@ -1,6 +1,6 @@
 ---
 title: GitHub Lessons
-summary: What went wrong with GitHub's machines and could again, and what their minutes cost.
+summary: What went wrong with GitHub's machines and could again.
 kind: reference
 status: active
 updated: 2026-12-30
@@ -10,9 +10,8 @@ covers:
 
 # GitHub lessons
 
-- **The free minutes of the month are shared** by every workflow, the check before each merge included. A minute on a Mac counts as ten, on Windows as two, on Linux as one, and each job is rounded up. So anything for a Mac starts by hand only, and an issue that uses one gets a limit. (2026-12-30)
-- **How many are left can't be read from here:** the login may not see the bill ("404", it lacks the scope `user`). Add up the used ones instead: `gh run list --workflow <file>` gives the runs, `gh api repos/acemagex/Fuzzbury/actions/runs/<id>/jobs` each job's machine, start and end. The first two days came to about 500 counted minutes, 340 of them for the iPhone. (2026-12-30)
-- **Every job red within seconds, and no log,** can mean that GitHub started none: `gh run view <id>` tells why under ANNOTATIONS. "Account payments have failed or your spending limit needs to be increased" says nothing about the code, and only the author can clear it. Then `gh run rerun <id>`. It came after about 1,300 counted minutes of this repository in one month; what the account's others used isn't known. (2026-12-30)
+- **GitHub's machines are free for us, Macs too, only because the repository is public.** While it was private, about 120 minutes on Macs used up most of the account's month in one day, and then no job started any more. (2026-12-30)
+- **Every job red within seconds, and no log,** can mean that GitHub started none: `gh run view <id>` tells why under ANNOTATIONS. "Account payments have failed or your spending limit needs to be increased" says nothing about the code, and only the author can clear it. Then `gh run rerun <id>`. (2026-12-30)
 - **After merging, look at `main`'s own check:** `gh run list --workflow checks --branch main --limit 1`. `task.js merge` only waits for the pull request's. `main` was red after five merges, and nobody saw it until the next pull request failed. (2026-12-30)
 - **Before weighing what some code makes in memory, run it once after `collectgarbage()`.** The clean-up also gives back room that Lua keeps for calls, and the first run takes it again: 0.06 KB on Lua 5.5. On Luau, whose clean-up can't be stopped, weigh many short rounds as well: there the same code was green once and red twice. (2026-12-30)
 - **Two pull requests can each be free of conflicts with `main` and still collide with each other.** Before merging the first, try the pair: `git merge-tree --write-tree --name-only <one> <other>`. (2026-12-30)

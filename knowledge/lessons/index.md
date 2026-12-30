@@ -19,6 +19,4 @@ One line for each: the rule, why, and the date. Better still is a check that cat
 | [LÖVE](love.md) | you write a shader, a test that starts LÖVE, or anything for the iPhone app |
 | [GitHub](github.md) | you start or write a workflow, or merge several pull requests in a row |
 
-Lessons that hold for all of the author's projects are in the Workshop: `node D:/Programming/Workshop/tools/ws.js lesson find <words>`. Its command checks catch some mistakes by themselves here too, such as `git add -A`.
-
 When a subject fills up (Roblox), it gets its own page, with `covers:` naming the files it is about.

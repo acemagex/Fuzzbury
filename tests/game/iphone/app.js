@@ -3,8 +3,8 @@
 //   DEVICES="iPhone iPad" PARTS="adopt turn" node tests/game/iphone/app.js 18.5 [minutes]    on a Mac with Xcode
 //   node tests/game/iphone/app.js stand-in                                                   a rehearsal, here
 //
-// GitHub's Mac runs it, .github/workflows/iphone-app.yml, with the app of tools/iphone/build.js. A minute there is dear:
-// rehearse first. The stand-in is the real game without a phone (app-stand-in.js), so it tries this test and what
+// GitHub's Mac runs it, .github/workflows/iphone-app.yml, with the app of tools/iphone/build.js. A run takes
+// long: rehearse first. The stand-in is the real game without a phone (app-stand-in.js), so it tries this test and what
 // love2d/main.lua does on an iPhone, but nothing of Apple's.
 //
 // adopt     the first start: a name typed on our own keys, an adoption

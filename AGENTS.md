@@ -28,7 +28,7 @@ Take an issue only when the author or the delegator gave it to you, or it has th
 1. **`main` changes only through a pull request.** Never force-push, rewrite shared history or skip the commit hook.
 2. **Nothing reaches players without the author's yes:** store uploads, releases, public pages, posts.
 3. **Players stay anonymous.** Never add anything that collects a name, email, birthday, location or tracking ID. See `knowledge/design/friends-and-families.md`.
-4. **No secrets and nothing personal in git:** no keys, no paths with a user name, nothing about the author's or a friend's life. Local notes go in `local/`, which git ignores.
+4. **Everybody can read this repository, its issues and its pull requests.** So no secrets and nothing personal: no keys, no paths with a user name, nothing about the author's or a friend's life or PC. Local notes go in `local/` and `CLAUDE.local.md`, which git ignores.
 5. **Only our own art, sound and text,** or work whose licence allows it. Note the source in the pull request.
 6. **Test that it works, once.** Don't repeat a run whose code hasn't changed.
 7. **Keep the knowledge true.** When a change makes a page wrong, fix the page in the same pull request. Say how things are now, briefly, in one place.

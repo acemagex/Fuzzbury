@@ -5,7 +5,7 @@
 // 1. Knowledge pages: format, links, every page listed (tools/check-knowledge.ps1)
 // 2. Secrets in every tracked file (tools/secret-scan.ps1)
 // 3. Size limits, so that instructions and pages stay short
-// 4. Nothing personal: no path with a user name in it
+// 4. Nothing personal: no path with a user name in it, and no folder that only the author's PC has
 // 5. No LÖVE and no platform's name in what all platforms share: core/, game/ and content/ (tools/check-platforms.js)
 // 6. The tests of core/, game/ and content/, in every Lua that is here (tools/test-luas.js). GitHub has all four
 // 7. The drawings in art/: each can be drawn, with colours of the palette, and the pack shows the same (tools/test-art.js)
@@ -54,10 +54,12 @@ for (const f of files.filter((f) => f.startsWith('knowledge/') && f.endsWith('.m
   if (size(f) > max) problems.push(`${f} is ${size(f)} bytes; the limit is ${max}. Split it, or cut it down`);
 }
 
+const onlyHere = /\b[A-Z]:[\\/]Programming\b|\bws\.js\b/;
 const personal = /[A-Za-z]:[\\/]Users[\\/](?!<user>)[^\\/\s"'`]+|\/(?:home|Users)\/(?!<user>)[a-z][\w.-]+\//;
 for (const f of files.filter((f) => /\.(md|js|json|lua|html|css|yml|ps1|sh|txt|toml)$/.test(f) && f !== 'tools/check.js')) {
   fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((line, i) => {
     if (personal.test(line)) problems.push(`${f}:${i + 1} holds a path with a user name; write <user> or a relative path`);
+    if (onlyHere.test(line)) problems.push(`${f}:${i + 1} names something that only the author's PC has. It belongs in CLAUDE.local.md`);
   });
 }
 

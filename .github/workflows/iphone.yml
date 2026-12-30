@@ -5,8 +5,7 @@ name: iphone
 #   gh workflow run iphone.yml -f phones=both
 #   gh workflow run iphone.yml -f phones=newest -f parts="start homescreen"
 #
-# A minute on a Mac counts as ten of the free ones, which the checks for merging share: about 130 of them for
-# both phones. What the page did and the pictures are in the run's files.
+# About 13 minutes for both phones. What the page did and the pictures are in the run's files.
 on:
   workflow_dispatch:
     inputs:
