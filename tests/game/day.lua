@@ -223,7 +223,7 @@ local function play(with, number, screen)
   for i = 1, 40 do
     skip(25)
     pass(1.5)
-    if i % 10 == 0 then scene("by itself " .. i / 10) end
+    if i % 10 == 0 then scene("by itself " .. math.floor(i / 10)) end
   end
   for _ = 1, 30 do skip(HOUR) end
   scene("waits")
