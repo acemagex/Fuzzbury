@@ -72,7 +72,7 @@ return function(numbers, plain)
     local idle = numbers.idle
     local kind = numbers.personalities[p.personality] or numbers.personalities[numbers.personality]
     local seconds
-    if random() * 100 < idle.long_chance then
+    if plain.between(random, 1, 100) <= idle.long_chance then
       seconds = plain.between(random, idle.long_shortest, idle.long_longest)
     else
       seconds = plain.between(random, idle.shortest, idle.longest)
@@ -83,7 +83,7 @@ return function(numbers, plain)
   local function new_moment(p, random)
     local idle = numbers.idle
     local kind = numbers.personalities[p.personality] or numbers.personalities[numbers.personality]
-    if kind.loves ~= p.moment and random() * 100 < idle.loved_chance then return kind.loves end
+    if kind.loves ~= p.moment and plain.between(random, 1, 100) <= idle.loved_chance then return kind.loves end
     local at = plain.between(random, 1, #idle.moments)
     if idle.moments[at] == p.moment then at = at % #idle.moments + 1 end -- never twice in a row
     return idle.moments[at]

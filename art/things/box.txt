@@ -1,5 +1,6 @@
 # A cardboard box, for cats and other explorers.
 size 48x32
+shade oval 24,31 25,4
 letters r=rose
 part back
   poly cocoa 8,10 40,10 40,16 8,16

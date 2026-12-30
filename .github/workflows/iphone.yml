@@ -1,0 +1,55 @@
+name: iphone
+
+# The web page in the iPhone's Safari, in Apple's simulator. Started by hand only:
+#
+#   gh workflow run iphone.yml -f phones=both
+#
+# A minute on a Mac counts as ten of the free ones, which the checks for merging share: about 30 of
+# them for the oldest phone and 60 for the newest. What the page did and the pictures are in the run's files.
+on:
+  workflow_dispatch:
+    inputs:
+      phones:
+        description: Which iPhone system
+        type: choice
+        options: [both, oldest, newest]
+
+permissions:
+  contents: read
+
+concurrency: iphone
+
+jobs:
+  safari:
+    name: ${{ matrix.phone }}
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: ${{ fromJSON(inputs.phones == 'both' && '["oldest", "newest"]' || format('["{0}"]', inputs.phones || 'oldest')) }}
+    # The oldest and the newest iPhone system that GitHub has are on two different machines.
+    runs-on: ${{ matrix.phone == 'oldest' && 'macos-15' || 'xcode-27' }}
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.phone == 'oldest' && '16.4' || '27.2' }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch love.js, the commit that the engine test names
+        uses: actions/checkout@v7
+        with:
+          repository: Davidobot/love.js
+          ref: c4f04e185033a7c9fbefa9be3bec88c41a90421b
+          path: local/tools/love.js
+          sparse-checkout: src/compat
+          persist-credentials: false
+      - run: node tests/engine/web/build.js
+      - run: node tests/engine/web/iphone/measure.js ${{ matrix.phone == 'oldest' && '"iPhone 16e" 18.5' || '"iPhone 17" 27.2' }} 12
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-${{ matrix.phone }}
+          retention-days: 5
+          path: |
+            build/iphone/*.png
+            build/iphone/*.txt
+            build/iphone/*.json
+            build/iphone/*.log

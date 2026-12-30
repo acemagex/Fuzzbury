@@ -7,13 +7,14 @@ updated: 2026-12-30
 covers:
   - art/
   - tools/art.js
+  - tools/art-pack.js
 ---
 
 # Art style
 
 **A placeholder.** The author looked at it on 2026-12-30, "not sure I love it", and the game is built with it for now. So code may use these drawings, but nothing may depend on this look: sizes, colours and the number of pictures come from `art/`, never from code. Drawing more species or decor in this style waits for the final one.
 
-`node tools/art.js` makes the pictures in `build/art/`: `overview.png` shows everything, `idle.gif` how it moves. How a drawing is written is in [the drawings' own guide](../../art/README.md).
+`node tools/art.js` makes the pictures in `build/art/`: `overview.png` shows everything, `idle.gif` how it moves. How a drawing is written, and how the game gets it, is in [the drawings' own guide](../../art/README.md).
 
 **In one sentence:** soft pastel pixel art with a clear coloured outline, round shapes and lively dark eyes.
 
@@ -67,7 +68,7 @@ covers:
 
 - **One drawing for all screens,** 240x320. Every screen cuts its own window out of it: an upright phone 180x320, a wide touch display 240x160, a [pocket board](../technical/pocket-boards.md) 184x224.
 - **What matters stays in the middle 160x160.** Around it is only more of the room.
-- **The floor is a grid of 16,** and the boards show it. Things are seen from the front and a little from above, and each has a small shadow.
+- **The floor is a grid of 16,** and the boards show it. Things are seen from the front and a little from above. What stands on the floor brings its own small shadow, and so does each pet.
 - **Three or four colour families carry a room.** The first one is mint, cream and lilac, with rose as the accent.
 
 ## Letters

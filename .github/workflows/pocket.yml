@@ -1,0 +1,45 @@
+# Builds the player for pocket boards and tries it in Espressif's emulator. About 7 minutes.
+# By hand: gh workflow run pocket.yml
+name: pocket
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['pocket/**', '.github/workflows/pocket.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pocket-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pocket:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      # espressif/idf:v6.1.1
+      IMAGE: espressif/idf@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch Espressif's tools
+        run: df -h / && docker pull -q "$IMAGE" && df -h /
+      - name: Pack the drawings
+        run: node tools/art.js pack && mkdir -p build/pocket
+      - name: Build, and run in the emulator
+        run: docker run --rm -v "$PWD:/fuzzbury" -w /fuzzbury "$IMAGE" bash pocket/build.sh
+      - name: Make pictures of what the screens would show
+        run: for b in 1.8 1.75; do node pocket/picture.js build/pocket/$b.log build/pocket/$b.png; done
+      - name: Keep what came out
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pocket
+          path: |
+            build/pocket/*.bin
+            build/pocket/*.log
+            build/pocket/*.png
+            build/pocket/sdkconfig
+            pocket/dependencies.lock
+          retention-days: 14

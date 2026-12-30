@@ -8,11 +8,12 @@ covers:
   - core/
   - tests/core/
   - tools/test-core.js
+  - tools/get-luas.sh
 ---
 
 # Architecture
 
-A proposal: the [engine](../decisions/0002-engine.md) isn't settled. Of the folders below, `core/` exists.
+A proposal: the [engine](../decisions/0002-engine.md) isn't settled. Of the folders below, `core/`, `art/` and a first `pocket/` exist.
 
 ## The one rule
 
@@ -23,8 +24,8 @@ A proposal: the [engine](../decisions/0002-engine.md) isn't settled. Of the fold
 | `core/` | the rules, in the plain Lua that 5.1, 5.5, LuaJIT and Roblox's Luau all understand |
 | `content/` | species, decor, outfits and minigames, as tables of data |
 | `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE |
-| `pocket/` | the small player for pocket boards, in C |
-| `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md) |
+| `pocket/` | [the small player](pocket-boards.md#the-player) for pocket boards, in C |
+| `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md), which `node tools/art.js pack` turns into what LÖVE and the boards load |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |
 
 ## core/
@@ -53,9 +54,9 @@ local text = core.save.write(h)
 - `random`: gives 0 up to, but not, 1. It has to start differently on each device, like `love.math.random` and unlike LuaJIT's `math.random`: the labels of pets and devices are made with it.
 - `hand`: this device's own label, made once with `core.household.new_hand(random)`. It says which device did something, and nothing about the player. It is kept beside the save, not in it, and no visitor gets to see it.
 
-**Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
+**Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, take every chance through `plain.between` (a pocket board rounds the product of a broken number, so the same chance could end differently there), make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
 
-**Tests:** `node tools/check.js` runs them, and says which Lua was missing. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
+**Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
 
 ## Saves and accounts
 

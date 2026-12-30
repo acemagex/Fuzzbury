@@ -1,5 +1,6 @@
 # A standing lamp.
 size 28x78
+shade oval 14,76 10,3
 part pole
   box cocoa 13,24 2,50
 part foot

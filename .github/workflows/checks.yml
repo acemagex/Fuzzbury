@@ -13,9 +13,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  luas:
+    # On Linux, where a minute costs half as much. The next job turns red when this one does.
+    name: core/ on Lua 5.1, Lua 5.5 and Luau
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tested: ${{ steps.test.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: ~/luas
+          key: luas-${{ runner.os }}-${{ hashFiles('tools/get-luas.sh') }}
+      - name: Build Lua 5.1 and Lua 5.5 with 32 bits, fetch Luau
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: bash tools/get-luas.sh ~/luas
+      - id: test
+        run: FUZZBURY_LUA51=~/luas/lua51 FUZZBURY_LUA55=~/luas/lua55 FUZZBURY_LUAU=~/luas/luau node tools/test-core.js lua51 lua55 luau
+
   checks:
-    # tools/task.js looks for a job of this name before it merges.
+    # tools/task.js looks for a job of this name before it merges. It runs even when the job above
+    # failed: a job that is skipped would look harmless to GitHub.
     name: checks
+    needs: luas
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -31,3 +54,5 @@ jobs:
           Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'love')
           "FUZZBURY_LOVE=$(Join-Path $env:RUNNER_TEMP 'love/love-11.5-win64/lovec.exe')" >> $env:GITHUB_ENV
       - run: node tools/check.js
+        env:
+          FUZZBURY_ELSEWHERE: ${{ needs.luas.outputs.tested }}

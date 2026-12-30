@@ -1,5 +1,6 @@
 # A window with a hill behind it.
 size 72x70
+place wall
 letters w=snow+
 part rail
   box cocoa 3,3 66,2.4 r=1
