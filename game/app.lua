@@ -178,7 +178,7 @@ return function(world)
     local kinds, all = {}, core.numbers.personalities
     for each in pairs(all) do kinds[#kinds + 1] = each end
     table.sort(kinds)
-    local personality = kinds[1 + math.floor(world.random() * #kinds)]
+    local personality = kinds[core.plain.between(world.random, 1, #kinds)]
     app.pet = core.household.adopt(app.household,
       { species = species, coat = coat, personality = personality, name = name }, world.now(), world.random)
     app.show(species, coat, core.pet.age(app.pet))

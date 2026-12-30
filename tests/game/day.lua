@@ -7,7 +7,7 @@
 --   paint(art)            what draws
 --   draw(app, paint)      called for every single picture
 --   tell(text)            what else happened: a sound, a line of the log, a file written
---   scene(screen, name, app, paint)   the end of a scene, a good moment for a photo
+--   scene(screen, name, app, paint, w, h)   the end of a scene, a good moment for a photo of w x h
 --
 -- tests/game/run.lua plays it on every Lua with a stand-in for the drawing, and tests/game/pictures/ in LÖVE.
 -- When the game can do something new, it belongs in here.
@@ -43,6 +43,7 @@ local function play(with, number, screen)
   local here = {} -- the species whose drawings have arrived
   local clock, part = START, 0
   local game, app
+  local w, h = screen.w, screen.h
 
   -- The game starts, on the disk as it is.
   local function open()
@@ -101,7 +102,7 @@ local function play(with, number, screen)
   end
   local function scene(name)
     pass(0.2)
-    with.scene(screen.name, name, app, game.paint)
+    with.scene(screen.name, name, app, game.paint, w, h)
   end
   -- Nobody looks for a while.
   local function skip(seconds)
@@ -231,9 +232,11 @@ local function play(with, number, screen)
 
   start()
   scene("opened again")
-  app.resize(screen.h, screen.w)
+  w, h = screen.h, screen.w
+  app.resize(w, h)
   scene("turned")
-  app.resize(screen.w, screen.h, screen.safe)
+  w, h = screen.w, screen.h
+  app.resize(w, h, screen.safe)
 
   local age = app.looks.age
   for _ = 1, 60 do

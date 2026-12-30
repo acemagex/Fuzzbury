@@ -47,7 +47,7 @@ return function(app, name, done)
   end
   local function another()
     letters = {}
-    type_all(asked[1 + math.floor(app.world.random() * #asked)])
+    type_all(asked[app.core.plain.between(app.world.random, 1, #asked)])
   end
 
   function screen.spots()

@@ -18,7 +18,7 @@ return function(disk)
 
   function settings.set(name, value)
     if USUAL[name] == nil then error("no such setting: " .. tostring(name)) end
-    settings[name] = value
+    settings[name] = type(value) == "number" and math.floor(value) or value -- else it can be written as "2.0"
     local lines = {}
     for each in pairs(USUAL) do lines[#lines + 1] = each .. " " .. tostring(settings[each]) .. "\n" end
     table.sort(lines)

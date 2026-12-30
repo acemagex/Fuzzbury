@@ -86,7 +86,19 @@ end)
 test("a chance that a device rounds up to 1 breaks nothing", function()
   local app = start({}, function() return 1 end)
   app.resize(960, 640)
-  app.adopt("dog", "honey", "Bo")
+  local function tap(id)
+    for _, spot in ipairs(app.screen.spots()) do
+      if spot.id == id then return spot.act() end
+    end
+    error("nothing to tap called " .. id)
+  end
+  local typed
+  app.card("name", "", function(name) typed = name end)
+  tap("another")
+  tap("done")
+  same(typed, app.names[#app.names], "the last name of the list, suggested on the card")
+  tap("adopt")
+  same(app.pet.name, app.names[#app.names], "and suggested at the start")
   if not app.core.numbers.personalities[app.pet.personality] then error("a personality that doesn't exist") end
 end)
 
