@@ -256,7 +256,7 @@ function play.story(board)
 
   for _ = 1, 45 do
     if game.spot("young") then break end
-    game.live(8, 0.125, DAY / 8)
+    game.live(8, 0.125, math.floor(DAY / 8)) -- a broken number would round to even seconds with 32 bits
     game.tap("pet")
   end
   tell("grown old")
