@@ -61,6 +61,7 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 
 - Without `t.window.fullscreen = true`, Android keeps its bars on the screen, and a black strip beside the camera. With it, `love.window.getSafeArea` says what the camera covers.
 - It turns even on a phone whose turning is locked. LÖVE repaired that [after 11.5a](https://github.com/love2d/love-android/commit/3d1503f9173364d3a1e7baa9a77fa06c66454fbe).
+- An app opened within seconds of being installed can stay silent until its next start, because Android's sound service didn't know it yet and LÖVE asks only once. Seen once, on GitHub's slow machine.
 - Android's own backup is off: it would copy a device's label ([`hand`](architecture.md)) to a new phone, and then two devices count as one.
 
 **What Google Play asks for, and this app can't do yet** (read on 2026-12-30)

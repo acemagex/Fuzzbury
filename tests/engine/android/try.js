@@ -111,6 +111,9 @@ function main() {
   const permissions = shell(`dumpsys package ${app.app}`).match(/android\.permission\.\w+/g) || [];
   step('installed', { permissions });
   must(permissions.length === 0, 'Android gave the app a permission');
+  // Android's sound service hears of a new app a few seconds late. An app that starts before that is refused
+  // its sound, and LÖVE asks only once in every start.
+  sleep(10);
 
   const upright = start();
   sleep(3);
@@ -150,13 +153,14 @@ function main() {
   const again = start();
   sleep(3);
   picture('5-started-again');
-  step('started again', again);
+  step('started again', { ...again, ...tap(again) });
   must(again.kept === 4, 'the pats were lost');
+  must(result.steps['started again'].pats === 5, 'the tap after the second start did not count');
 
   // On a machine this slow the chirp can be over before the program looks whether it plays, and then it
   // says nothing. So once is enough.
-  const count = (what) => printed().filter((l) => l.includes(what)).length;
-  step('sound', { taps: count('[pat]'), heard: count('[sound] it plays') });
+  const count = (what) => heard().filter((l) => l.includes(what)).length;
+  step('sound', { taps: count('[pat]'), heard: count('[sound] it plays'), refused: count('Failed to open playback device') });
   must(result.steps.sound.heard > 0, 'no tap made a sound');
   step('pictures', { frames: printed().filter((l) => l.includes('[frames]')).map((l) => l.replace(/^.*\[frames\] /, '')) });
 }
