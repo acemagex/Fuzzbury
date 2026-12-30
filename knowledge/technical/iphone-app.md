@@ -18,7 +18,7 @@ covers:
 
 ## How it is made
 
-A Mac's minute counts as ten of GitHub's free ones, so a Mac does only what no other machine can.
+A Mac does only what no other machine can. That keeps a run short.
 
 | Step | Where | When |
 |---|---|---|
@@ -55,7 +55,7 @@ Only in the rehearsal on a PC so far: a first start without the folder `device/`
 | | iOS 18.5 | iOS 27.2 |
 |---|---|---|
 | From the start to the first picture | 1.5 to 2.4 s | 5.1 to 7.1 s |
-| Free minutes for iPhone and iPad together | 60 | 130 |
+| Minutes for iPhone and iPad together | 6 | 13 |
 
 The newest system's times come from its simulator, which is just as slow with the web page.
 

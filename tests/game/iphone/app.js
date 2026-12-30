@@ -3,8 +3,8 @@
 //   DEVICES="iPhone iPad" PARTS="adopt turn" node tests/game/iphone/app.js 18.5 [minutes]    on a Mac with Xcode
 //   node tests/game/iphone/app.js stand-in                                                   a rehearsal, here
 //
-// GitHub's Mac runs it, .github/workflows/iphone-app.yml, with the app of tools/iphone/build.js. A minute there is dear:
-// rehearse first. The stand-in is the real game without a phone (app-stand-in.js), so it tries this test and what
+// GitHub's Mac runs it, .github/workflows/iphone-app.yml, with the app of tools/iphone/build.js. A run takes
+// long: rehearse first. The stand-in is the real game without a phone (app-stand-in.js), so it tries this test and what
 // love2d/main.lua does on an iPhone, but nothing of Apple's.
 //
 // adopt     the first start: a name typed on our own keys, an adoption
@@ -418,6 +418,15 @@ async function play(what) {
   return played;
 }
 
+// Why the system says that the game ended, from its report. SIGTERM_TIMEOUT is no crash: the simulator was shut down, and
+// on a slow Mac the game was still busy with a picture.
+function whyEnded(report) {
+  try {
+    const { captureTime, exception = {}, termination = {} } = JSON.parse(report.slice(report.indexOf('\n') + 1));
+    return [captureTime, exception.type, exception.signal, termination.indicator].filter(Boolean).join(', ');
+  } catch (e) { return 'a report that reads differently: ' + e.message; }
+}
+
 (async () => {
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
@@ -432,7 +441,7 @@ async function play(what) {
   for (const f of !rehearsal && fs.existsSync(crashes) ? fs.readdirSync(crashes) : []) {
     if (!/^Fuzzbury.*\.ips$/.test(f)) continue;
     fs.copyFileSync(path.join(crashes, f), path.join(folder, f));
-    say('it crashed, or was ended by the system:', f);
+    say('it crashed, or was ended by the system:', f, whyEnded(fs.readFileSync(path.join(crashes, f), 'utf8')));
   }
   say(problems.length ? `${problems.length} problem(s)` : 'everything went well');
   fs.writeFileSync(path.join(folder, 'result.txt'), written.join('\n') + '\n');

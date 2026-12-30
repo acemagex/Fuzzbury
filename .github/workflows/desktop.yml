@@ -4,7 +4,7 @@ name: desktop
 #
 #   gh workflow run desktop.yml -f what=pi              the line for the Raspberry Pi, on its system of today
 #   gh workflow run desktop.yml -f what=pi-before       the same on the system before that, and on computers without a desktop
-#   gh workflow run desktop.yml -f what=mac             the app for the Mac. A minute there counts ten times
+#   gh workflow run desktop.yml -f what=mac             the app for the Mac
 #
 # Pictures, notes and what was made are the run's artifact. Nothing is published.
 # The build for Windows is made and tried on a PC: node tools/desktop.js windows, then tests/game/windows.ps1.
