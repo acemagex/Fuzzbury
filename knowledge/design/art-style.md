@@ -1,9 +1,9 @@
 ---
 title: Art Style
-summary: Proposal for how everything in Fuzzbury is drawn, with the palette, pets, ages, rooms and movement.
+summary: The placeholder look of Fuzzbury, with its palette, pets, ages, rooms and movement. The final one is still open.
 kind: spec
 status: draft
-updated: 2026-12-29
+updated: 2026-12-30
 covers:
   - art/
   - tools/art.js
@@ -11,7 +11,9 @@ covers:
 
 # Art style
 
-A proposal until the author says yes to the pictures. `node tools/art.js` makes them in `build/art/`: `overview.png` shows everything, `idle.gif` how it moves. How a drawing is written is in [the drawings' own guide](../../art/README.md).
+**A placeholder.** The author looked at it on 2026-12-30, "not sure I love it", and the game is built with it for now. So code may use these drawings, but nothing may depend on this look: sizes, colours and the number of pictures come from `art/`, never from code. Drawing more species or decor in this style waits for the final one.
+
+`node tools/art.js` makes the pictures in `build/art/`: `overview.png` shows everything, `idle.gif` how it moves. How a drawing is written is in [the drawings' own guide](../../art/README.md).
 
 **In one sentence:** soft pastel pixel art with a clear coloured outline, round shapes and lively dark eyes.
 

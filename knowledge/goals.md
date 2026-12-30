@@ -3,7 +3,7 @@ title: Goals and Decisions
 summary: What the author wants Fuzzbury to be, and everything they have decided. Only the author changes it.
 kind: spec
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Goals and decisions
@@ -33,3 +33,7 @@ It grows out of Leia, a small pixel pet the author loved. That game stays as it 
 - **Merging:** the delegator merges finished work once the checks are green, with a separate review for risky changes, and tells the author after. Anything that reaches players needs the author's yes.
 - **The repository is private.**
 - **Not yet:** the weekly reserve runs.
+
+## Decided on 2026-12-30
+
+- **The first art style is a placeholder.** "Not sure I love it. Use it as placeholder for now, and just solve all the technical details instead." See [Art style](design/art-style.md).
