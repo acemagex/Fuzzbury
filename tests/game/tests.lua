@@ -1503,6 +1503,21 @@ return function(t)
     check("settings")
   end)
 
+  test("a pet of a species that only a newer game knows: the home opens, and it can be cared for", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    game.app.household.pets[game.app.pet.id].species = "unicorn"
+    game.tap("feed")
+    local old = start({ disk = disk, clock = game.clock + 9 * HOUR })
+    yes(old.has_said("[home] fine"), "it opens: " .. tostring(old.has_said("[home]")))
+    old.draw()
+    for _, what in ipairs({ "pet", "feed", "play", "nap", "wash" }) do
+      old.tap(what)
+      old.pass(5, 100)
+    end
+    same(start({ disk = disk, clock = old.clock }).app.pet.species, "unicorn", "the species, for the newer game")
+  end)
+
   test("a species that is still on its way", function()
     local missing = {}
     local game = start({ missing = missing })

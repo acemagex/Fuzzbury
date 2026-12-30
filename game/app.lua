@@ -83,14 +83,17 @@ return function(platform)
   -- Shows a moment and plays its sound.
   function app.perform(name, unasked)
     local moment = app.actor.play(name, unasked)
-    if not moment or not moment.sound then return end
-    world.sound.play(moment.sound == "voice" and "voice-" .. app.looks.species or moment.sound, MOMENT_PITCH[app.looks.age] or 1)
+    local sound = moment and moment.sound
+    if sound == "voice" then sound = app.voice end
+    if sound then world.sound.play(sound, MOMENT_PITCH[app.looks.age] or 1) end
   end
 
   -- What the pet on the screen looks like; during an adoption it isn't in the home yet.
   function app.show(species, coat, age)
     app.looks = { species = species, coat = coat, age = age }
-    app.actor.wear(app.art.species(species, age), world.load("content.species." .. species).gait)
+    local about = world.load("content.species." .. species) -- nil for one that only a newer game knows
+    app.voice = about and "voice-" .. species
+    app.actor.wear(app.art.species(species, age), about and about.gait)
     app.fresh = true
   end
 

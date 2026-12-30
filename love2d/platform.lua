@@ -7,14 +7,18 @@ return function(say, ahead, arrived)
   local on_the_web, on_ios = love.system.getOS() == "Web", love.system.getOS() == "iOS"
   local parts = require("love2d.parts")(say, arrived)
 
-  -- Asks for a file that isn't there. Only species come later.
-  local function soon(name)
+  local function there(name)
     local path = string.gsub(name, "%.", "/")
-    if love.filesystem.getInfo(path .. ".lua") or love.filesystem.getInfo(path .. "/init.lua") then return true end
-    local part = string.match(path, "^art/(species/.+)")
-    if part then parts.want(part) end
+    return love.filesystem.getInfo(path .. ".lua") or love.filesystem.getInfo(path .. "/init.lua")
   end
-  local function load(name) return soon(name) and require(name) or nil end
+  local function soon(name)
+    local species = string.match(name, "^art%.species%.(.+)$") -- nothing else comes later
+    if species and not there(name) then parts.want("species/" .. species) end
+  end
+  local function load(name)
+    if there(name) then return require(name) end
+    soon(name)
+  end
 
   local disk = {
     read = function(name) return love.filesystem.getInfo(name, "file") and love.filesystem.read(name) or nil end,

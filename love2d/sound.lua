@@ -28,7 +28,7 @@ return function(load, clock, say)
     if volumes.effects == 0 or #recipe == 0 then return end
     local one = source(recipe)
     one:stop()
-    one:setPitch(pitch or 1)
+    one:setPitch(pitch)
     one:setVolume(strength(volumes.effects))
     one:play()
     asked[name] = one
