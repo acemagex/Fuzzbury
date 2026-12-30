@@ -73,7 +73,7 @@ A board tells the game its size, how many of its pixels 9 mm are, and the radius
 
 The 9 mm are calculated from the screens' sizes. The radius of the 1.8, 4.9 mm, is measured in the picture with the sizes on [Waveshare's page](https://www.waveshare.com/esp32-s3-touch-amoled-1.8.htm).
 
-**Another way to the needs:** all four buttons on the home, in two rows. That saves a tap, but covers a third of the room.
+**Another way to the needs:** all four buttons on the home, in two rows. That saves a tap but covers a third of the room.
 
 ## Where homes are kept
 
@@ -123,7 +123,7 @@ The drivers of the real parts take a little more. Lua needs 5 KB of stack; the p
 | choosing a name | 6 to 7 ms | 7 to 8 ms |
 | sending it to the screen comes on top | 17 ms | 22 ms |
 
-So about 28 pictures a second are possible on the 1.8 and 24 on the 1.75. One in which Lua tidies up takes up to 40% more.
+So the 1.8 can show about 28 pictures a second and the 1.75 about 24. One where Lua tidies up takes up to 40% more.
 
 **How it is calculated:** an emulator counts the processor's steps and what the chip's caches would miss (`pocket/trial/look.sh` in commit `79674c4`). Others measured [1.4 cycles](https://github.com/samoylenkodmitry/Cranpose/pull/1797) for a step; the 39 to 84 MB/s from the memory outside are only from a web search. If a step took twice as long, the home would need 29 ms.
 

@@ -34,11 +34,11 @@ function install(program, flash) {
 }
 
 // An emulated board that is switched on. `log` gets all that it says.
-function switchOn(flash, log, more = ['-monitor', 'none']) {
+function switchOn(flash, log) {
   const lines = [], waiting = [];
   const child = spawn(process.env.QEMU, ['-M', 'esp32s3', '-m', '8M', '-global', 'driver=ssi_psram,property=is_octal,value=true',
     '-global', 'driver=timer.esp32s3.timg,property=wdt_disable,value=true',
-    '-drive', `file=${flash},if=mtd,format=raw`, '-display', 'none', '-serial', 'stdio', ...more]);
+    '-drive', `file=${flash},if=mtd,format=raw`, '-display', 'none', '-monitor', 'none', '-serial', 'stdio']);
   const board = { off: false };
   const over = new Promise((r) => {
     child.on('close', () => { board.off = true; r(); });
@@ -229,9 +229,7 @@ async function player(name, say) {
   }
 }
 
-module.exports = { install, switchOn, OUT };
-
-if (require.main === module) (async () => {
+(async () => {
   const names = process.argv.slice(2);
   if (!names.length || !process.env.QEMU) throw new Error('node pocket/try.js <board> ..., with QEMU');
   const { problems, stories } = testLuas(['lua55']);
