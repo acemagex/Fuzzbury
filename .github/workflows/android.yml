@@ -1,0 +1,74 @@
+name: android
+
+# Turns a folder with a LÖVE program into an Android app for testing, and tries it in Android's emulator
+# if the folder brings an android/try.js. Started by hand, because it takes minutes from the checks:
+#
+#   gh workflow run android.yml -f folder=tests/engine
+#
+# The app, the pictures and the device's log are the run's artifact. Nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: The folder with main.lua and conf.lua
+        default: tests/engine
+      api:
+        description: The emulator's Android, as an API level (30 is Android 11, 36 is Android 16)
+        default: '36'
+  push: # only while this is being made: a workflow that isn't on main can't be started by hand
+    branches: ['task/28-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FOLDER: ${{ inputs.folder || 'tests/engine' }}
+      IMAGE: system-images;android-${{ inputs.api || '36' }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Make the app
+        env:
+          LOOK: 1
+        run: node tools/android/build.js "$FOLDER"
+
+      # The images of "google_apis" from Android 11 on translate ARM code, so the app that is tried here
+      # is the very one a phone gets.
+      - name: Start Android's emulator
+        if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
+        timeout-minutes: 8
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          time "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null > sdk.log || { tail -20 sdk.log; exit 1; }
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swiftshader -memory 3072 > emulator.log 2>&1 &
+          time timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -40 emulator.log; exit 1; }
+
+      - name: Try the app
+        if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
+        timeout-minutes: 8
+        run: node "$FOLDER/android/try.js"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android
+          path: build/android/
+          if-no-files-found: ignore
+          retention-days: 14

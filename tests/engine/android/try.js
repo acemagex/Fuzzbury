@@ -1,0 +1,146 @@
+// Tries the engine test as an Android app: installs it, starts it, taps the pet, turns the device, leaves
+// and comes back, ends it and starts it again. Each step has to show in what the program prints, and
+// leaves a picture.
+//
+//   node tests/engine/android/try.js      after tools/android/build.js, with one emulator running
+//
+// Pictures, the device's log and result.json go into build/android/ beside the app.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const out = path.join(__dirname, '..', '..', '..', 'build', 'android');
+const app = JSON.parse(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
+const START = `${app.app}/org.love2d.android.GameActivity`;
+const PATIENCE = 90; // seconds; the emulator translates the app's ARM code and draws without a graphics chip
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
+const shell = (line) => adb('shell', line);
+const sleep = (seconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+const result = { app, device: {}, steps: {} };
+
+function step(name, facts) {
+  result.steps[name] = facts;
+  console.log(name, JSON.stringify(facts));
+}
+
+function picture(name) {
+  fs.writeFileSync(path.join(out, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
+}
+
+// Everything the program has printed since `mark`; print() lands in Android's log.
+const printed = (mark = 0) => adb('logcat', '-d', '-s', 'SDL/APP:V').split('\n').filter((l) => l.includes('[LOVE]')).slice(mark);
+
+function waitFor(what, mark) {
+  const until = Date.now() + PATIENCE * 1000;
+  for (;;) {
+    for (const line of printed(mark)) {
+      const found = line.match(what);
+      if (found) return found;
+    }
+    if (Date.now() > until) throw new Error(`${what} never came. The program printed:\n${printed().join('\n') || '(nothing)'}`);
+    sleep(0.3);
+  }
+}
+
+function start() {
+  const mark = printed().length;
+  shell(`am start -W -n ${START}`);
+  const [, kept, w, h] = waitFor(/\[ready\] (\d+) pats kept, (\d+)x(\d+)/, mark);
+  return { kept: +kept, w: +w, h: +h };
+}
+
+// The pet's middle, reckoned as in main.lua's layout().
+function tap({ w, h }) {
+  const mark = printed().length;
+  const scale = Math.max(1, Math.floor(Math.min(w, h) / 80));
+  const ground = Math.floor(Math.ceil(h / scale) * 0.72);
+  shell(`input tap ${Math.floor(w / 2)} ${Math.floor((ground - 6.5) * scale)}`);
+  const [, pats, by] = waitFor(/\[pat\] (\d+) by (\w+)/, mark);
+  waitFor(/\[save\] (\d+)/, mark);
+  waitFor(/\[sound\] it plays/, mark);
+  return { pats: +pats, by };
+}
+
+function must(right, what) {
+  if (!right) throw new Error(what);
+}
+
+function main() {
+  const property = (name) => shell(`getprop ${name}`);
+  result.device = {
+    android: property('ro.build.version.release'),
+    api: +property('ro.build.version.sdk'),
+    processors: property('ro.product.cpu.abilist'),
+    screen: shell('wm size').replace(/^.*: /s, ''),
+  };
+  console.log(result.device);
+  shell('settings put global hide_error_dialogs 1'); // a slow machine's own complaints would cover the pictures
+  shell('settings put system accelerometer_rotation 1');
+  adb('logcat', '-G', '16M');
+  adb('logcat', '-c');
+
+  adb('install', path.join(out, 'app.apk'));
+  const permissions = shell(`dumpsys package ${app.app}`).match(/android\.permission\.\w+/g) || [];
+  step('installed', { permissions });
+  must(permissions.length === 0, 'Android gave the app a permission');
+
+  const upright = start();
+  sleep(3);
+  picture('1-started');
+  step('started', upright);
+  must(upright.kept === 0 && upright.h > upright.w, 'the first start is not upright with 0 pats');
+
+  const first = tap(upright);
+  picture('2-tapped');
+  step('tapped', first);
+  must(first.pats === 1 && first.by === 'touch', 'the first tap did not count once');
+  sleep(1);
+  must(tap(upright).pats === 2, 'the second tap did not count once');
+
+  const beforeTurn = printed().length;
+  adb('emu', 'rotate');
+  const [, w, h] = waitFor(/\[size\] (\d+)x(\d+)/, beforeTurn).map(Number);
+  sleep(3);
+  picture('3-turned');
+  step('turned', { w, h, ...tap({ w, h }) });
+  must(w > h && result.steps.turned.pats === 3, 'it did not turn, or the tap after it did not count');
+
+  const beforeLeaving = printed().length;
+  shell('input keyevent HOME');
+  sleep(5);
+  picture('4-left');
+  shell(`am start -W -n ${START}`);
+  sleep(3);
+  const back = tap({ w, h });
+  step('left and came back', { ...back, startedAnew: printed(beforeLeaving).some((l) => l.includes('[ready]')) });
+  must(back.pats === 4, 'it did not come back as it was');
+
+  shell(`am force-stop ${app.app}`);
+  must(!shell(`pidof ${app.app} || true`), 'it did not end');
+  sleep(1);
+  const again = start();
+  sleep(3);
+  picture('5-started-again');
+  step('started again', again);
+  must(again.kept === 4, 'the pats were lost');
+
+  sleep(12); // main.lua tells about its pictures every 10 seconds
+  const frames = printed().filter((l) => l.includes('[frames]')).map((l) => l.replace(/^.*\[frames\] /, ''));
+  step('pictures a second', { frames });
+}
+
+let problem = null;
+try { main(); } catch (e) { problem = e; }
+try {
+  const log = adb('logcat', '-d');
+  fs.writeFileSync(path.join(out, 'device.log'), log + '\n');
+  result.errors = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|\[LOVE\].*(Error|failed)/.test(l) );
+  if (!problem && result.errors.length) problem = new Error('errors in the log:\n' + result.errors.join('\n'));
+  if (problem) picture('problem');
+} catch (e) { problem = problem || e; }
+result.passed = !problem;
+fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify(result, null, 2) + '\n');
+console.log(problem ? 'FAILED' : 'passed');
+if (problem) { console.error(problem); process.exitCode = 1; }
