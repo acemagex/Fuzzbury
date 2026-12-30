@@ -5,8 +5,7 @@ name: iphone
 #   gh workflow run iphone.yml -f phones=both
 #   gh workflow run iphone.yml -f phones=newest -f parts="start homescreen"
 #
-# A minute on a Mac counts as ten of the free ones, which the checks for merging share: about 130 of them for
-# both phones. What the page did and the pictures are in the run's files.
+# About 13 minutes for both phones. What the page did and the pictures are in the run's files.
 on:
   workflow_dispatch:
     inputs:
@@ -32,7 +31,7 @@ jobs:
         phone: ${{ fromJSON(inputs.phones == 'both' && '["oldest", "newest"]' || format('["{0}"]', inputs.phones || 'oldest')) }}
     # The oldest and the newest iPhone system that GitHub has are on two different machines.
     runs-on: ${{ matrix.phone == 'oldest' && 'macos-15' || 'xcode-27' }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.phone == 'oldest' && '16.4' || '27.2' }}.app/Contents/Developer
     steps:
@@ -46,7 +45,7 @@ jobs:
           sparse-checkout: src/compat
           persist-credentials: false
       - run: node tools/art.js pack && node tools/game.js web
-      - run: node tests/game/iphone/measure.js ${{ matrix.phone == 'oldest' && '"iPhone 16e" 18.5' || '"iPhone 17" 27.2' }} 12 $PARTS
+      - run: node tests/game/iphone/measure.js ${{ matrix.phone == 'oldest' && '"iPhone 16e" 18.5' || '"iPhone 17" 27.2' }} 25 $PARTS
         env:
           PARTS: ${{ inputs.parts }}
       - if: always()

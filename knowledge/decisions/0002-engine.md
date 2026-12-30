@@ -38,7 +38,7 @@ covers:
 
 ## What the test showed
 
-The program is `tests/engine/`, the same for every device. The runs for Windows and Edge were on 2026-12-29, on the author's PC (Ryzen 7 9700X, RTX 3060). Edge ran again on 2026-12-30, with the repairs that the iPhone needed: everything passed, and the start took as long as before.
+The program is `tests/engine/`, the same for every device. The runs for Windows and Edge were on 2026-12-29, on a Windows PC (Ryzen 7 9700X, RTX 3060). Edge ran again on 2026-12-30, with the repairs that the iPhone needed: everything passed, and the start took as long as before.
 
 **How busy the PC was:** in the first round nobody noted it. In the second, beside other projects' work, the processor was at 31 to 46 % on average and 82 % at most. Every start time came out the same within 0.1 seconds. The screen sizes and the build with threads had only the first round.
 

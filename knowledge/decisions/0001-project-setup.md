@@ -3,7 +3,7 @@ title: 0001 Project Setup
 summary: A lean version of the setup the author's other projects use, and what was left out.
 kind: decision
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 0001 Project setup
@@ -14,8 +14,10 @@ updated: 2026-12-29
 
 **Left out for now:** the weekly reserve, the ideas and proposals lists, and a change log (git has it). Add one when it is missed.
 
-**Shared with the author's other projects:** their wishes, general lessons, command checks and turns on the PC live in the Workshop (`D:/Programming/Workshop`). Fuzzbury keeps no copies, except the few lessons in [Core](../lessons/core.md) that no check catches.
+**What is only about one PC,** such as taking turns on it with the author's other projects, stands in `CLAUDE.local.md`, which git ignores. `tools/check.js` turns red when a page names such a folder.
 
-**GitHub can't enforce the rule for `main`** in a private repository on a free plan. The commit hook and `tools/task.js merge`, which waits for a green check of the exact commit, do it instead.
+**Public since 2026-12-30.** Before that, every version of every file, all issues with their edits, and the logs of all runs were searched for secrets and personal things.
 
-**Think again** when a second person joins, or the repository goes public: then turn on GitHub's own branch protection, and read every page for what shouldn't be public.
+**GitHub enforces the rule for `main`:** only a pull request with a green `checks` job gets in, the author's too, and nobody can force-push or delete it. It also refuses a push that holds a known kind of key. The commit hook and `tools/task.js merge` look before that.
+
+**Think again** when a second person joins.

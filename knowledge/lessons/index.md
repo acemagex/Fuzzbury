@@ -20,6 +20,4 @@ One line for each: the rule, why, and the date. Better still is a check that cat
 | [Pocket boards](pocket-boards.md) | you work on `pocket/`, or take a newer version of one of Espressif's libraries |
 | [GitHub](github.md) | you start or write a workflow, or merge several pull requests in a row |
 
-Lessons that hold for all of the author's projects are in the Workshop: `node D:/Programming/Workshop/tools/ws.js lesson find <words>`. Its command checks catch some mistakes by themselves here too, such as `git add -A`.
-
 When a subject fills up (Roblox), it gets its own page, with `covers:` naming the files it is about.
