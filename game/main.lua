@@ -8,6 +8,7 @@ local options = {}
 local app, paint, sound, parts
 local elapsed, drawn_tick = 0, -1
 local on_the_web = love.system.getOS() == "Web"
+local on_android = love.system.getOS() == "Android"
 
 local function say(format, ...) print(string.format(format, ...)) end
 
@@ -28,9 +29,16 @@ local function seed()
   for _ = 1, 8 do love.math.random() end
 end
 
-local function resize()
+-- LÖVE tells of a new size, but not of a phone that is turned upside down: then only the camera changes sides.
+-- So this also looks once a second.
+local fitted
+local function fit()
   local w, h = love.graphics.getDimensions()
   local x, y, safe_w, safe_h = love.window.getSafeArea()
+  local now = string.format("%dx%d, free %dx%d at %d,%d", w, h, safe_w, safe_h, x, y)
+  if now == fitted then return end
+  fitted = now
+  say("[view] %s", now)
   app.resize(w, h, { x = x, y = y, w = safe_w, h = safe_h })
 end
 
@@ -41,6 +49,11 @@ function love.load(args)
   if options.size then
     local w, h = string.match(options.size, "^(%d+)x(%d+)$")
     love.window.updateMode(tonumber(w), tonumber(h))
+  elseif not on_the_web then
+    -- On a small screen, such as a Raspberry Pi's of 800x480, the window would reach over the edge.
+    local w, h, about = love.window.getMode()
+    local screen_w, screen_h = love.window.getDesktopDimensions(about.display)
+    if w > screen_w or h > screen_h then love.window.maximize() end
   end
   if options.mute then love.audio.setVolume(0) end
 
@@ -73,10 +86,11 @@ function love.load(args)
     art = art,
     say = say,
   })
-  resize()
+  fit()
 end
 
 function love.update(dt)
+  if math.floor(elapsed + dt) > math.floor(elapsed) then fit() end
   elapsed = elapsed + dt
   parts.update(dt)
   app.update(math.min(dt, 0.25))
@@ -98,9 +112,12 @@ function love.mousereleased(x, y, button) if button == 1 then app.release(x, y) 
 function love.textinput(text) app.text(text) end
 function love.keypressed(key, _, again)
   if key == "f11" then love.window.setFullscreen(not love.window.getFullscreen())
-  elseif not again or key == "backspace" then app.key(key) end
+  elseif not again or key == "backspace" then
+    -- Android's back button comes as "escape". With nothing left to close it leaves the game, as in other apps.
+    if not app.key(key) and key == "escape" and on_android then love.window.minimize() end
+  end
 end
-function love.resize() resize() end
+function love.resize() fit() end
 function love.focus(here) if here then app.back_in_front() end end
 function love.visible(here)
   if here then sound.wake() else sound.rest() end

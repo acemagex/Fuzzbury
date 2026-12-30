@@ -364,7 +364,7 @@ const parts = {
     await wait(2000);
     const lines = await enough();
     // Neither what the game prints, nor the test's own line to its host, which a reload cuts off.
-    const own = lines.filter((l) => !/: \[(language|home|want|part|ready|deed|save|sound|music)\b|\/(report|orders)\?/.test(l));
+    const own = lines.filter((l) => !/^(?!error|warning)[^:]*: \[[a-z ]+\]|\/(report|orders)\?/.test(l));
     say(`console: ${lines.length} lines, the start of the game is`, /\[ready\]/.test(lines.join()) ? 'among them' : 'NOT SEEN', ', the provoked complaint is', /INVALID_ENUM/.test(lines.join()) ? 'among them' : 'NOT SEEN',
       '| not printed by the game:', own.map((l) => '\n          ' + l).join('') || 'none');
   },

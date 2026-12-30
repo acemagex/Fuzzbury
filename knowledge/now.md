@@ -9,11 +9,11 @@ status: stable
 
 **The technical side,** as the author asked on 2026-12-30. The [art style](design/art-style.md) is a placeholder until then.
 
-**There is a [first game](technical/game.md):** one home, one pet, all rules of `core/`. It runs on Windows and as a web page. Now it goes to the other devices:
+**There is a [first game](technical/game.md):** one home, one pet, all rules of `core/`. It runs
 
-- [Android](https://github.com/acemagex/Fuzzbury/issues/45), so far only in the emulator
-- [the iPhone's Safari](https://github.com/acemagex/Fuzzbury/issues/46), so far only in Apple's simulator
-- [Windows, Raspberry Pi and Mac](https://github.com/acemagex/Fuzzbury/issues/47), ready to start
+- on [Windows, Raspberry Pi and Mac](technical/desktop.md), ready to start; the last two only on GitHub's machines so far
+- as a [web page](technical/web-page.md), also in the iPhone's Safari, there only in Apple's simulator so far
+- as an [Android app](technical/platforms.md#android), only in the emulator so far
 
 **Drafts that wait for a decision:** [accounts](decisions/0003-account-server.md) and [Roblox](technical/roblox.md). The [pocket boards](technical/pocket-boards.md) have a first pet, so far only in their emulator.
 

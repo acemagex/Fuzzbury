@@ -8,6 +8,9 @@
 --   sound              play(name, voice, pitch), volume(kind, 0 to 1); see sound.lua
 --   art                the packed drawings, see pack.lua
 --   say(format, ...)   one line for a log; the web page and the tests listen to it
+--
+-- "[spots] home feed=72,1100 play=192,1100 ..." says where a finger finds what is on the screen, in real pixels.
+-- With it a test can touch the finished program from outside, whatever the screen's size.
 
 local MOMENT_PITCH = { baby = 1.35, adult = 1, elder = 0.85 }
 local LOUDEST = 5
@@ -25,6 +28,7 @@ return function(world)
   app.moments = world.load("content.moments")
   app.names = world.load("content.names")
   local layout = world.load("game.layout")
+  local spots_said = false
   local saving = world.load("game.saving")(core, world.disk, world.random)
 
   -- Species: whatever lies in content/species/.
@@ -58,7 +62,7 @@ return function(world)
     app.touch.focus = nil
     app.screen = world.load("game.screens." .. name)(app, ...)
     app.screen.name = name
-    app.fresh = true
+    app.fresh, spots_said = true, false
     return app.screen
   end
 
@@ -70,7 +74,7 @@ return function(world)
   function app.close_card()
     app.touch.cancel()
     app.screen = app.screen.below
-    app.fresh = true
+    app.fresh, spots_said = true, false
   end
 
   -- A line of news on the screen, for some seconds.
@@ -211,7 +215,17 @@ return function(world)
 
   function app.resize(width, height, safe)
     app.view = layout(app.art.room(app.home.room), width, height, safe)
-    app.fresh = true
+    app.fresh, spots_said = true, false
+  end
+
+  local function say_spots()
+    local view, list = app.view, {}
+    for i, spot in ipairs(app.screen.spots()) do
+      local x, y = view.left + (spot.x + spot.w / 2) * view.scale, view.top + (spot.y + spot.h / 2) * view.scale
+      list[i] = string.format("%s=%d,%d", (string.gsub(spot.id, " ", "_")), math.floor(x), math.floor(y))
+    end
+    world.say("[spots] %s %s", app.screen.name, table.concat(list, " "))
+    spots_said = true
   end
 
   function app.update(dt)
@@ -237,6 +251,7 @@ return function(world)
       if screen.update then screen.update(dt) end
       screen = screen.below
     end
+    if not spots_said then say_spots() end
   end
 
   local function art_pixels(x, y)
@@ -252,14 +267,14 @@ return function(world)
     app.touch.release(art_pixels(x, y))
   end
 
+  -- Gives true when the key did something.
   function app.key(key)
     app.fresh = true
-    if app.screen.key and app.screen.key(key) then return end
-    if key == "escape" or key == "acback" then
-      if app.screen.below then app.close_card() end
-    else
-      app.touch.key(key)
-    end
+    if app.screen.key and app.screen.key(key) then return true end
+    if key ~= "escape" then return app.touch.key(key) end
+    if not app.screen.below then return false end
+    app.close_card()
+    return true
   end
 
   function app.text(text)

@@ -61,7 +61,7 @@ After the standard for devices without a keyboard, [RFC 8628](https://www.rfc-ed
 | The player has | What happens |
 |---|---|
 | the home key (30 letters, or its picture) | everything is back |
-| a new phone with the same Google or Apple account | the phone's own backup can bring back the save and the home key; we never see it. [Android](https://developer.android.com/identity/data/autobackup) does it by itself; [Apple](https://support.apple.com/guide/security/secure-keychain-syncing-sec0a319b35f/web) carries the key if we mark it for that. Not tried. |
+| a new phone with the same Google or Apple account | the phone's own backup can bring back the save and the home key; we never see it. [Android](platforms.md#backups) does it by itself, tried in its emulator; [Apple](https://support.apple.com/guide/security/secure-keychain-syncing-sec0a319b35f/web) carries the key if we mark it for that, not tried. |
 | the game on Steam | [Steam Cloud](https://partner.steamgames.com/doc/features/cloud) can carry the home key. Not tried. |
 | none of these | **the pets are gone.** Nobody can tell the owner from a thief, so nobody can help. |
 

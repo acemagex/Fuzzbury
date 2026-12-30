@@ -1,18 +1,14 @@
 name: android
 
-# Turns a folder with a LÖVE program into an Android app for testing, and tries it in Android's emulator
-# if the folder brings an android/try.js. That takes about 4 of the minutes that the checks for merging
-# need too, for each Android, so it is started by hand:
+# Turns the game into an Android app for testing, and tries it in Android's emulator. That takes some of the
+# minutes that the checks for merging need too, for each Android, so it is started by hand:
 #
-#   gh workflow run android.yml -f folder=tests/engine
+#   gh workflow run android.yml
 #
 # The app, the pictures and the device's log are the run's artifact. Nothing is published.
 on:
   workflow_dispatch:
     inputs:
-      folder:
-        description: The folder with main.lua and conf.lua
-        default: tests/engine
       api:
         description: "The Androids to try it on, as API levels: 36 is Android 16, 30 is Android 11; '36, 30' tries both"
         default: '36'
@@ -28,24 +24,25 @@ jobs:
   app:
     name: app
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(format('[{0}]', inputs.api)) }}
     env:
-      FOLDER: ${{ inputs.folder }}
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
     steps:
       - uses: actions/checkout@v7
 
+      - name: Put the game together
+        run: node tools/art.js pack && node tools/game.js build
+
       - name: Make the app
-        run: node tools/android/build.js "$FOLDER"
+        run: node tools/android/build.js build/game
 
       # The images of "google_apis" from Android 11 on translate ARM code, so the app that is tried here
       # is the very one a phone gets.
       - name: Start Android's emulator
-        if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
         timeout-minutes: 8
         env:
           ANDROID_AVD_HOME: ${{ runner.temp }}/avd # by themselves avdmanager and emulator look in different places
@@ -91,9 +88,8 @@ jobs:
           echo "calm after $SECONDS seconds, the last answer took $took ms"
 
       - name: Try the app
-        if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
-        timeout-minutes: 6
-        run: node "$FOLDER/android/try.js"
+        timeout-minutes: 12
+        run: node tests/game/android.js
 
       - uses: actions/upload-artifact@v7
         if: always()

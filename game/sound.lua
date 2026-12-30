@@ -37,7 +37,12 @@ return function(synth, sounds, music, clock, say)
     if kind ~= "music" then return end
     if tune then
       tune:setVolume(strength(volume))
-      if volume == 0 then tune:pause() elseif not tune:isPlaying() then tune:play() end
+      if volume == 0 then
+        tune:pause()
+      elseif not tune:isPlaying() then
+        tune:play()
+        asked.radio = tune
+      end
     end
   end
 
@@ -61,9 +66,12 @@ return function(synth, sounds, music, clock, say)
       end
     end
     for name, one in pairs(asked) do -- whether it really plays, for the tests
-      if one:tell() > 0 or not one:isPlaying() then
+      if one:tell() > 0 then
         asked[name] = nil
         say("[sound] %s", name)
+      elseif not one:isPlaying() then -- no speaker, or the game was too busy to see it play
+        asked[name] = nil
+        say("[no sound] %s", name)
       end
     end
   end

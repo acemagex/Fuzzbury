@@ -60,7 +60,7 @@ A deed was heard at most 0.2 seconds after the finger left.
 
 - **It has its own saves.** It starts without a pet, even if one lives in Safari; not even a cookie came along. The other way round it's the same. So a guest's pet can only move there with a [home key](accounts.md).
 - **Its saves are safer.** Asked to keep them for good it says yes, and Safari says no. Apple also [spares it](https://webkit.org/tracking-prevention/) from deleting them after seven days without a visit.
-- **Its icon** is only the letter F, until we have one.
+- **Its icon** is only the letter F: the page doesn't name [ours](desktop.md) yet.
 
 **What only Safari showed,** repaired in `web/page.html`: a sleeping page kept the storage locked, and the game didn't start again; on the home screen the picture was squeezed, because the page got its last size late; and turned upright again, that page was scrolled by the height of the clock.
 

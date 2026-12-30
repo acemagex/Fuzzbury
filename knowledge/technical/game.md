@@ -20,9 +20,10 @@ One home, one pet, and all rules of `core/`. The pictures, icons, sounds, the tu
 node tools/art.js pack       the drawings, once and after each change to art/
 node tools/game.js run       start it in a window; add --later 12 to be 12 hours ahead, more in game/main.lua
 node tools/game.js web       the web page, into build/web/
+node tools/desktop.js        what a player on a PC, a Raspberry Pi or a Mac gets: desktop.md
 ```
 
-It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder.
+It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberry Pi brings its own LÖVE, 11.4 or 11.5, so use nothing that is new in 11.5.
 
 ## How it is built
 
@@ -62,18 +63,20 @@ Each deed is on the disk before the next picture.
 - **A failed write** is told to the player, and the next deed brings everything.
 - **Two windows with the same home:** the later one notices that the save has moved on, and opens it before it writes.
 
-A finished program (`.exe`) keeps its saves in another folder than a `.love` file: `%APPDATA%/fuzzbury` and `%APPDATA%/LOVE/fuzzbury`. So players only ever get one of the two.
+**Where:** a finished program keeps them in `%APPDATA%/fuzzbury` on Windows, and in [its folder on each other system](desktop.md#where-the-pets-live). A `.love` file has another folder, `%APPDATA%/LOVE/fuzzbury`. So players only ever get finished programs.
 
 **For whoever builds accounts:**
 
 - `saving.sendable(now)` gives what may be sent to the cloud, or nil: only what is on the disk, only with a clock that is set, and nothing once a newer game has taken over. **Open:** on the web it says so before the browser has stored the deed.
-- The hand (`hand.txt`) must never get into a [backup](platforms.md#backups).
+- The hand (`hand.txt`) must never get into a [backup](platforms.md#backups), and a new file of the save has to be named in Android's rules for one.
 - **Open:** a device that goes back to an older copy, such as a folder that was copied back, goes on under its old hand and can then lose deeds in a merge. Counting deeds doesn't show it: 4 here and 4 in the cloud can be different ones.
 - A home on the web is only safe with an account, because of [Safari](accounts.md#every-device-is-lost). Our page asks browsers to keep the save, but developers report that Safari deletes it all the same.
 
 ## Screens
 
 The middle 160x160 of the room can always be seen whole. Upright, the news is above and the buttons below; wide, they are at the sides. Everything is enlarged by the largest whole number that fits, and a notch only ever covers a bar. A card has the size of the middle, so it fits everywhere.
+
+**Back** (Escape, or Android's button) closes the card in front.
 
 A name is typed on keys of our own, since a phone's keyboard can't be opened from love.js. A real keyboard works too, and arrows, Enter and Escape are enough for everything. A name is one word of at most 12 letters, 3 of them digits ([why](names-and-friends.md#which-names-pass)); the letters are A to Z, also with accents, and those on the language's own keys.
 
@@ -92,8 +95,11 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 | Command | What it does |
 |---|---|
 | `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
-| `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file |
+| `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file; with `-Program <Fuzzbury.exe>` the finished one |
 | `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, going back, a wrong clock and a full storage |
+| `gh workflow run android.yml` | plays the [Android app](platforms.md#android) in the emulator, on GitHub's machine |
 | `gh workflow run iphone.yml -f phones=both` | plays the web page in the iPhone's Safari and from its home screen, in Apple's simulator on GitHub's Mac. It costs free minutes, so try a change with `node tests/game/iphone/measure.js stand-in` first: the same play in Edge |
+
+**A test from outside finds the buttons by itself:** the game prints `[spots] home feed=75,1129 ...`, in the screen's own pixels, whenever a screen opens or changes its size.
 
 The first can't tell whether a shader compiles or a picture looks right. After changing `paint.lua`, run one of the others and look at its pictures.

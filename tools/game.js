@@ -192,7 +192,7 @@ function web(which, art) {
   return out;
 }
 
-module.exports = { root, build, lovec, stage, web };
+module.exports = { root, build, lovec, filesIn, program, stage, zip, web };
 
 if (require.main === module) {
   try {

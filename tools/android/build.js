@@ -1,20 +1,22 @@
 // Makes an Android app for testing out of a folder with a LÖVE program. Meant for GitHub's machine
 // (.github/workflows/android.yml), which has Java and Android's build tools.
 //
-//   node tools/android/build.js <folder>     into build/android/, which git ignores
+//   node tools/android/build.js build/game     into build/android/, which git ignores
 //
-// The engine is LÖVE's ready-made app for packing a game into. Three things in it become ours: the
-// program (assets/game.love), what the app tells Android about itself (AndroidManifest.xml), and the
-// signature. Its name and label come from the program's conf.lua: t.window.title and t.identity.
+// The engine is LÖVE's ready-made app for packing a game into. These things in it become ours: the
+// program (assets/game.love), what the app tells Android about itself (AndroidManifest.xml and res/), the
+// icon, drawn from art/pictures/icon-android.txt, and the signature. Its name and the folder of its save
+// come from the program's conf.lua: t.window.title and t.identity.
 //
 // The key is made here and thrown away. So a new test app doesn't install over an older one: that one
-// has to go first, and its save goes with it.
+// has to go first. Its save goes with it, and Android gives a backup back only to an app with the same key.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const art = require('../art.js');
 
 const ENGINE = {
   url: 'https://github.com/love2d/love-android/releases/download/11.5a/love-11.5-android-embed-norecording.apk',
@@ -25,7 +27,6 @@ const APKTOOL = {
   sum: 'dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423',
 };
 const BUILD_TOOLS = '36.0.0';
-const NOT_THE_PROGRAM = ['web', 'windows', 'android']; // a test's own tools for each platform
 
 const root = path.join(__dirname, '..', '..');
 const folder = path.resolve(root, process.argv[2] || '');
@@ -62,18 +63,29 @@ async function main() {
 
   const love = path.join(open, 'assets', 'game.love');
   fs.mkdirSync(path.dirname(love), { recursive: true });
-  run('zip', ['-9', '-X', '-D', '-q', '-r', love, '.', '-x', '.*', '*/.*', '*.md', ...NOT_THE_PROGRAM.map((d) => d + '/*')], { cwd: folder });
+  run('zip', ['-9', '-X', '-D', '-q', '-r', love, '.'], { cwd: folder });
   console.log(run('unzip', ['-l', love]));
 
   const about = {
     app: 'test.' + setting('identity').toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+    folder: setting('identity'), // of the save, on the device
     name: setting('window.title'),
     number: process.env.GITHUB_RUN_NUMBER || '1',
     version: 'test ' + run('git', ['-C', root, 'rev-parse', '--short', 'HEAD']).trim(),
   };
   const xml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const manifest = fs.readFileSync(path.join(__dirname, 'AndroidManifest.xml'), 'utf8').replace(/@@(\w+)@@/g, (_, key) => xml(about[key]));
-  fs.writeFileSync(path.join(open, 'AndroidManifest.xml'), manifest);
+  const ours = fs.readdirSync(path.join(__dirname, 'res'), { recursive: true }).filter((f) => f.endsWith('.xml')).map((f) => path.join('res', f));
+  for (const file of ['AndroidManifest.xml', ...ours]) {
+    const filled = fs.readFileSync(path.join(__dirname, file), 'utf8').replace(/@@(\w+)@@/g, (_, key) => xml(about[key]));
+    fs.mkdirSync(path.dirname(path.join(open, file)), { recursive: true });
+    fs.writeFileSync(path.join(open, file), filled);
+  }
+  // One picture for both kinds of icon: shown whole up to Android 7, and cut to the phone's shape since Android 8.
+  const icon = art.png(art.picture('pictures/icon-android.txt', { tick: 0, length: 1, still: true }), 6);
+  for (const file of ['res/mipmap-xxxhdpi/icon.png', 'res/drawable-xxxhdpi/icon_whole.png']) {
+    fs.mkdirSync(path.dirname(path.join(open, file)), { recursive: true });
+    fs.writeFileSync(path.join(open, file), icon);
+  }
 
   const loose = path.join(work, 'loose.apk'), aligned = path.join(work, 'aligned.apk');
   run('java', ['-jar', apktool, 'build', '--output', loose, open]);
@@ -100,6 +112,7 @@ async function main() {
     oldest: +pick(/^(?:minSdkVersion|sdkVersion):'(\d+)'/m),
     target: +pick(/^targetSdkVersion:'(\d+)'/m),
     processors: pick(/^native-code: (.*)$/m).replace(/'/g, ''),
+    icon: pick(/^application-icon-640:'(.*)'/m),
   }, null, 2) + '\n');
   console.log(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
   fs.rmSync(work, { recursive: true, force: true });

@@ -613,6 +613,54 @@ return function(t)
     same(app.screen.name, "home", "the screen after another escape")
   end)
 
+  test("back closes what is open, and says when nothing is", function()
+    local game = adopt()
+    game.tap("settings")
+    game.tap("rename")
+    same(game.app.key("escape"), true, "what back says on a card")
+    same(game.app.screen.name, "home", "the screen")
+    same(game.app.key("escape"), false, "what back says at home")
+    same(start().app.key("escape"), false, "what back says while nobody has moved in")
+  end)
+
+  test("it says where everything is", function()
+    local game = start()
+    local app = game.app
+    app.resize(540, 1200, { x = 0, y = 60, w = 540, h = 1140 })
+    local function touch(screen, id)
+      game.pass(0)
+      local line
+      for _, each in ipairs(game.said) do if each:find("[spots] " .. screen .. " ", 1, true) == 1 then line = each end end
+      yes(line, "it says where things are on the screen " .. screen)
+      local x, y = line:match(" " .. id .. "=(%d+),(%d+)")
+      yes(x, id .. " is in it: " .. line)
+      app.press(tonumber(x), tonumber(y))
+      app.release(tonumber(x), tonumber(y))
+    end
+    touch("adopt", "name")
+    for _ = 1, 12 do touch("name", "delete") end
+    touch("name", "key_m")
+    touch("name", "key_o")
+    touch("name", "done")
+    touch("adopt", "adopt")
+    same(app.pet and app.pet.name, "Mo", "the pet's name")
+    app.resize(1200, 540)
+    touch("home", "settings")
+    same(app.screen.name, "settings", "the screen after turning and a tap")
+  end)
+
+  test("it says so when a sound can't be heard", function()
+    local game = start()
+    game.tap("other")
+    yes(game.has_said("[sound] tap") and not game.has_said("[no sound]"), "it plays")
+    for _, source in ipairs(game.sources) do
+      function source.tell() return 0 end
+      function source.isPlaying() return false end
+    end
+    game.tap("coat")
+    yes(game.has_said("[no sound] tap"), "without a speaker it says so")
+  end)
+
   test("the arrow keys get everywhere, on every screen", function()
     local game = adopt()
     local app = game.app
