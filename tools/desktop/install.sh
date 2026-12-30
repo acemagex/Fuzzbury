@@ -84,6 +84,9 @@ get_the_game() {
     mv "$2.new" "$2"
     ln -sf "$2/fuzzbury" /usr/local/bin/fuzzbury
     mv "$2/fuzzbury.desktop" /usr/local/share/applications/fuzzbury.desktop
+    # The menu only watches folders that were there when the desktop started, and that one may be new. This makes it
+    # look at all of them again.
+    if [ -d /usr/share/applications ]; then touch /usr/share/applications; fi
   ' sh "$new" "$program" || stop "The game couldn't be installed. Is the disk full?"
   rm -rf "$new"
 }
