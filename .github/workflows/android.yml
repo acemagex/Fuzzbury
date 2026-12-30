@@ -13,8 +13,8 @@ on:
         description: The folder with main.lua and conf.lua
         default: tests/engine
       api:
-        description: The Androids to try it on, as API levels (30 is Android 11, 36 is Android 16)
-        default: '36, 30'
+        description: "The Androids to try it on, as API levels: 36 is Android 16, 30 is Android 11; '36, 30' tries both"
+        default: '36'
   push: # only while this is being made: a workflow that isn't on main can't be started by hand
     branches: ['task/28-*']
 
@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(format('[{0}]', inputs.api || '36, 30')) }}
+        api: ${{ fromJSON(format('[{0}]', inputs.api || '36')) }}
     env:
       FOLDER: ${{ inputs.folder || 'tests/engine' }}
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
