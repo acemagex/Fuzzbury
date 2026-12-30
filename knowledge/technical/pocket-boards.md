@@ -51,8 +51,28 @@ LÖVE can't run here, so `pocket/` is a small player of our own, in C, on Espres
 | `screen_amoled.c`, `screen_log.c` | where a finished picture goes: the real screen, or the log of the emulator |
 
 - **It paints at half of the screen's size,** one byte for each pixel, in the chip's fast memory. On the way to the screen each pixel becomes 2x2, 16 rows at a time. So no picture at full size is ever held.
-- **One layout for all.** At double size the screens are between 184 and 240 of our pixels wide. The room's middle square of 160x160 fits on every one, the round ones too. What matters stays inside it; around it is only more of the room.
+- At double size the screens are between 184 and 240 of our pixels wide. The room's middle square of 160x160 fits on every one, the round ones too.
 - **What it plays, later:** looking after the pets of the account in their homes, and one or two minigames made for a small screen. Decorating and shopping stay on the bigger devices.
+
+## The layout
+
+The game's own, in `game/layout.lua`, for every screen that is too small for its usual buttons. The player for the boards doesn't use it yet ([One game](one-game.md#where-it-stands)).
+
+- **The room fills the screen.** The pet's name, its age and mood and the coins stand above, and below are two buttons: care, with a bar for each of the four needs, and the settings. Care opens a card with four large buttons, which closes after a tap, so that one sees the pet eat.
+- **A button is at least 9 mm wide,** as wide as a finger, and half as high. Four of them don't fit side by side on any board.
+- **Nothing to touch or to read lies under a round corner.** The 1.8 has them too.
+- **Names are only chosen,** since keys of 9 mm don't fit.
+
+A board tells the game its size, how many of its pixels 9 mm are, and the radius of its corners (`resize` in `game/app.lua`):
+
+| | 1.8 | 1.75 | 2.06 | 2.16 | 1.32 |
+|---|---|---|---|---|---|
+| 9 mm | 115 | 94 | 111 | 111 | 125 |
+| radius | 64 | 233 | not known | not known | 233 |
+
+The 9 mm are calculated from the screens' sizes. The radius of the 1.8, 4.9 mm, is measured in the picture with the sizes on [Waveshare's page](https://www.waveshare.com/esp32-s3-touch-amoled-1.8.htm). The tests take 64 for the two that aren't known.
+
+**Another way to the needs:** the four buttons stay on the home in two rows, as when adopting. That saves a tap and covers a third of the room.
 
 **Building and trying it:** the workflow `pocket` does both on GitHub's machine, in Espressif's own image, whenever a pull request changes `pocket/`, or by hand: `gh workflow run pocket.yml`. It takes about 7 minutes, and keeps the programs, the logs and the pictures for 14 days. Nothing is installed on the PC.
 
@@ -100,6 +120,7 @@ A species takes about 7 KB at every age and with all its coats, a room with its 
 
 ## Open questions
 
+- **In the hand:** are the buttons large enough, and is anything cut off at the corners?
 - **On a real board:** does the screen show the picture in the right place and colours, on both versions of the 1.8? Is it steady at ten pictures a second? Then come touch, sound, the battery and the Wi-Fi.
 - Can one program find out by itself which of the five boards it runs on? The shared wires make it likely, and the table is already chosen while the program runs.
 - Who has which model, and can try it?

@@ -9,7 +9,13 @@ local WAVES = { sine = true, triangle = true, square = true, noise = true }
 local ONE = "[^\128-\191][\128-\191]*" -- one letter
 
 -- The narrowest view that the layout makes upright, and the narrowest that lies on its side. Every other has more room.
-local SCREENS = { { 320, 464 }, { 480, 320 } }
+-- Then the pocket boards 1.8, 1.75, 2.06, 2.16 and 1.32 (knowledge/technical/pocket-boards.md, also for what is a guess).
+local SCREENS = {
+  { w = 320, h = 464 }, { w = 480, h = 320 },
+  { w = 368, h = 448, shape = { finger = 115, corner = 64 } }, { w = 466, h = 466, shape = { finger = 94, corner = 233 } },
+  { w = 410, h = 502, shape = { finger = 111, corner = 64 } }, { w = 480, h = 480, shape = { finger = 111, corner = 64 } },
+  { w = 466, h = 466, shape = { finger = 125, corner = 233 } },
+}
 
 return function(with)
   local load, test, start, tap = with.load, with.test, with.start, with.tap
@@ -197,20 +203,22 @@ return function(with)
     for _, language in ipairs(list.languages) do
       local long = longest(language)
       for _, size in ipairs(SCREENS) do
-        local files, now = {}, language .. " on " .. size[1] .. "x" .. size[2]
+        local files, now = {}, language .. " on " .. size.w .. "x" .. size.h
         local draw, see = with.fits(with.draw(), letters)
         local function begin()
-          local app = start(files, { draw = draw, load = function(name)
+          local app = start(files, { draw = draw, can = { type = not size.shape }, load = function(name)
             if string.find(name, "^content%.words%.") then return long end
             return load(name)
           end })
-          app.resize(size[1], size[2])
+          app.resize(size.w, size.h, nil, size.shape)
           return app
         end
         local app = begin()
         local function look(where, screen)
-          see(app.view)
-          local fine, why = pcall(app.draw)
+          local fine, why = pcall(function()
+            see(app, size)
+            app.draw()
+          end)
           if not fine then error(now .. ", " .. where .. ": " .. tostring(why), 0) end
           for _, spot in ipairs(app.screen.spots()) do -- with each button pressed, which moves its text
             app.touch.down = spot.id
@@ -228,6 +236,15 @@ return function(with)
         tap(app, "done")
         look("adopting", "adopt")
         tap(app, "adopt")
+        if size.shape then -- the name was typed elsewhere
+          app.rename(w)
+          app.card("name", w, app.rename)
+          look("naming it anew", "name")
+          app.close_card()
+          tap(app, "care")
+          look("what it needs", "care")
+          app.close_card()
+        end
         app.pet.poops = core.numbers.poop.most
         for _, hand in pairs(app.household.hands) do hand.earned = 99999 end
         look("the home with its news", "home")

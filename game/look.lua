@@ -77,7 +77,7 @@ return function(draw, art, letters)
     draw.fill("rose-", x + w - 2, y + 2, 2, h - 4)
   end
 
-  -- `level` from 0 to 1 is how full a need is; below `low` it asks for care.
+  -- `level` from 0 to 1 is how full a need is, or a list of several; below `low` it asks for care.
   function look.button(spot, label, level, low, sign)
     local down = spot.id == look.pressed and 1 or 0
     local x, y, w, h = spot.x, spot.y + down, spot.w, spot.h - down
@@ -86,9 +86,13 @@ return function(draw, art, letters)
     local middle = y + math.floor(h / 2)
     if sign then look.sign(sign, x + math.floor(w / 2), middle + 3) end
     if level then
-      local full = w - 8
-      draw.fill("cream-", x + 4, y + h - 10, full, 4)
-      draw.fill(level < low and "rose-" or "leaf-", x + 4, y + h - 10, math.max(1, math.floor(full * level + 0.5)), 4)
+      local levels = type(level) == "table" and level or { level }
+      local full = math.floor((w - 6) / #levels) - 2
+      for i, one in ipairs(levels) do
+        local at = x + 4 + (i - 1) * (full + 2)
+        draw.fill("cream-", at, y + h - 10, full, 4)
+        draw.fill(one < low and "rose-" or "leaf-", at, y + h - 10, math.max(1, math.floor(full * one + 0.5)), 4)
+      end
       middle = middle - 4
     end
     if label then
@@ -100,8 +104,9 @@ return function(draw, art, letters)
     look.focus(spot)
   end
 
-  -- What the room leaves free.
+  -- What the room leaves free: nothing, on a small screen.
   function look.bars()
+    if view.small then return end
     for _, bar in ipairs({ view.news, view.tools }) do draw.fill("cream", bar.x, bar.y, bar.w, bar.h) end
     local window = view.window
     if view.wide then
@@ -113,14 +118,19 @@ return function(draw, art, letters)
     end
   end
 
-  function look.card(stage) box("cream+", "cocoa", stage.x + 2, stage.y + 1, stage.w - 4, stage.h - 2) end
+  function look.card(stage)
+    if view.small then return draw.fill("cream+", 0, 0, view.w, view.h) end
+    box("cream+", "cocoa", stage.x + 2, stage.y + 1, stage.w - 4, stage.h - 2)
+  end
 
-  -- A small board with some lines on it.
-  function look.plate(lines, x, y, align)
+  -- A small board with some lines on it, and how wide it is.
+  function look.plate_width(lines)
     local w = 0
     for _, line in ipairs(lines) do w = math.max(w, look.width(line)) end
-    w = w + 10
-    local h = #lines * 10 + 5
+    return w + 10
+  end
+  function look.plate(lines, x, y, align)
+    local w, h = look.plate_width(lines), #lines * 10 + 5
     if align == "center" then x = x - math.floor(w / 2) end
     box("cream+", "cocoa-", x, y, w, h)
     for i, line in ipairs(lines) do look.text(line, x + math.floor(w / 2), y - 7 + i * 10, i == 1 and "ink-" or "ink", "center") end
@@ -129,7 +139,8 @@ return function(draw, art, letters)
   function look.news(text)
     local stage = view.stage
     local lines = look.lines(text, stage.w - 20)
-    look.plate(lines, stage.x + math.floor(stage.w / 2), stage.y + 32, "center") -- below the name of the pet
+    local y = view.small and view.plates + 28 or stage.y + 32 -- below the name of the pet
+    look.plate(lines, stage.x + math.floor(stage.w / 2), y, "center")
   end
 
   -- ---- Letters ----
