@@ -150,9 +150,11 @@ test("what of a text our letters can show", function()
   local about = { letters = " abelmnostz\226\150\161", wide = { 3, 4, 4, 4, 2, 5, 4, 4, 4, 3, 4, 4 }, gap = 1 }
   local letters = load_module("game.letters")(about)
   local function shown(text, wanted, wide)
-    local is, w = letters.fit(text)
-    same(is, wanted, "what is shown of " .. text)
-    same(w, wide or w, "how wide that is")
+    for _ = 1, 2 do -- the second time from its memory
+      local is, w = letters.fit(text)
+      same(is, wanted, "what is shown of " .. text)
+      same(w, wide or w, "how wide that is")
+    end
   end
   shown("Zoe Bella", "zoe bella", 5 + 5 + 5 + 4 + 5 + 5 + 3 + 3 + 5)
   shown("Zo\195\171", "zoe", 15) -- with two dots
@@ -161,6 +163,8 @@ test("what of a text our letters can show", function()
   shown("a\195\159\208\150\240\159\144\182b", "a\226\150\161\226\150\161\226\150\161b", 25)
   shown("\129a\255\nb\195", "\226\150\161a\226\150\161\226\150\161b\226\150\161") -- broken text
   shown("", "", 0)
+  for i = 1, 200 do letters.fit("z" .. i) end -- more than it remembers
+  shown("Bella", "bella", 5 + 5 + 3 + 3 + 5)
   about.letters, about.wide[13] = about.letters .. "\195\171", 4
   letters = load_module("game.letters")(about)
   shown("Zo\195\171 ZO\195\139 \195\169", "zo\195\171 zo\195\171 e") -- once it is drawn, its capital shows it too
