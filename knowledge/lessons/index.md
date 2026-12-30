@@ -14,4 +14,6 @@ One line for each: the rule, why, and the date. Better still is a check that cat
 |---|---|
 | [Core](core.md) | always; every session loads it, so only what bites everywhere belongs there |
 
+Lessons that hold for all of the author's projects are in the Workshop: `node D:/Programming/Workshop/tools/ws.js lesson find <words>`. Its command checks catch some mistakes by themselves here too, such as `git add -A`.
+
 When a subject fills up (web, Android, Raspberry Pi, Roblox), it gets its own page, with `covers:` naming the files it is about.

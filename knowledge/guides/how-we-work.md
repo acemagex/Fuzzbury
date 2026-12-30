@@ -21,6 +21,8 @@ covers:
 
 Work you find along the way becomes a new issue. It doesn't slip into this one.
 
+**Before heavy work** (an export, an Android build, a speed test, anything that keeps the PC busy) run `node D:/Programming/Workshop/tools/ws.js pc`, and book a turn if it says so. The author's other projects use the same PC.
+
 ## A good issue
 
 What should be true when it is done, how to tell, which pages to read, and what to leave alone. `agent-ready` means that nothing in it needs the author first.
@@ -41,4 +43,5 @@ The session the author runs the project from.
 - Hands issues to nested sessions, side by side where they don't touch the same files. Each gets the issue number, and the pages to read.
 - Brings their questions to the author, and answers back.
 - Merges with `node tools/task.js merge <issue#>`, and tells the author what is new.
+- Looks after Fuzzbury's row on the author's overview page (`D:/Programming/Workshop/overview/README.md`), and answers what the other projects ask (`ws inbox`).
 - Asks for a separate review first when a change touches accounts, saves, children, payments or anything that could lose a pet.
