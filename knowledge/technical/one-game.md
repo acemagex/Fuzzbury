@@ -53,7 +53,7 @@ The six platforms with LÖVE run the very same program, and Steam will. What is 
 - **A file may come later.** `load` gives nil while it is on its way, and the game goes on without it. With `soon` the game says what the player may want to see next. The web page fetches it then, and a board does nothing: there a species is only loaded when it is shown.
 - **Species and languages** stand in `content/list.lua`, which `tools/game.js` makes from the names of the files. No platform has to look into a folder.
 - **Where nobody can type** (`can.type`), a name can only be chosen from ours.
-- **Sounds are played by name.** How they are made is the platform's business. LÖVE makes all of them at its start from `content/sounds.lua`. For the others `node tools/sounds.js` turns the same lines into files, `build/sounds/coin.wav` and so on: 1.1 MB, of which the tune is 0.8. They never go into git.
+- **Sounds are played by name.** How they are made is the platform's business. LÖVE makes all of them at its start from `content/sounds.lua`. For the others `node tools/sounds.js` turns the same lines into files, `build/sounds/coin.wav` and so on: 1.2 MB, of which the tune is 0.8. They never go into git.
 
 What isn't on it, and why:
 
