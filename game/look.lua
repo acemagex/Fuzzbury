@@ -1,13 +1,14 @@
 -- How everything looks: the pet in its room, buttons, cards, lines of text. It is made of the few things that every
 -- platform can draw (`draw` in game/platform.lua). All sizes are art pixels.
 
-return function(draw, art, signs)
+return function(draw, art, letters)
   local look, view = {}, nil
 
   -- ---- The room and who is in it ----
 
-  local function thing(name, coat, x, y)
-    local drawing, path = art.drawing("things", name), "things/" .. name
+  -- A thing or a sign: x is its middle, y the ground it stands on.
+  local function still(path, coat, x, y)
+    local drawing = art.at(path)
     local one, number = drawing.ages.one, art.coat(drawing, coat)
     if one.shadow then draw.frame(path, "one", one.shadow, number, x, y) end
     draw.frame(path, "one", art.frame(one, 0), number, x, y)
@@ -21,7 +22,7 @@ return function(draw, art, signs)
     local move = pose.drawing == age and pose.move or nil -- while it turns young, the other one is shown too
     if age.shadow then draw.frame(path, looks.age, age.shadow, coat, x, y + pose.ground - pose.y) end
     draw.frame(path, looks.age, art.frame(age, pose.tick, held or move, not held and pose.move_tick or nil), coat, x, y)
-    if pose.sign then look.sign(pose.sign, x + 14, y - age.h - 1 - math.floor(math.min(pose.sign_at, 1) * 4), "stand") end
+    if pose.sign then look.sign(pose.sign, x + 14, y - age.h - 1 - math.floor(math.min(pose.sign_at, 1) * 4)) end
   end
 
   -- The part of a room that the view shows, with what stands in it: { x, y, draw(x, y) }, x and y in the room.
@@ -38,7 +39,7 @@ return function(draw, art, signs)
     end
     -- In the order of the room, except for what stands on the floor in front of somebody.
     for i, one in ipairs(room.things) do
-      local function show() thing(one.name, one.coat, one.x + dx, one.y + dy) end
+      local function show() still("things/" .. one.name, one.coat, one.x + dx, one.y + dy) end
       if one.y > furthest and art.drawing("things", one.name).place == "floor" then
         front[#front + 1] = { y = one.y, order = i, draw = show }
       else
@@ -55,12 +56,8 @@ return function(draw, art, signs)
 
   -- ---- Signs, areas and buttons ----
 
-  -- x,y is the upper left corner, or with "stand" the middle of the lower edge.
-  function look.sign(name, x, y, stand)
-    local rows = signs[name] or error("content/signs.lua has no " .. tostring(name))
-    if stand then x, y = x - math.floor(#rows[1] / 2), y - #rows end
-    draw.sign(name, x, y)
-  end
+  -- One of art/signs/: x is its middle, y its lower edge.
+  function look.sign(name, x, y) still("signs/" .. name, nil, x, y) end
 
   look.fill = draw.fill
 
@@ -87,7 +84,7 @@ return function(draw, art, signs)
     box(down == 1 and "butter" or "snow", "lilac-", x, y, w, h)
     if down == 0 then draw.fill("lilac", x + 1, y + h - 3, w - 2, 2) end
     local middle = y + math.floor(h / 2)
-    if sign then look.sign(sign, x + math.floor(w / 2), middle + 3, "stand") end
+    if sign then look.sign(sign, x + math.floor(w / 2), middle + 3) end
     if level then
       local full = w - 8
       draw.fill("cream-", x + 4, y + h - 10, full, 4)
@@ -137,23 +134,22 @@ return function(draw, art, signs)
 
   -- ---- Letters ----
 
-  -- Our own letters have no capitals yet, so a text is shown in small ones. The save keeps every name as it was typed.
-  function look.width(text) return draw.width(string.lower(text)) end
+  function look.width(text)
+    local _, w = letters.fit(text)
+    return w
+  end
 
   -- y is the top of the letters; `align` says what x is: "left" (the usual), "center" or "right".
   -- `edge` puts a line of that colour around them, for texts on the room.
   function look.text(text, x, y, colour, align, edge)
-    text = string.lower(text)
-    if align then
-      local w = draw.width(text)
-      x = align == "center" and x - math.floor(w / 2) or x - w
-    end
+    local shown, w = letters.fit(text)
+    if align then x = align == "center" and x - math.floor(w / 2) or x - w end
     if edge then
       for dx = -1, 1 do
-        for dy = -1, 1 do draw.text(edge, text, x + dx, y + dy) end
+        for dy = -1, 1 do draw.text(edge, shown, x + dx, y + dy) end
       end
     end
-    draw.text(colour, text, x, y)
+    draw.text(colour, shown, x, y)
   end
 
   -- A text in lines of at most `most` pixels.

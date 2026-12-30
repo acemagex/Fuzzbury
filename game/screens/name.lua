@@ -37,7 +37,7 @@ return function(app, name, done)
     if #letters < LONGEST and fits(letter) then letters[#letters + 1] = letter end
   end
   local function type_all(all) for letter in string.gmatch(all, LETTER) do type_in(letter) end end
-  type_all(name or "")
+  for letter in string.gmatch(name or "", LETTER) do letters[#letters + 1] = letter end -- as it is, whatever is in it
   local function delete() letters[#letters] = nil end
   local function finish()
     local result = text()

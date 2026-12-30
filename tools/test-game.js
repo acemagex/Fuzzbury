@@ -24,6 +24,7 @@ function testGame(art) {
   const folder = stage(path.join(build, 'game-test'), art, [
     ['main.lua', path.join(tests, 'main.lua')], ['conf.lua', path.join(tests, 'conf.lua')],
     ['tests/tests.lua', path.join(tests, 'tests.lua')], ['tests/stand_ins.lua', path.join(tests, 'stand_ins.lua')],
+    ['tests/platform.lua', path.join(tests, 'platform.lua')], ['tests/sounds.lua', path.join(root, 'tools', 'sounds.lua')],
   ]);
   // LÖVE keeps saves in %APPDATA%. The test's own go into a folder of ours that is removed afterwards.
   const temp = path.join(root, 'local', 'temp');

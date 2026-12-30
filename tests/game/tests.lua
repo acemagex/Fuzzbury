@@ -1373,8 +1373,10 @@ return function(t)
     same(again.app.settings.music, 0, "the radio after a restart")
   end)
 
+  local function sound_data(count, rate) return love.sound.newSoundData(count, rate, 16, 1) end -- as in love2d/sound.lua
+
   test("the tune: loud enough, not too loud, and no seam", function()
-    local synth = require("love2d.synth")
+    local synth = require("love2d.synth")(sound_data, love.math.random)
     local work = synth.tune(require("content.music"), love.timer.getTime)
     local began, data = love.timer.getTime(), nil
     repeat data = work(0.01) until data
@@ -1391,9 +1393,8 @@ return function(t)
   end)
 
   test("every sound can be made", function()
-    local synth = require("love2d.synth")
+    local synth = require("love2d.synth")(sound_data, love.math.random)
     local function try(name, recipe)
-      if #recipe == 0 then return end
       local data, peak = synth.sound(recipe), 0
       for i = 0, data:getSampleCount() - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
       yes(peak > 0.03 and peak < 0.95, "the peak of " .. name .. " is " .. peak)
@@ -1402,41 +1403,42 @@ return function(t)
     for _, species in ipairs(require("content.list").species) do try(species, require("content.species." .. species).voice) end
   end)
 
-  -- ---- Content ----
+  -- With a window the pictures try it too: tests/game/pictures/main.lua.
+  for _, system in ipairs({ "Windows", "Web", "iOS" }) do
+    test("LÖVE's part passes the small test for a platform's own part, on " .. system, function()
+      love.graphics, love.audio = t.stand_ins.graphics(), t.stand_ins.audio()
+      local real = love.system.getOS
+      love.system.getOS = function() return system end
+      local made, platform = pcall(require("love2d.platform"), function() end, 0, function() end)
+      love.system.getOS = real
+      if not made then error(platform) end
+      require("tests.platform")(platform, function(paint) paint() end)
+      for _ = 1, 40 do platform.update(0.05) end
+    end)
+  end
 
-  test("content and drawings fit together", function()
-    local game = start()
-    local app, drawn = game.app, {}
-    for _, name in ipairs(app.art.index.species) do drawn[name] = true end
-    local order = -1
-    for _, species in ipairs(app.species) do
-      local about = require("content.species." .. species)
-      yes(about.order > order, species .. " stands where its order says")
-      order = about.order
-      yes(drawn[species], species .. " has drawings")
-      yes(require("content.words.en").species[species], species .. " has its word")
-      drawn[species] = nil
-      for _, age in ipairs({ "baby", "adult", "elder" }) do
-        local drawing = app.art.species(species, age)
-        yes(drawing, species .. " is drawn as " .. age)
-        yes(app.art.moment(drawing, "blink"), species .. " can shut its eyes as " .. age)
+  test("the files for other platforms sound the same as what LÖVE makes", function()
+    local files, count = require("tests.sounds"), 0
+    local synth = require("love2d.synth")
+    files.all(require, function(name, file)
+      local mine = synth(sound_data, files.chance()) -- the same noise in both
+      local species, data = name:match("^voice%-(.+)$"), nil
+      if name == "music" then
+        data = mine.tune(require("content.music"), function() return 0 end)(1)
+      else
+        data = mine.sound(species and require("content.species." .. species).voice or require("content.sounds")[name])
       end
-    end
-    same(next(drawn), nil, "a drawn species without a file in content/species/")
-    local signs, sounds = require("content.signs"), require("content.sounds")
-    for name, moment in pairs(app.moments) do
-      yes(not moment.sign or signs[moment.sign], name .. " has its sign")
-      yes(moment.sound == "voice" or sounds[moment.sound], name .. " has its sound")
-      yes(moment.walk or moment.seconds, name .. " takes time")
-    end
-    for what in pairs(core.numbers.cares) do yes(app.moments[what], "content/moments.lua has " .. what) end
-    same(#app.home.poops, core.numbers.poop.most, "the places for poop")
-    local middle = app.art.room(app.home.room).middle
-    for _, place in ipairs({ app.home.pet, app.home.poops[1], app.home.poops[2], app.home.poops[3], app.home.walks, { app.home.walks[3], app.home.walks[4] } }) do
-      yes(place[1] >= middle.x and place[1] <= middle.x + middle.w and place[2] >= middle.y and place[2] <= middle.y + middle.h,
-        "the place " .. place[1] .. "," .. place[2] .. " can be seen on every screen")
-    end
+      same(data:getSampleCount(), #file.samples, "how many samples " .. name .. " has")
+      same(data:getSampleRate(), file.rate, "how many a second " .. name .. " has")
+      local off = 0
+      for i = 0, #file.samples - 1 do off = math.max(off, math.abs(data:getSample(i) * 32767 - file.samples[i + 1])) end
+      yes(off < 8, name .. " is off by " .. off .. " of 32767") -- LÖVE counts with fewer digits
+      count = count + 1
+    end)
+    yes(count > 20, "only " .. count .. " sounds")
   end)
+
+  -- ---- Content ----
 
   test("a new species is a file and a drawing, and no code", function()
     local on = {
@@ -1456,10 +1458,10 @@ return function(t)
   end)
 
   test("every word comes from content/words/, and what a translation lacks is English", function()
-    local made_up = { language = "~made up~", letters = { "abc" } }
+    local made_up = { language = ":made up:", letters = { "abc" } }
     local function mark(from)
       local to = {}
-      for key, value in pairs(from) do to[key] = type(value) == "string" and "~" .. value or type(value) == "table" and key ~= "letters" and mark(value) or nil end
+      for key, value in pairs(from) do to[key] = type(value) == "string" and ":" .. value or type(value) == "table" and key ~= "letters" and mark(value) or nil end
       return to
     end
     for key, value in pairs(mark(require("content.words.en"))) do made_up[key] = made_up[key] or value end
@@ -1477,8 +1479,8 @@ return function(t)
     local function check(where)
       -- A line that is broken in two has its mark in the first part only, so each screen is read as one.
       for _, one in ipairs(game.draw().texts) do
-        local text = one.text
-        local known = text:find("~", 1, true) or text:find("^[%d+<_-]*$") or text == "nap" or #text == 1
+        local text = one.text:gsub("_$", "") -- where the next letter goes
+        local known = text:find(":", 1, true) or text:find("^[%d+<-]*$") or text == "nap" or #text == 1
           or names[text] or app.pet and text:find(app.pet.name:lower(), 1, true)
         if not known then
           local whole = false

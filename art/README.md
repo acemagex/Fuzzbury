@@ -7,9 +7,10 @@ All art is text in this folder. `node tools/art.js` turns it into pictures in `b
 | `palette.txt` | every colour of the game |
 | `species/` | one file for each species, with all its ages and coats |
 | `things/` | furniture, toys, bowls, rugs: whatever a player can place |
+| `signs/` | what floats above a pet, a coin, the sign on a button |
 | `rooms/` | the rooms, and how we furnish them |
 | `pictures/` | the sheets we look at |
-| `font.txt` | the letters |
+| `font.txt` | the letters, small ones only so far. `□` stands for every one that isn't drawn ([how a text is shown](../game/letters.lua)) |
 
 **Look at your work enlarged:** `node tools/art.js look species/dog`. It shows every coat and age, and below them each step of every movement. A number at the end changes the scale. `node tools/check.js` names the file and line of a drawing that doesn't build or uses a colour outside of the palette.
 
@@ -71,7 +72,7 @@ Fine work goes on top, pixel by pixel, without an outline: `dot fur* 3,4 5,4`, `
 
 ## Things, rooms and pictures
 
-**A thing** starts with `size 60x36` instead of an age. `shade oval 30,35 34,4` is its shadow, and `lit poly ...` makes the ground lighter. `place wall` hangs it on the wall and `place flat` lays it on the floor, under everything else; without the line it stands on the floor. It can breathe and have moments like a pet.
+**A thing** starts with `size 60x36` instead of an age. `shade oval 30,35 34,4` is its shadow, and `lit poly ...` makes the ground lighter. `place wall` hangs it on the wall and `place flat` lays it on the floor, under everything else; without the line it stands on the floor. It can breathe and have moments like a pet. **A sign** is written the same way.
 
 **Rooms and pictures** are painted step by step, with parts and these lines:
 
@@ -93,14 +94,14 @@ A room also says `floor 146`, where the wall ends, and `middle 40,80 160x160`, t
 
 **A reader knows this form and nothing else:** no size, no name, no number of frames or colours. Then new drawings, or a whole new style, need no new code. `tools/test-art.js` reads both forms back and compares every look with the drawings.
 
-| KB | dog | cat | snail | 16 things | a room | everything |
-|---|---|---|---|---|---|---|
-| `love/` | 5.2 | 5.1 | 4.5 | 9.8 | 1.9 | 29 |
-| `pocket/` | 6.9 | 6.7 | 5.7 | 8.5 | 1.5 | 31 |
+| KB | dog | cat | snail | 16 things | 9 signs | a room | everything |
+|---|---|---|---|---|---|---|---|
+| `love/` | 5.2 | 5.1 | 4.5 | 9.8 | 3.1 | 1.9 | 33 |
+| `pocket/` | 6.9 | 6.7 | 5.7 | 8.5 | 1.4 | 1.5 | 32 |
 
 ## What both hold
 
-- **One file for each species, thing and room,** so that each can be loaded alone.
+- **One file for each species, thing, sign and room,** so that each can be loaded alone.
 - **Frames:** finished looks, cut to what is painted. Each knows where the pet stands in it: the middle of its lower edge, on the ground. A room's corner is its upper left one. Mirrored means mirrored around that point.
 - **A pixel is a small number of the drawing's own.** 0 is empty. A **coat** says for each number which colour of the palette it is, so another coat is another list, not another picture. The first coat is the usual one.
 - **Colours 1 and 2 aren't paint.** 1 (shade) makes what lies beneath one tone darker, 2 (lit) lighter. The palette gives each colour's darker and lighter neighbour. Where a program can't look at what lies beneath, it uses the see-through colours that the palette has for the two.
@@ -134,7 +135,7 @@ A room also says `floor 146`, where the wall ends, and `middle 40,80 160x160`, t
 - A thing has `place`. A room has `floor`, `middle` and `things`, a list of `{ name, x, y, coat, flip }`.
 - `colours` in `pack.lua`: red, green, blue and how solid, 0 to 255; then the numbers one tone darker and lighter. `families.rose` is the number of rose's line colour, and dark, base and light follow it.
 - **The pictures are grey, and the grey is the pixel's number.** A small shader looks the colour up. Set the filter to `nearest`, or the numbers get mixed.
-- `letters.png` suits `love.graphics.newImageFont`.
+- `letters.png` suits `love.graphics.newImageFont`. `letters.wide` in `pack.lua` says how wide each letter is, in the order of `letters.letters`; then comes the `gap`.
 
 [`tests/art/love/reader.lua`](../tests/art/love/reader.lua) does all of this in 80 lines and may be copied. `lovec tests/art/love build/pack/love --show <png>` draws the furnished room with it.
 
@@ -143,7 +144,7 @@ A room also says `floor 146`, where the wall ends, and `middle 40,80 160x160`, t
 Tables that can be read where they lie in the storage. Numbers have their lowest byte first, every place counts from the start of the file, and each number lies at a multiple of its size. Texts end with a zero.
 
 ```c
-struct art_file {            // species/dog.bin, things/lamp.bin, rooms/mint.bin
+struct art_file {            // species/dog.bin, things/lamp.bin, signs/heart.bin, rooms/mint.bin
   char     mark[4];          // "FZA1"
   uint8_t  bits, values;     // how many low bits of a byte are the pixel's number; how many numbers, with 0
   uint8_t  coats, ages;

@@ -26,9 +26,8 @@
 --   draw.frame(drawing, age, number, coat, x, y)   a frame of the packed art, such as "species/dog", "baby", 3, standing at
 --                          x,y, in the first, second... of its coats
 --   draw.fill(colour, x, y, w, h)
---   draw.text(colour, text, x, y)   one line, from its upper left corner; without capitals
---   draw.width(text)       how wide that line is. It leaves the list with issue 72: then all letters are our own
---   draw.sign(name, x, y)  one of content/signs.lua. It leaves too, once the signs are packed like all other drawings
+--   draw.text(colour, text, x, y)   one line, from its upper left corner, in the letters of the packed art. It holds no
+--                          others: game/letters.lua sees to that. Each is as wide as the pack says, and then comes the gap
 --
 -- Colours are names of art/palette.txt. All places and sizes are whole numbers.
 --
@@ -41,7 +40,7 @@ local LIST = {
   can = { "type" },
   disk = { "read", "write", "kept" },
   sound = { "play", "volume" },
-  draw = { "begin", "finish", "window", "frame", "fill", "text", "width", "sign" },
+  draw = { "begin", "finish", "window", "frame", "fill", "text" },
 }
 
 local function only(what, from)

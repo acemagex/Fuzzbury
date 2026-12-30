@@ -41,24 +41,24 @@ const PARTS = [
   {
     name: 'game/ and content/', run: 'tests/game/run.lua', alike: 'the same day', // without LÖVE's own part, love2d/
     files: () => [...gameFiles().filter(([name]) => /^(core|game|content|art)\//.test(name)), ...inFolder('tests/core'),
-      ...inFolder('tests/game').filter(([name]) => /\/(run|day|note)\.lua$/.test(name))],
+      ...inFolder('tests/game').filter(([name]) => /\/(run|day|note|fits|content|platform)\.lua$/.test(name))],
   },
 ];
 
-// One file with everything in it, since Luau's program can't read files.
-function pack(file, part, scene) {
+// One file with everything in it, since Luau's program can't read files: `files` as FUZZBURY_FILES, and then `code`.
+function bundle(file, files, code) {
   const texts = [];
-  for (const [name, from] of part.files()) {
+  for (const [name, from] of files) {
     if (!/\.(lua|txt)$/.test(name)) continue;
     const text = [...fs.readFileSync(from)]
       .map((b) => (b >= 32 && b < 127 && b !== 34 && b !== 92 ? String.fromCharCode(b) : '\\' + String(b).padStart(3, '0'))).join('');
     texts.push(`["${name}"] = "${text}",\n`);
   }
-  fs.writeFileSync(file, `FUZZBURY_FILES = {\n${texts.join('')}}
-FUZZBURY_SCENE = ${scene ? JSON.stringify(scene) : 'nil'}
+  fs.writeFileSync(file, `FUZZBURY_FILES = {\n${texts.join('')}}\n${code}`);
+}
+const pack = (file, part, scene) => bundle(file, part.files(), `FUZZBURY_SCENE = ${scene ? JSON.stringify(scene) : 'nil'}
 local run = assert((loadstring or load)(FUZZBURY_FILES["${part.run}"], "@${part.run}"))
 if run() > 0 then error("tests of ${part.name} failed", 0) end\n`);
-}
 
 // Runs one part in one Lua. Gives { problem } or { story }.
 function test(part, lua, program, file) {
@@ -156,7 +156,7 @@ function showScene(scene) {
   }
 }
 
-module.exports = { testLuas };
+module.exports = { testLuas, bundle, LUAS };
 
 if (require.main === module) {
   const only = process.argv.slice(2);

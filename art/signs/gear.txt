@@ -1,0 +1,13 @@
+# The button for the settings.
+letters g=smoke- w=snow+
+size 8x8
+part gear
+  stamp 0,0
+  | ...gg...
+  | .g.gg.g.
+  | ..gggg..
+  | gggwwggg
+  | gggwwggg
+  | ..gggg..
+  | .g.gg.g.
+  | ...gg...

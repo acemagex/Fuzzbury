@@ -10,6 +10,8 @@ covers:
   - game/
   - love2d/
   - tools/check-platforms.js
+  - tools/check-content.js
+  - tools/sounds.js
 ---
 
 # One game, every platform
@@ -33,33 +35,31 @@ Measured on 2026-12-30.
 | | Lines | LÖVE | Boards | Roblox (Luau) |
 |---|---|---|---|---|
 | `core/` | 930 | used | used | tested |
-| `content/` | 269 | used | **not used** | tested |
-| `game/` | 1,657 | used | **not used** | tested |
-| each platform's own part | | 638, `love2d/` | 652 lines of C, for the pet alone | nothing yet |
+| `content/` | 182 | used | **not used** | tested |
+| `game/` | 1,698 | used | **not used** | tested |
+| each platform's own part | | 589, `love2d/` | 652 lines of C, for the pet alone | nothing yet |
 
 The six platforms with LÖVE run the very same program, and Steam will. What is missing for the rest:
 
 - **The boards have a copy of their own** of how a pet moves and in what order a room is drawn (`pocket/main/main.c`). They leave out which movement it is, the droppings, the signs, the sounds and the buttons. A new movement in `content/` doesn't show up there.
 - **The layout doesn't fit a board.** It needs 232 of our pixels in height and the 1.8 has 224 at double size. So everything would be drawn at single size there, with buttons 3 mm wide.
-- **Letters that we haven't drawn** come from LÖVE's own font, which the others don't have. The width of a text comes from the platform for the same reason.
-- **Signs** are made into pictures by the platform, and **sounds** by LÖVE. For the others both have to be files.
 
 ## What a platform provides
 
-**The list is `game/platform.lua`,** with a line on each function: getting a file, time, chance and a log, three for the disk, two for sound, eight for drawing, and `can`, a yes or no for what isn't possible everywhere. The game reaches nothing else. A part that lacks one of them, or gives a time that isn't whole, is refused at the start.
+**The list is `game/platform.lua`,** with a line on each function: getting a file, time, chance and a log, three for the disk, two for sound, six for drawing, and `can`, a yes or no for what isn't possible everywhere. The game reaches nothing else. A part that lacks one of them, or gives a time that isn't whole, is refused at the start.
 
 **A new platform** makes such a table and hands it over: `local app = require("game.app")(platform)`. Then it tells the game what happens, as listed in `game/app.lua` under "What the platform tells the game": the screen's size, that time has passed, fingers, keys, that the player is back. LÖVE's part is `love2d/platform.lua`.
 
 - **A file may come later.** `load` gives nil while it is on its way, and the game goes on without it. With `soon` the game says what the player may want to see next. The web page fetches it then, and a board does nothing: there a species is only loaded when it is shown.
 - **Species and languages** stand in `content/list.lua`, which `tools/game.js` makes from the names of the files. No platform has to look into a folder.
 - **Where nobody can type** (`can.type`), a name can only be chosen from ours.
+- **Sounds are played by name.** How they are made is the platform's business. LÖVE makes all of them at its start from `content/sounds.lua`. For the others `node tools/sounds.js` turns the same lines into files, `build/sounds/coin.wav` and so on: 1.2 MB, of which the tune is 0.8. They never go into git.
 
-What isn't on it or leaves it, and why:
+What isn't on it, and why:
 
-- **How wide a text is,** once all letters are ours. They have fixed widths, so the game adds them up itself, and a line breaks at the same word everywhere.
-- **Letters that we haven't drawn.** One with an accent is shown without it, any other as a small box. That is only how it looks: a name that somebody typed never changes in the save. A language is offered once all its letters are drawn.
-- **Signs,** such as the heart, once `tools/art.js` puts them into the pack, as drawings like all others.
-- **How a sound is made.** LÖVE makes all of them at its start from `content/sounds.lua`. For the others the same lines become files when the game is put together: the tune alone would be megabytes as a table on a board.
+- **How wide a text is.** All letters are ours and have fixed widths, so the game adds them up itself (`game/letters.lua`), and a line breaks at the same word everywhere.
+- **Letters that we haven't drawn.** One with an accent is shown without it, any other, such as `ß` or `æ`, as a small box. That is only how it looks: a name that somebody typed never changes in the save. A language comes in once all its letters are drawn.
+- **Signs,** such as the heart. They are drawings like all others, in `art/signs/`.
 
 ## Rules for everything new
 
@@ -76,11 +76,9 @@ What isn't on it or leaves it, and why:
 - **No line of them names a platform** (`tools/check-platforms.js`), not even one that no test reaches. Comments may.
 - **One day, played on every Lua,** for each pull request (`tests/game/day.lua`): adopt, care, play, leave, come back, damaged saves, on six kinds of screen. Every picture, sound and save becomes part of a line for its scene, and one line that differs turns the check red. `node tools/test-luas.js "phone, adopted"` shows all that is in one.
 - **The same day in pictures,** by hand before and after a change to how the game draws: `node tests/game/pictures.js` takes 288 on Windows or on the web page, and finds each pixel that differs from an earlier version.
-
-Still to come:
-
-- **Each platform's own part** passes the same small test of the list above.
-- **Content is checked as data:** a species without a word, a sound or a drawing, a text that doesn't fit a small screen, or art that is too much for a board turns the check red.
+- **Each platform's own part passes one small test** of the list above, `tests/game/platform.lua`: files, time, chance, a disk that changes no byte, every sound, and that each area, drawing and letter lies where it should in its own colours, pixel by pixel. LÖVE's does. Without a window it is part of `node tools/check.js`; with real pictures `pictures.js` runs it first.
+- **Content is checked as data,** on every Lua (`tests/game/content.lua`): a species, movement or language that lacks a word, a sound, a sign, a drawing or a letter turns the check red. So does a text that sticks out of its button, bar or card, or lies on another one. The longest words and the widest name are tried on the narrowest screen of each kind, and every picture of the day is looked at the same way.
+- **Art stays small enough for a board** (`tools/check-content.js`). The limits stand there and are guesses until a real board has run the game.
 
 ## What stays different
 

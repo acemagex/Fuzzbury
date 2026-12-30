@@ -10,11 +10,10 @@ vec4 effect(vec4 tint, Image picture, vec2 at, vec2 screen) {
   return Texel(coat, vec2((place + 0.5) / 64.0, 0.5)) * tint;
 }
 ]]
-local LETTER = "[\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
 
 return function(load)
   local g = love.graphics
-  local art, signs = load("game.pack")(load), load("content.signs")
+  local art = load("game.pack")(load)
   local draw, left, top, scale = {}, 0, 0, 1
   local shader = g.newShader(RECOLOUR)
   local pictures, coats, quads = {}, {}, {}
@@ -84,68 +83,13 @@ return function(load)
     g.rectangle("fill", x, y, w, h)
   end
 
-  local drawn_signs = {}
-  function draw.sign(name, x, y)
-    local image = drawn_signs[name]
-    if not image then
-      local rows = signs[name]
-      local data = love.image.newImageData(#rows[1], #rows)
-      for row, line in ipairs(rows) do
-        for column = 1, #line do
-          local letter = signs.letters[string.sub(line, column, column)]
-          if letter then
-            local c = art.colour(letter)
-            data:setPixel(column - 1, row - 1, c[1] / 255, c[2] / 255, c[3] / 255, 1)
-          end
-        end
-      end
-      image = g.newImage(data)
-      image:setFilter("nearest", "nearest")
-      drawn_signs[name] = image
-    end
-    g.setColor(1, 1, 1)
-    g.draw(image, x, y)
-  end
-
-  -- ---- Letters. One that we haven't drawn comes from the font inside LÖVE. ----
-
   local index = art.index.letters
-  local ours = {}
-  for letter in string.gmatch(index.letters, LETTER) do ours[letter] = true end
   local font = g.newImageFont("art/" .. index.picture, index.letters, index.gap)
-  local spare = g.newFont(9, "mono")
   font:setFilter("nearest", "nearest")
-  spare:setFilter("nearest", "nearest")
-  local SPARE_BASE = math.floor(spare:getAscent() + 0.5)
-
-  -- The text in pieces of one font each.
-  local function pieces(text)
-    local list, last = {}, nil
-    for letter in string.gmatch(text, LETTER) do
-      local which = ours[letter] and font or spare
-      if last and last.font == which then
-        last.text = last.text .. letter
-      else
-        last = { font = which, text = letter }
-        list[#list + 1] = last
-      end
-    end
-    return list
-  end
-
-  function draw.width(text)
-    local w = 0
-    for _, piece in ipairs(pieces(text)) do w = w + piece.font:getWidth(piece.text) end
-    return w
-  end
-
   function draw.text(name, text, x, y)
     colour(name)
-    for _, piece in ipairs(pieces(text)) do
-      g.setFont(piece.font)
-      g.print(piece.text, x, piece.font == font and y or y + index.base - SPARE_BASE)
-      x = x + piece.font:getWidth(piece.text)
-    end
+    g.setFont(font)
+    g.print(text, x, y)
   end
 
   return draw

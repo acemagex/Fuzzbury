@@ -1,0 +1,12 @@
+# The pet sleeps.
+letters k=ink
+size 8x7
+part zz
+  stamp 1,0
+  | ....kkk
+  | ......k
+  | .....k.
+  | kkk.kkk
+  | ..k....
+  | .k.....
+  | kkk....

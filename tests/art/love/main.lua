@@ -48,7 +48,7 @@ local function add(sum, c)
 end
 
 local function test()
-  for _, kind in ipairs({ "species", "things" }) do
+  for _, kind in ipairs({ "species", "things", "signs" }) do
     for _, name in ipairs(reader.pack[kind]) do
       local record = load(kind .. "/" .. name .. ".lua")
       local ages = {}

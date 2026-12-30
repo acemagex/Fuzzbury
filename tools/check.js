@@ -8,7 +8,8 @@
 // 4. Nothing personal: no path with a user name in it, and no folder that only the author's PC has
 // 5. No LÖVE and no platform's name in what all platforms share: core/, game/ and content/ (tools/check-platforms.js)
 // 6. The tests of core/, game/ and content/, in every Lua that is here (tools/test-luas.js). GitHub has all four
-// 7. The drawings in art/: each can be drawn, with colours of the palette, and the pack shows the same (tools/test-art.js)
+// 7. The drawings in art/: each can be drawn, with colours of the palette, and the pack shows the same (tools/test-art.js);
+//    none is too much for a pocket board, and every letter with an accent is known (tools/check-content.js)
 // 8. The game without a window or a sound: adopts, cares, jumps ahead, damages saves, restarts (tools/test-game.js)
 'use strict';
 const fs = require('fs');
@@ -18,6 +19,7 @@ const { testLuas } = require('./test-luas.js');
 const { testArt } = require('./test-art.js');
 const { testGame } = require('./test-game.js');
 const { checkPlatforms } = require('./check-platforms.js');
+const { checkContent } = require('./check-content.js');
 
 const root = path.dirname(__dirname);
 const KB = 1024;
@@ -68,7 +70,9 @@ problems.push(...checkPlatforms());
 const luas = testLuas();
 problems.push(...luas.problems);
 
-problems.push(...testArt().problems);
+const art = testArt();
+problems.push(...art.problems);
+if (art.made) problems.push(...checkContent(art.made));
 
 problems.push(...testGame().problems); // packs the drawings itself
 

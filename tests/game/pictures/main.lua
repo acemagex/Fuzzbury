@@ -1,5 +1,6 @@
--- Plays the day of tests/game/day.lua in LÖVE with the game's real drawing, and prints a picture at the end of each
--- scene, as a PNG in base64. Started by tests/game/pictures.js, on Windows and as a web page.
+-- Tries LÖVE's own part with the small test in tests/game/platform.lua, then plays the day of tests/game/day.lua in LÖVE
+-- with the game's real drawing, and prints a picture at the end of each scene, as a PNG in base64. Started by
+-- tests/game/pictures.js, on Windows and as a web page.
 
 local cage = require("tests.cage")
 
@@ -11,6 +12,11 @@ end
 
 local scene -- the one that waits for its picture
 local function tell(data)
+  if scene.see then
+    scene.see(data)
+    scene = nil
+    return
+  end
   local png = data:encode("png"):getString()
   print("[picture] " .. string.gsub(scene.name, " ", "_") .. " " .. love.data.encode("string", "base64", png))
   scene = nil
@@ -52,10 +58,29 @@ function love.errorhandler(why) -- LÖVE's own shows a blue screen and waits
   return function() return 1 end
 end
 
+local function try_platform()
+  local function nothing() end
+  local platform = load("love2d.platform")(function(...) print(string.format(...)) end, 0, nothing)
+  if not love.audio then platform.sound = { play = nothing, volume = nothing } end -- tests/game/tests.lua tries it
+  local pictures = 0
+  load("tests.platform")(platform, function(paint)
+    local seen
+    scene = { name = "a try", w = 200, h = 120, draw = paint, see = function(data) seen = data end }
+    coroutine.yield()
+    pictures = pictures + 1
+    return function(x, y)
+      local r, g, b = seen:getPixel(x, y)
+      return math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)
+    end
+  end)
+  print("LÖVE's own part passes the small test, seen in " .. pictures .. " pictures")
+end
+
 local day
 function love.load()
   io.stdout:setvbuf("no")
   day = coroutine.create(function()
+    try_platform()
     require("tests.day")({
       load = load, chance = cage.chance, draw = function(load_here) return load("love2d.draw")(load_here) end,
       picture = function() end, tell = function() end,

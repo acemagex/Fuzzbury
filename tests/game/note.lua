@@ -1,9 +1,10 @@
 -- Takes the place of what a platform draws with, and writes down what it is told: `draw` in game/platform.lua. What no
--- platform could draw is an error: a place between two pixels, a colour, a frame, a coat or a sign that doesn't exist.
+-- platform could draw is an error: a place between two pixels, a colour, a frame, a coat or a letter that doesn't exist.
 
 return function(load, digits, write)
-  local art, signs = load("game.pack")(load), load("content.signs")
-  local draw, open, cut = {}, false, false
+  local art = load("game.pack")(load)
+  local draw, open, cut, ours = {}, false, false, {}
+  for letter in string.gmatch(art.index.letters.letters, ".[\128-\191]*") do ours[letter] = true end
 
   local function note(what, ...)
     if not open then error(what .. " outside of a picture", 3) end
@@ -48,13 +49,10 @@ return function(load, digits, write)
     note("fill", colour(name), x, y, w, h)
   end
   function draw.text(name, text, x, y)
-    if text ~= string.lower(text) then error("capitals in " .. text, 2) end
+    for letter in string.gmatch(text, ".[\128-\191]*") do
+      if not ours[letter] then error("no letter is drawn for " .. letter .. " in " .. text, 2) end
+    end
     note("text", colour(name), text, x, y)
-  end
-  function draw.width(text) return 5 * #string.gsub(text, "[\128-\191]", "") end
-  function draw.sign(name, x, y)
-    if not signs[name] then error("no sign " .. tostring(name), 2) end
-    note("sign", name, x, y)
   end
 
   return draw

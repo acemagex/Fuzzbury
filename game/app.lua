@@ -13,7 +13,7 @@ return function(platform)
   local world = platform.load("game.platform")(platform)
   local core = world.load("core")
   local app = { world = world, core = core, art = world.load("game.pack")(world.load) }
-  local look = world.load("game.look")(world.draw, app.art, world.load("content.signs"))
+  local look = world.load("game.look")(world.draw, app.art, world.load("game.letters")(app.art.index.letters))
   app.settings = world.load("game.settings")(world.disk)
   function app.speak(language)
     app.words = world.load("game.words")(world.load, language)
