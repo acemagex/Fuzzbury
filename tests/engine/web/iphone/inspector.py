@@ -1,10 +1,11 @@
-"""Prints what stands in the console of a page in the simulator's Safari, as JSON.
+"""Listens to the console of a page in the simulator's Safari, and prints what it heard as JSON.
 
     python3 inspector.py http://localhost:8137/
 
-It asks the way Safari's own Web Inspector on a Mac does, so it also sees what the browser itself has
-to say, which a script in the page can't. Safari keeps a page's messages, so asking once at the end is
-enough. Each message on the line is a binary property list with its length in front.
+It asks the way Safari's own Web Inspector on a Mac does, so it also hears what the browser itself has
+to say, which a script in the page can't. Safari only tells what comes after it was asked: it prints
+"listening" once it has, and goes on through reloads until its input is closed. Each message on the
+line is a binary property list with its length in front.
 """
 import glob
 import json
@@ -12,11 +13,12 @@ import plistlib
 import socket
 import struct
 import sys
+import threading
 import time
 import uuid
 
 
-def console(line, address, seconds=40, quiet=4):
+def console(line, address, enough, seconds=120):
     me, sender = str(uuid.uuid4()), str(uuid.uuid4())
     found, trace, page = [], [], {}
     line.settimeout(0.5)
@@ -58,11 +60,13 @@ def console(line, address, seconds=40, quiet=4):
                     found.append({k: one.get(k) for k in ('level', 'source', 'text', 'url', 'repeatCount')})
                 elif 'error' in inner:
                     trace.append(inner['error'])
+                elif inner.get('id') == 2:
+                    print('listening', flush=True)
 
     send('_rpc_reportIdentifier:')
-    start = last = time.time()
+    start = time.time()
     waiting = b''
-    while time.time() - start < seconds and not (found and time.time() - last > quiet):
+    while time.time() - start < seconds and not enough.is_set():
         try:
             more = line.recv(65536)
         except socket.timeout:
@@ -76,16 +80,15 @@ def console(line, address, seconds=40, quiet=4):
             words, waiting = plistlib.loads(waiting[4:4 + size]), waiting[4 + size:]
             trace.append(words['__selector'])
             hear(words['__selector'], words.get('__argument', {}))
-            last = time.time()
-    return {'console': found, 'trace': trace[:200]}
+    return {'console': found, 'trace': trace[:300]}
 
 
 if __name__ == '__main__':
-    result = {'console': [], 'trace': ['no line to Safari']}
-    for place in glob.glob('/private/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket'):
-        line = socket.socket(socket.AF_UNIX)
-        line.connect(place)
-        result = console(line, sys.argv[1])
-        if result['console']:
-            break
-    print(json.dumps(result))
+    over = threading.Event()
+    threading.Thread(target=lambda: (sys.stdin.read(), over.set()), daemon=True).start()
+    places = glob.glob('/private/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket')
+    if len(places) != 1:
+        sys.exit(f'{len(places)} lines to a simulator instead of one: {places}')
+    unix = socket.socket(socket.AF_UNIX)
+    unix.connect(places[0])
+    print(json.dumps(console(unix, sys.argv[1], over)))

@@ -199,12 +199,23 @@ const parts = {
     await tapPet('a tap then');
   },
 
-  // The browser's own complaints are only there if the one made here on purpose is.
+  // What the console says from the start of the page to the second tap. That nothing of the browser's
+  // own is there only counts if the complaint provoked at the end is.
   async console() {
+    const enough = await phone.listen(url());
+    await reload();
+    for (const n of ['first', 'second']) await tapPet(`the ${n} tap`);
     await run(`document.createElement('canvas').getContext('webgl').enable(0x1234)`);
-    const lines = await phone.console(url());
+    await wait(2000);
+    const lines = await enough();
     const own = lines.filter((l) => !/: \[(ready|pat|sound|save|frames|size)\b/.test(l));
-    say(`console: ${lines.length} lines, the browser's own are`, /INVALID_ENUM/.test(lines.join()) ? 'among them' : 'NOT SEEN', '| not printed by the game:', own.map((l) => '\n          ' + l).join('') || 'none');
+    say(`console: ${lines.length} lines, the start of the game is`, /\[ready\]/.test(lines.join()) ? 'among them' : 'NOT SEEN', ', the provoked complaint is', /INVALID_ENUM/.test(lines.join()) ? 'among them' : 'NOT SEEN',
+      '| not printed by the game:', own.map((l) => '\n          ' + l).join('') || 'none');
+  },
+
+  async letters() {
+    const found = await run(`return (${fs.readFileSync(path.join(__dirname, 'letters.js'), 'utf8').replace(/^\/\/.*\n/gm, '')})(test.real)`, 60);
+    say('letters that can be seen, of 12:', Object.entries(found).map(([how, n]) => `\n          ${how}: ${n}`).join(''));
   },
 
   // Safari is ended about a second after a tap, without a goodbye. The tap after that is the cleanest

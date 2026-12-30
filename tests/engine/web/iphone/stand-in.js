@@ -66,7 +66,7 @@ module.exports = async (folder) => {
     tree: async () => 'nothing to tell',
     picture: async (file) => fs.writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')),
     kill: async () => { child.kill(); await over; ws.close(); child = null; return 1; },
-    console: async () => said,
+    listen: async () => { said = []; return async () => said; },
     stop: async () => {
       if (child) { child.kill(); await over; }
       await wait(1000);
