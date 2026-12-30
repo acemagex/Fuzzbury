@@ -1,0 +1,291 @@
+-- The running game: what is open, and how the rules, the save, the sound and the screens work together.
+--
+-- It never calls LÖVE. The world is handed in, so a test can run all of it without a window:
+--   load(module)       like require; nil when there is no such file
+--   list(folder)       the names of its files
+--   disk               read and write, see saving.lua
+--   now(), random()    see knowledge/technical/architecture.md
+--   sound              play(name, voice, pitch), volume(kind, 0 to 1); see sound.lua
+--   art                the packed drawings, see pack.lua
+--   say(format, ...)   one line for a log; the web page and the tests listen to it
+
+local MOMENT_PITCH = { baby = 1.35, adult = 1, elder = 0.85 }
+local LOUDEST = 5
+
+return function(world)
+  local core = world.load("core")
+  local app = { world = world, core = core, art = world.art }
+  app.settings = world.load("game.settings")(world.disk)
+  function app.speak(language)
+    app.words = world.load("game.words")(world.load, language)
+    world.say("[language] %s", language) -- the web page has a few words of its own to say
+  end
+  app.speak(app.settings.language)
+  app.home = world.load("content.home")
+  app.moments = world.load("content.moments")
+  app.names = world.load("content.names")
+  local layout = world.load("game.layout")
+  local saving = world.load("game.saving")(core, world.disk, world.random)
+
+  -- Species: whatever lies in content/species/.
+  app.species = {}
+  for _, file in ipairs(world.list("content/species")) do
+    local name = string.match(file, "^(.+)%.lua$")
+    if name then
+      local species = world.load("content.species." .. name)
+      app.species[#app.species + 1] = { name = name, order = species.order, gait = species.gait, voice = species.voice }
+      app.species[name] = app.species[#app.species]
+    end
+  end
+  table.sort(app.species, function(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.name < b.name
+  end)
+
+  app.languages = {}
+  for _, file in ipairs(world.list("content/words")) do
+    app.languages[#app.languages + 1] = string.match(file, "^(.+)%.lua$")
+  end
+  table.sort(app.languages)
+
+  app.actor = world.load("game.actor")(app.moments, app.home, world.random)
+  app.touch = world.load("game.touch")(function() return app.screen.spots() end)
+
+  -- ---- Screens. A card lies on the screen below it, which goes on living. ----
+
+  function app.open(name, ...)
+    app.touch.cancel()
+    app.touch.focus = nil
+    app.screen = world.load("game.screens." .. name)(app, ...)
+    app.screen.name = name
+    app.fresh = true
+    return app.screen
+  end
+
+  function app.card(name, ...)
+    local below = app.screen
+    app.open(name, ...).below = below
+  end
+
+  function app.close_card()
+    app.touch.cancel()
+    app.screen = app.screen.below
+    app.fresh = true
+  end
+
+  -- A line of news on the screen, for some seconds.
+  function app.tell(text) app.news = { text = text, left = 5 } end
+
+  -- ---- Sound ----
+
+  function app.volumes()
+    world.sound.volume("effects", app.settings.effects / LOUDEST)
+    world.sound.volume("music", app.settings.music / LOUDEST)
+  end
+
+  function app.set(name, value)
+    app.settings.set(name, value)
+    if name == "music" and value > 0 then app.settings.set("radio", value) end
+    if name == "language" then app.speak(value) end
+    app.volumes()
+    app.fresh = true
+  end
+
+  -- The radio in the room. Music plays only once somebody has asked for it.
+  function app.radio()
+    app.set("music", app.settings.music > 0 and 0 or app.settings.radio)
+  end
+
+  -- Shows a moment and plays its sound.
+  function app.perform(name, unasked)
+    local moment = app.actor.play(name, unasked)
+    if not moment or not moment.sound then return end
+    local species = app.species[app.looks.species]
+    world.sound.play(moment.sound, species and species.voice, MOMENT_PITCH[app.looks.age] or 1)
+  end
+
+  -- What the pet on the screen looks like; during an adoption it isn't in the home yet.
+  function app.show(species, coat, age)
+    app.looks = { species = species, coat = coat, age = age }
+    app.actor.wear(app.art.species(species, age), app.species[species] and app.species[species].gait)
+    app.fresh = true
+  end
+
+  -- ---- The home ----
+
+  local function first_pet()
+    local id
+    for each in pairs(app.household.pets) do
+      if not id or each < id then id = each end
+    end
+    return id and app.household.pets[id]
+  end
+
+  local function look_again()
+    app.pet = first_pet()
+    if app.pet then
+      core.pet.step(app.pet, world.now(), world.random)
+      app.show(app.pet.species, app.pet.coat, core.pet.age(app.pet))
+    end
+  end
+
+  function app.open_home()
+    local home, state, details = saving.open(world.now())
+    world.say("[home] %s %s", state, details or "")
+    if not home then return app.open("notice", app.words("save_" .. state)) end -- newer, or unknown
+    app.household = home
+    look_again()
+    app.open(app.pet and "home" or "adopt")
+    if state == "older" or state == "lost" then app.tell(app.words("save_" .. state)) end
+  end
+
+  -- After every deed of the player: onto the disk at once.
+  local function keep()
+    local fine, why = saving.write(app.household, world.now())
+    if fine then
+      world.say("[save] %.0f", core.household.changes(app.household))
+    elseif why == "moved" or why == "newer" or why == "unknown" then
+      app.open_home() -- another window went on with this home; its save is the one that counts
+    else
+      world.say("[save failed] %s", why)
+      app.tell(app.words("save_failed"))
+    end
+  end
+
+  -- When the window comes to the front, another one may have gone on in the meantime.
+  function app.back_in_front()
+    if app.household and saving.moved() then app.open_home() end
+  end
+
+  local function deed(name, coins, moment)
+    if not coins then return nil end
+    world.say("[deed] %s %d", name, coins)
+    if coins > 0 then
+      world.sound.play("coin")
+      if app.screen.float then app.screen.float("+" .. coins) end
+    end
+    if moment then app.perform(moment) end
+    keep()
+    return coins
+  end
+
+  function app.adopt(species, coat, name)
+    local kinds, all = {}, core.numbers.personalities
+    for each in pairs(all) do kinds[#kinds + 1] = each end
+    table.sort(kinds)
+    local personality = kinds[1 + math.floor(world.random() * #kinds)]
+    app.pet = core.household.adopt(app.household,
+      { species = species, coat = coat, personality = personality, name = name }, world.now(), world.random)
+    app.show(species, coat, core.pet.age(app.pet))
+    app.open("home")
+    app.tell(app.words("adopted", { name = name }))
+    deed("adopt", 0, "hello")
+  end
+
+  function app.care(what)
+    if deed(what, core.household.care(app.household, app.pet, what), what) then return true end
+    app.perform("declined")
+    app.tell(app.words("declined", { name = app.pet.name }))
+    return false
+  end
+
+  function app.clean_up()
+    if deed("clean", core.household.clean_up(app.household, app.pet)) then world.sound.play("clean") end
+  end
+
+  function app.turn_young()
+    if not core.household.turn_young(app.household, app.pet) then return end
+    app.was = app.looks
+    app.perform("young") -- meanwhile the screen shows the old one and the new one in turn
+    app.show(app.pet.species, app.pet.coat, core.pet.age(app.pet))
+    app.tell(app.words("young_done", { name = app.pet.name }))
+    deed("young", 0)
+  end
+
+  function app.rename(name)
+    if core.household.rename(app.household, app.pet, name, world.now()) then deed("name", 0) end
+  end
+
+  -- ---- What main.lua passes on ----
+
+  function app.resize(width, height, safe)
+    app.view = layout(app.art.room(app.home.room), width, height, safe)
+    app.fresh = true
+  end
+
+  function app.update(dt)
+    app.actor.update(dt)
+    if app.pet then
+      local poops = app.pet.poops
+      local moment = core.pet.step(app.pet, world.now(), world.random)
+      if moment then app.perform(moment, true) end
+      if app.pet.poops > poops then world.sound.play("poop") end
+      local age = core.pet.age(app.pet)
+      if age ~= app.looks.age then app.show(app.pet.species, app.pet.coat, age) end
+    end
+    -- On the web page the drawings of a species may still be on their way.
+    if app.looks and not app.actor.drawing then
+      app.actor.wear(app.art.species(app.looks.species, app.looks.age), app.actor.gait)
+    end
+    if app.news and not app.screen.below then -- it lies under a card, and waits for it to close
+      app.news.left = app.news.left - dt
+      if app.news.left <= 0 then app.news, app.fresh = nil, true end
+    end
+    local screen = app.screen
+    while screen do
+      if screen.update then screen.update(dt) end
+      screen = screen.below
+    end
+  end
+
+  local function art_pixels(x, y)
+    return (x - app.view.left) / app.view.scale, (y - app.view.top) / app.view.scale
+  end
+  function app.press(x, y)
+    app.fresh = true
+    if app.touch.press(art_pixels(x, y)) then world.sound.play("tap") end
+  end
+  function app.move(x, y) app.touch.move(art_pixels(x, y)) end
+  function app.release(x, y)
+    app.fresh = true
+    app.touch.release(art_pixels(x, y))
+  end
+
+  function app.key(key)
+    app.fresh = true
+    if app.screen.key and app.screen.key(key) then return end
+    if key == "escape" or key == "acback" then
+      if app.screen.below then app.close_card() end
+    else
+      app.touch.key(key)
+    end
+  end
+
+  function app.text(text)
+    app.fresh = true
+    if app.screen.text then app.screen.text(text) end
+  end
+
+  -- Whether something moves smoothly right now. Else ten pictures a second are plenty.
+  function app.lively()
+    local act = app.actor.act
+    return app.fresh or app.touch.down ~= nil or (act ~= nil and (act.path or act.to) ~= nil)
+      or app.screen.lively ~= nil and app.screen.lively()
+  end
+
+  function app.draw(paint)
+    app.fresh = false
+    paint.begin(app.view, app.touch.down, app.touch.focus)
+    local function draw(screen)
+      if screen.below then draw(screen.below) end
+      screen.draw(paint)
+      if app.news and not screen.below then paint.news(app.news.text) end
+    end
+    draw(app.screen)
+    paint.finish()
+  end
+
+  app.volumes()
+  app.open_home()
+  return app
+end

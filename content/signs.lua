@@ -1,0 +1,86 @@
+-- Small signs above a pet and on the buttons. Stand-ins until art/ has drawings for them.
+--
+-- A letter is a colour of art/palette.txt, a dot stays empty.
+
+return {
+  letters = {
+    r = "rose", R = "rose-", k = "ink", w = "snow+", b = "sky", B = "sky-", y = "butter", Y = "butter*",
+    m = "cocoa", M = "cocoa*", l = "lilac-", g = "smoke-", h = "butter+",
+  },
+  heart = {
+    ".rr.rr.",
+    "rwrrrrr",
+    "rrrrrrr",
+    ".rrrrR.",
+    "..rrR..",
+    "...R...",
+  },
+  zz = {
+    "....kkk",
+    "......k",
+    ".....k.",
+    "kkk.kkk",
+    "..k....",
+    ".k.....",
+    "kkk....",
+  },
+  what = {
+    ".kkk.",
+    "k...k",
+    "...k.",
+    "..k..",
+    ".....",
+    "..k..",
+  },
+  no = {
+    "R...R",
+    ".R.R.",
+    "..R..",
+    ".R.R.",
+    "R...R",
+  },
+  bubbles = {
+    "..bbb..",
+    ".bw..b.",
+    ".b...bB",
+    ".b...bB",
+    "b.bbb..",
+    ".b.....",
+  },
+  sparks = {
+    "...y...",
+    "...y..y",
+    ".yyhyy.",
+    "...y...",
+    "y..y...",
+  },
+  coin = {
+    ".YYYY.",
+    "YyhhyY",
+    "YyhyyY",
+    "YyyyyY",
+    "YyyyyY",
+    ".YYYY.",
+  },
+  poop = {
+    ".....MM....",
+    "....MmmM...",
+    "...MmmmM...",
+    "...MmmmmM..",
+    "..MmmmmmmM.",
+    ".MmmmmmmmM.",
+    ".MmwkmkwmmM",
+    "MmmmmmmmmmM",
+    ".MMMMMMMMM.",
+  },
+  gear = {
+    "...gg...",
+    ".g.gg.g.",
+    "..gggg..",
+    "gggwwggg",
+    "gggwwggg",
+    "..gggg..",
+    ".g.gg.g.",
+    "...gg...",
+  },
+}

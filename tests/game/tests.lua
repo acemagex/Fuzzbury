@@ -1,0 +1,827 @@
+-- What the game has to do, tried on its real files. How it runs: tests/game/main.lua.
+
+local HOUR, DAY = 3600, 86400
+local SLOTS = { "home-a.txt", "home-b.txt" }
+
+return function(t)
+  local test, start = t.test, t.start
+  local core = require("core")
+
+  local function same(got, wanted, what)
+    if got ~= wanted then error((what or "it") .. " is " .. tostring(got) .. " instead of " .. tostring(wanted), 2) end
+  end
+  local function yes(value, what) if not value then error("not so: " .. what, 2) end end
+
+  local function adopt(on)
+    local game = start(on)
+    same(game.app.screen.name, "adopt", "the first screen")
+    game.tap("adopt")
+    same(game.app.screen.name, "home", "the screen after an adoption")
+    return game
+  end
+  local function number(text) return tonumber(string.match(text or "", "^copy (%d+) ")) or 0 end
+  -- The files of the newest copy and of the one before.
+  local function newest(disk)
+    if number(disk.read(SLOTS[1])) > number(disk.read(SLOTS[2])) then return SLOTS[1], SLOTS[2] end
+    return SLOTS[2], SLOTS[1]
+  end
+  -- A copy with other content, and with sums that are right, as another version of the game would write it.
+  local function first_line(count, when) return string.format("copy %d %d %d\n", count, when, (count * 31 + when) % 9973) end
+  local function rewrite(text, change, count)
+    local old, when, body = text:match("^copy (%d+) (%d+)[^\n]*\n(.*)sum [^\n]*\n$")
+    body = change(body)
+    local a, b = 1, 0
+    for i = 1, #body do
+      a = (a + body:byte(i)) % 65521
+      b = (b + a) % 65521
+    end
+    return first_line(count or tonumber(old), tonumber(when)) .. body .. string.format("sum %d %d\n", a, b)
+  end
+  local function files_of(disk)
+    local files = {}
+    for name, text in pairs(disk.files) do files[name] = text end
+    return files
+  end
+  local ALL = { SLOTS[1], SLOTS[2], "home-day.txt" }
+  local function has_text(seen, text)
+    for _, one in ipairs(seen.texts) do if one.text:find(text, 1, true) then return true end end
+    return false
+  end
+
+  -- ---- A pet lives there ----
+
+  test("the first start: choose, name, adopt", function()
+    local game = start()
+    local app = game.app
+    same(app.screen.name, "adopt", "the first screen")
+    game.draw()
+    local first = app.looks.species
+    game.tap("other")
+    yes(app.looks.species ~= first, "another species after a tap on 'other'")
+    local coat = app.looks.coat
+    game.tap("coat")
+    yes(app.looks.coat ~= coat, "another coat after a tap on 'coat'")
+    game.tap("name")
+    same(app.screen.name, "name", "the screen after a tap on 'name'")
+    for _ = 1, 12 do game.tap("delete") end
+    for _, key in ipairs({ "key m", "key o", "key p", "key s" }) do game.tap(key) end
+    game.tap("done")
+    yes(has_text(game.draw(), "mops"), "the new name is on the screen")
+    game.tap("adopt")
+    same(app.pet.name, "Mops", "the pet's name")
+    same(app.pet.species, app.looks.species, "the pet's species")
+    same(core.pet.age(app.pet), "baby", "its age")
+    yes(core.numbers.personalities[app.pet.personality], "it has a personality")
+    yes(love.filesystem.getInfo("home-a.txt"), "the save is on the disk right after the adoption")
+    game.draw()
+  end)
+
+  test("every kind of care, with its coins and its sound", function()
+    local game = adopt()
+    local app = game.app
+    game.pass(20 * HOUR)
+    for _, what in ipairs({ "feed", "play", "nap", "wash" }) do
+      local need = core.numbers.cares[what].need
+      local before, coins = core.pet.level(app.pet, need), core.household.coins(app.household)
+      game.tap(what)
+      yes(core.pet.level(app.pet, need) > before, what .. " fills " .. need)
+      same(core.household.coins(app.household), coins + core.numbers.cares[what].coins, "the coins after " .. what)
+      same(app.actor.act.name, what, "what the pet shows after " .. what)
+    end
+    local fun = app.pet.fun
+    game.tap("pet")
+    yes(app.pet.fun > fun, "stroking makes fun")
+    yes(game.has_said("[sound] munch") and game.has_said("[sound] coin") and game.has_said("[sound] voice"), "it could be heard")
+
+    for _ = 1, 3 do game.tap("feed") end
+    same(app.actor.act.name, "declined", "what a full pet shows")
+    yes(app.news and has_text(game.draw(), "enough"), "and it says so")
+  end)
+
+  test("poop comes with time and goes with a tap", function()
+    local game = adopt()
+    game.pass(15 * HOUR)
+    local poops, coins = game.app.pet.poops, core.household.coins(game.app.household)
+    yes(poops > 0, "there is a poop after 15 hours")
+    game.tap("poop " .. poops)
+    same(game.app.pet.poops, poops - 1, "the poops after a tap")
+    same(core.household.coins(game.app.household), coins + 1, "the coins after it")
+  end)
+
+  test("it grows up, grows old and turns young again", function()
+    local game = adopt()
+    local app, ages = game.app, {}
+    for _ = 1, 40 do
+      game.pass(DAY)
+      game.tap("pet")
+      if app.looks.age ~= ages[#ages] then ages[#ages + 1] = app.looks.age end
+    end
+    same(table.concat(ages, " "), "baby adult elder", "the ages it had")
+    local name = app.pet.name
+    game.tap("young")
+    same(core.pet.age(app.pet), "baby", "its age afterwards")
+    same(app.pet.lives, 2, "its lives")
+    same(app.pet.name, name, "its name")
+    yes(not game.spot("young"), "the button is gone")
+    for _ = 1, 60 do
+      game.pass(1 / 20)
+      game.draw()
+    end
+  end)
+
+  test("it idles by the rules for a day, and everything it does has a picture and a sound", function()
+    local game = adopt()
+    local seen = {}
+    for _ = 1, 4000 do
+      game.pass(20, 4)
+      game.app.actor.update(15) -- the pet has finished by then
+      local act = game.app.actor.act
+      if act then seen[act.name] = true end
+    end
+    for _, moment in ipairs(core.numbers.idle.moments) do
+      yes(game.app.moments[moment], "content/moments.lua has " .. moment)
+      game.app.perform(moment)
+      for _ = 1, 30 do
+        game.app.actor.update(0.1)
+        game.draw()
+      end
+    end
+    local walks = game.app.home.walks
+    local x, y = game.app.actor.x, game.app.actor.y
+    yes(x >= walks[1] and x <= walks[3] and y >= walks[2] and y <= walks[4], "it is still on the floor")
+  end)
+
+  -- ---- Saving ----
+
+  test("jump ahead, save, restart: everything is as it was", function()
+    local game = adopt()
+    for _ = 1, 5 do
+      game.pass(9 * HOUR)
+      for _, what in ipairs({ "feed", "play", "nap", "wash", "pet" }) do game.tap(what) end
+      if game.app.pet.poops > 0 then game.tap("poop 1") end
+    end
+    local before = core.save.write(game.app.household)
+    local again = start({ clock = game.clock })
+    same(again.has_said("[home]"), "[home] fine ", "how the save was opened")
+    same(again.app.screen.name, "home", "the first screen")
+    same(core.save.write(again.app.household), before, "the home after a restart")
+    same(again.app.household.hand, game.app.household.hand, "this device's label")
+
+    -- A week later nothing is lost either; both go through the same time.
+    local later = start({ clock = game.clock + 7 * DAY })
+    same(later.app.pet.name, game.app.pet.name, "the name after a week")
+    same(core.household.coins(later.app.household), core.household.coins(game.app.household), "the coins after a week")
+    t.note("a save takes %d bytes on the disk", #love.filesystem.read("home-a.txt"))
+  end)
+
+  local DAMAGE = {
+    ["cut off"] = function(text) return text:sub(1, #text - 40) end,
+    ["one letter wrong"] = function(text) return (text:gsub("name ([A-Z])", "name X%1", 1)) end,
+    ["empty"] = function() return "" end,
+    ["full of zeros"] = function(text) return ("\0"):rep(#text) end,
+    ["gone"] = function() return nil end,
+  }
+  for how, damage in pairs(DAMAGE) do
+    test("the newest copy is " .. how .. ": the one before is opened", function()
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      game.pass(9 * HOUR)
+      game.tap("feed")
+      local before, hand = core.save.write(game.app.household), game.app.household.hand
+      game.pass(HOUR)
+      game.tap("play")
+      local last = newest(disk)
+      disk.files[last] = damage(disk.files[last])
+
+      local again = start({ disk = disk, clock = game.clock })
+      yes(again.has_said("[home] older"), "it says that it opened an older copy")
+      yes(again.app.news, "the player hears of it")
+      yes(again.app.household.hand ~= hand, "a new label for this device, as a merge needs")
+      same(disk.files["hand.txt"], again.app.household.hand, "the label on the disk")
+      local old = core.save.read(before, hand)
+      for id, p in pairs(old.pets) do core.pet.step(p, game.clock, love.math.random) same(again.app.pet.id, id, "the pet") end
+      same(again.app.pet.food, old.pets[again.app.pet.id].food, "how full it is")
+      same(core.household.coins(again.app.household), core.household.coins(old), "the coins")
+
+      -- And it goes on from there without another alarm.
+      again.tap("wash")
+      local third = start({ disk = disk, clock = game.clock })
+      yes(third.has_said("[home] fine"), "the next start is a usual one: " .. table.concat(third.said, "; "))
+      same(core.household.changes(third.app.household), core.household.changes(again.app.household), "the deeds")
+    end)
+  end
+
+  test("both copies are damaged: the one from an earlier day is opened", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    game.pass(2 * DAY)
+    game = start({ disk = disk, clock = game.clock })
+    yes(disk.files["home-day.txt"], "there is a copy from an earlier day")
+    for _ = 1, 3 do game.tap("pet") end
+    disk.files[SLOTS[1]], disk.files[SLOTS[2]] = "rubbish", nil
+    local again = start({ disk = disk, clock = game.clock })
+    yes(again.has_said("[home] older"), "it says so")
+    same(again.app.pet.name, game.app.pet.name, "the pet")
+  end)
+
+  test("the copy from an earlier day is renewed, also after a clock that ran ahead", function()
+    local disk = t.stand_ins.disk()
+    local clock = 40000000
+    adopt({ disk = disk, clock = clock + 900 * DAY })
+    local before = disk.files["home-day.txt"] -- from a day that is far away
+    start({ disk = disk, clock = clock }).tap("pet")
+    yes(disk.files["home-day.txt"] ~= before, "it is renewed")
+    before = disk.files["home-day.txt"]
+    start({ disk = disk, clock = clock + 2 * HOUR }).tap("pet")
+    start({ disk = disk, clock = clock + 3 * HOUR })
+    same(disk.files["home-day.txt"], before, "the copy on the same day")
+  end)
+
+  test("no copy can be read: a new home, and the broken ones are kept", function()
+    local disk = t.stand_ins.disk()
+    adopt({ disk = disk })
+    for _, name in ipairs({ SLOTS[1], SLOTS[2], "home-day.txt" }) do disk.files[name] = "rubbish in " .. name end
+    local again = start({ disk = disk })
+    yes(again.has_said("[home] lost"), "it says so")
+    yes(again.app.news, "the player hears of it")
+    same(again.app.screen.name, "adopt", "the screen")
+    for _, name in ipairs(SLOTS) do yes(disk.files["home-broken.txt"]:find("rubbish in " .. name, 1, true), name .. " is kept") end
+    again.tap("adopt")
+    yes(start({ disk = disk }).has_said("[home] fine"), "the next start is a usual one")
+  end)
+
+  -- A newer game's save, and one that this version can't make sense of though nothing in it is damaged:
+  -- a mistake of ours, which an update can put right.
+  local FOREIGN = {
+    newer = function(body) return (body:gsub("^fuzzbury %d+", "fuzzbury " .. core.save.version + 1)) end,
+    unknown = function(body) return body .. "toy all ball 1\n" end,
+  }
+  for what, change in pairs(FOREIGN) do
+    test("a save that is " .. what .. " to this version is left alone", function()
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      game.tap("pet")
+      start({ disk = disk, clock = game.clock })
+      for _, name in ipairs(ALL) do disk.files[name] = rewrite(disk.files[name], change) end
+      local before = files_of(disk)
+
+      local again = start({ disk = disk, clock = game.clock })
+      yes(again.has_said("[home] " .. what), "it says so: " .. again.has_said("[home]"))
+      same(again.app.screen.name, "notice", "the screen")
+      yes(has_text(again.draw(), "update"), "the player hears what to do")
+      again.pass(DAY, 10)
+      again.app.press(400, 300)
+      again.app.release(400, 300)
+      again.app.key("return")
+      again.app.back_in_front()
+      for name, text in pairs(disk.files) do same(text, before[name], name) end
+    end)
+
+    test("a game that is " .. what .. " takes over while this one runs", function()
+      local disk = t.stand_ins.disk()
+      local saving = require("game.saving")(core, disk, love.math.random)
+      local home = saving.open(40000000)
+      core.household.adopt(home, { species = "dog", coat = "honey", personality = "calm", name = "Bo" }, 40000000, love.math.random)
+      yes(saving.write(home, 40000000), "it saves")
+      disk.files[SLOTS[2]] = rewrite(disk.files[SLOTS[1]], change, 9)
+      local before = files_of(disk)
+      yes(not saving.write(home, 40000000), "it doesn't save any more")
+      local _, state = saving.open(40000000)
+      same(state, what, "how the save was opened")
+      same(saving.sendable(40000000), nil, "what may be sent then")
+      for name, text in pairs(disk.files) do same(text, before[name], name) end
+    end)
+  end
+
+  test("a home that the rules couldn't read again is not written", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    game.tap("pet")
+    local before = files_of(disk)
+    game.app.pet.named_by = "nobody22"
+    game.tap("feed")
+    game.tap("play")
+    yes(game.has_said("[save failed]") and game.app.news, "the player hears of it")
+    for name, text in pairs(before) do same(disk.files[name], text, name) end
+  end)
+
+  test("a home that was lost stays in home-broken.txt, whatever breaks later", function()
+    local disk = t.stand_ins.disk()
+    local function break_all(name) for _, file in ipairs(ALL) do disk.files[file] = (disk.files[file] or "\npet x name Bo"):gsub("name %a+", "name " .. name, 1) end end
+    adopt({ disk = disk }).tap("pet")
+    break_all("First")
+    local game = start({ disk = disk })
+    game.tap("adopt")
+    for _ = 1, 3 do game.tap("pet") end
+    disk.files[newest(disk)] = ""
+    game = start({ disk = disk })
+    yes(game.has_said("[home] older"), "one copy was damaged")
+    yes(disk.files["home-broken.txt"]:find("name First", 1, true), "the home that was lost is still there")
+    break_all("Second")
+    start({ disk = disk }).tap("adopt")
+    local kept = ""
+    for name, text in pairs(disk.files) do if name:find("broken") then kept = kept .. text end end
+    yes(kept:find("name First", 1, true) and kept:find("name Second", 1, true), "both homes that were lost are there")
+  end)
+
+  test("everything is damaged and there is no room to keep it: nothing is written over", function()
+    local disk = t.stand_ins.disk()
+    adopt({ disk = disk }).tap("pet")
+    start({ disk = disk })
+    for _, name in ipairs(ALL) do disk.files[name] = disk.files[name]:gsub("name %a+", "name Damaged", 1) end
+    local before = files_of(disk)
+    disk.refuses = "broken" -- the others are there already and need no more room
+    local game = start({ disk = disk })
+    yes(game.has_said("[home] lost"), "it says so")
+    game.tap("adopt")
+    yes(game.has_said("[save failed]") and game.app.news, "the player hears that the new home isn't saved")
+    for _, name in ipairs(ALL) do same(disk.files[name], before[name], name) end
+    disk.refuses = nil
+    game.tap("pet")
+    yes(game.has_said("[save]"), "once there is room, it is saved")
+    yes(disk.files["home-broken.txt"]:find("name Damaged", 1, true), "and so is what was damaged")
+    same(core.household.changes(start({ disk = disk }).app.household), core.household.changes(game.app.household), "the deeds after a restart")
+  end)
+
+  test("a write that arrives although the disk reports an error costs nothing", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    game.pass(12 * HOUR)
+    local coins = core.household.coins(game.app.household)
+    disk.fails = "arrives"
+    game.tap("feed")
+    yes(game.has_said("[save failed]"), "it says so")
+    disk.fails = nil
+    local other = start({ disk = disk, clock = game.clock }) -- it opens what arrived
+    game.tap("play")
+    local now = core.household.coins(game.app.household)
+    yes(now > coins + 2, "both deeds count: " .. coins .. " coins became " .. now)
+    same(core.household.coins(start({ disk = disk, clock = game.clock }).app.household), now, "the coins after a restart")
+    other.app.back_in_front()
+    same(core.household.coins(other.app.household), now, "the coins in the other window")
+
+    -- One write arrives with an error, and the next ones don't arrive at all.
+    local deeds = core.household.changes(game.app.household)
+    for _, how in ipairs({ "arrives", "full", "full" }) do
+      disk.fails = how
+      game.tap("pet")
+    end
+    disk.fails = nil
+    game.tap("pet")
+    same(core.household.changes(start({ disk = disk, clock = game.clock }).app.household), deeds + 4, "the deeds after several errors")
+  end)
+
+  test("one wrong digit in the first line doesn't pass an older copy off as the newest", function()
+    for digit = 1, 9 do
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      for _ = 1, 3 do game.tap("pet") end
+      local _, older = newest(disk)
+      disk.files[older] = disk.files[older]:gsub("^copy %d", "copy " .. digit)
+      local again = start({ disk = disk, clock = game.clock })
+      same(core.household.changes(again.app.household), core.household.changes(game.app.household), "the deeds with a " .. digit)
+    end
+  end)
+
+  test("the copy from an earlier day is renewed also in a game that is never closed", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    local seen, times = nil, 0
+    for _ = 1, 40 do
+      game.pass(6 * HOUR)
+      game.tap("pet")
+      if disk.files["home-day.txt"] ~= seen then seen, times = disk.files["home-day.txt"], times + 1 end
+    end
+    yes(times >= 8 and times <= 11, "in ten days it was written " .. times .. " times")
+  end)
+
+  test("a disk that is full or stops halfway costs nothing but the last deed", function()
+    for _, how in ipairs({ "full", "half" }) do
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      game.pass(9 * HOUR)
+      game.tap("feed")
+      local good = core.household.changes(game.app.household)
+      disk.fails = how
+      game.tap("play")
+      game.tap("nap")
+      yes(game.has_said("[save failed]"), "it says so when the disk is " .. how)
+      yes(game.app.news, "the player hears of it")
+      disk.fails = nil
+      local copy = t.stand_ins.disk()
+      for name, text in pairs(disk.files) do copy.files[name] = text end
+      local again = start({ disk = copy, clock = game.clock })
+      same(core.household.changes(again.app.household), good, "the deeds that are left when the disk was " .. how)
+      -- And once there is space again, everything is saved.
+      game.tap("wash")
+      local later = start({ disk = disk, clock = game.clock })
+      same(core.household.changes(later.app.household), good + 3, "the deeds once it saves again")
+    end
+  end)
+
+  test("two windows with the same home: nobody's deeds get lost", function()
+    local disk = t.stand_ins.disk()
+    local one = adopt({ disk = disk })
+    local two = start({ disk = disk, clock = one.clock })
+    one.pass(9 * HOUR)
+    two.pass(9 * HOUR)
+    one.tap("feed")
+    two.app.back_in_front()
+    same(core.household.changes(two.app.household), core.household.changes(one.app.household), "what the second one knows")
+    two.tap("play")
+    one.tap("wash") -- without coming to the front first: it has to notice while saving
+    local saved = start({ disk = disk, clock = one.clock })
+    yes(saved.app.pet.fun >= two.app.pet.fun, "what the second window did is still there")
+  end)
+
+  test("only what is on the disk may be sent, and only with a clock that is set", function()
+    local disk = t.stand_ins.disk()
+    local saving = require("game.saving")(core, disk, love.math.random)
+    local home = saving.open(0)
+    same(saving.sendable(40000000), nil, "what may be sent before the first save")
+    core.household.adopt(home, { species = "dog", coat = "honey", personality = "calm", name = "Bo" }, 40000000, love.math.random)
+    disk.fails = "full"
+    saving.write(home, 40000000)
+    same(saving.sendable(40000000), nil, "what may be sent when it isn't on the disk")
+    disk.fails = nil
+    yes(saving.write(home, 40000000), "it saves")
+    same(saving.sendable(40000000), core.save.write(home), "what may be sent then")
+    same(saving.sendable(1000), nil, "what may be sent with a clock from 1 January 2026")
+  end)
+
+  -- ---- Screens, touch and keys ----
+
+  local SCREENS = {
+    { 1080, 1920, 6 }, { 1170, 2532, 7 }, { 2532, 1170, 7 }, { 750, 1334, 4 }, { 480, 320, 2 }, { 320, 480, 2 }, { 1920, 1080, 6 },
+    { 3840, 2160, 13 }, { 1280, 800, 5 }, { 2048, 1536, 8 }, { 1536, 2048, 8 }, { 960, 640, 4 }, { 800, 800, 3 }, { 1000, 1000, 4 },
+    { 240, 232, 1 }, { 344, 882, 2 }, { 1080, 2520, 6 },
+  }
+  test("every screen: whole numbers, the stage whole, the buttons inside and apart", function()
+    local game = adopt()
+    game.app.pet.poops = 3
+    for _, size in ipairs(SCREENS) do
+      for _, notch in ipairs({ 0, 100 }) do
+        local w, h = size[1], size[2]
+        if notch == 0 or math.min(w, h) >= 1000 then
+          local safe = notch > 0 and (w > h and { x = notch, y = 0, w = w - notch, h = h } or { x = 0, y = notch, w = w, h = h - notch }) or nil
+          game.app.resize(w, h, safe)
+          local view, name = game.app.view, w .. "x" .. h .. (safe and " with a notch" or "")
+          if not safe then same(view.scale, size[3], "the scale on " .. name) end
+          local function inside(box, what)
+            local x, y = view.left + box.x * view.scale, view.top + box.y * view.scale
+            local slack = view.scale -- the last pixel may stick out
+            yes(x >= (safe and safe.x or 0) - slack and y >= (safe and safe.y or 0) - slack and x + box.w * view.scale <= w + slack
+              and y + box.h * view.scale <= h + slack, what .. " is on the screen of " .. name)
+          end
+          inside(view.stage, "the stage")
+          yes(view.w * view.scale >= (safe and safe.w or w), "the picture fills " .. name)
+          yes(view.window.from_x + view.window.w <= 240 and view.window.from_y + view.window.h <= 320, "the window lies in the room on " .. name)
+          local spots = game.app.screen.spots()
+          for i, a in ipairs(spots) do
+            if not a.id:find("radio") then inside(a, a.id) end
+            for k = i + 1, #spots do
+              local b = spots[k]
+              if core.numbers.cares[a.id] and core.numbers.cares[b.id] then
+                yes(a.x + a.w <= b.x or b.x + b.w <= a.x or a.y + a.h <= b.y or b.y + b.h <= a.y, a.id .. " and " .. b.id .. " are apart on " .. name)
+              end
+            end
+          end
+          game.app.tell(game.app.words("save_older")) -- the longest there is
+          for _, one in ipairs(game.draw().texts) do yes(not one.covered, "'" .. one.text .. "' is not painted over on " .. name) end
+          game.app.card("name", "Bo", function() end)
+          for _, spot in ipairs(game.app.screen.spots()) do inside(spot, spot.id) end
+          game.draw()
+          game.app.close_card()
+          game.app.card("settings")
+          for _, spot in ipairs(game.app.screen.spots()) do inside(spot, spot.id) end
+          game.draw()
+          game.app.close_card()
+        end
+      end
+    end
+  end)
+
+  test("thumbs: beside a button, slipping off it, and stroking", function()
+    local game = adopt()
+    local app, view = game.app, game.app.view
+    local function deeds() return core.household.changes(app.household) end
+    local function at(x, y) return view.left + x * view.scale, view.top + y * view.scale end
+    game.pass(12 * HOUR)
+    local feed = game.spot("feed")
+    local before = deeds()
+    app.press(at(feed.x - 3, feed.y + 10))
+    app.release(at(feed.x - 9, feed.y + 10))
+    same(deeds(), before + 1, "deeds after a tap that missed a little")
+    app.press(at(feed.x + 5, feed.y + 10))
+    app.release(at(feed.x - 80, feed.y + 10))
+    same(deeds(), before + 1, "deeds after a finger that went away")
+    local pet = game.spot("pet")
+    local x, y = pet.x + pet.w / 2, pet.y + pet.h / 2
+    app.press(at(x, y))
+    for i = 1, 20 do app.move(at(x + (i % 2) * 10, y)) end
+    app.release(at(x, y))
+    yes(deeds() >= before + 4, "a long stroke counts more than once")
+  end)
+
+  test("the keyboard alone is enough", function()
+    local game = start()
+    local app = game.app
+    local function go(id)
+      for _ = 1, 40 do
+        if app.touch.focus == id then return end
+        local from, to = game.spot(app.touch.focus), game.spot(id)
+        local dx = from and (to.x + to.w / 2) - (from.x + from.w / 2) or 0
+        local dy = from and (to.y + to.h / 2) - (from.y + from.h / 2) or 1
+        app.key(math.abs(dx) > math.abs(dy) and (dx > 0 and "right" or "left") or (dy > 0 and "down" or "up"))
+      end
+      error("the arrow keys never got to " .. id)
+    end
+    go("name")
+    app.key("return")
+    same(app.screen.name, "name", "the screen")
+    for _ = 1, 12 do app.key("backspace") end
+    app.text("Zo")
+    -- The space bar presses the key that the arrows are on, and types nothing by itself.
+    go("key w")
+    app.key("space")
+    app.text(" ")
+    yes(has_text(game.draw(), "zow"), "one letter more")
+    app.key("backspace")
+    app.text("ë")
+    go("done")
+    app.key("return")
+    go("adopt")
+    app.key("return")
+    same(app.pet.name, "Zoë", "the name")
+    game.draw()
+    game.pass(12 * HOUR)
+    for _, what in ipairs({ "wash", "feed" }) do
+      go(what)
+      app.key("space")
+      same(app.actor.act.name, what, "what the pet shows")
+    end
+    go("settings")
+    app.tell("something new")
+    app.key("return")
+    same(app.screen.name, "settings", "the screen")
+    game.pass(20, 400)
+    for _, one in ipairs(game.draw().texts) do
+      if one.text == "settings" or one.text == "sounds" then yes(not one.covered, "no message lies on the card") end
+    end
+    yes(app.news, "it waits until the card is closed")
+    app.key("escape")
+    same(app.screen.name, "home", "the screen after escape")
+    app.key("escape")
+    same(app.screen.name, "home", "the screen after another escape")
+  end)
+
+  test("the arrow keys get everywhere, on every screen", function()
+    local game = adopt()
+    local app = game.app
+    app.pet.poops = 3
+    local function all(where)
+      local spots = app.screen.spots()
+      local reached, way = { [spots[1].id] = true }, { spots[1].id }
+      for _, id in ipairs(way) do -- grows while it runs
+        for _, key in ipairs({ "up", "down", "left", "right" }) do
+          app.touch.focus = id
+          app.touch.key(key)
+          if not reached[app.touch.focus] then
+            reached[app.touch.focus] = true
+            way[#way + 1] = app.touch.focus
+          end
+        end
+      end
+      for _, spot in ipairs(spots) do yes(reached[spot.id], "the arrow keys reach " .. spot.id .. " " .. where) end
+      app.touch.focus = nil
+    end
+    for _, size in ipairs(SCREENS) do
+      local name = "on " .. size[1] .. "x" .. size[2]
+      app.resize(size[1], size[2])
+      all(name)
+      app.card("name", "Bo", function() end)
+      all(name .. ", typing")
+      app.close_card()
+      app.card("settings")
+      all(name .. ", settings")
+      app.close_card()
+    end
+  end)
+
+  test("a new name", function()
+    local game = adopt()
+    game.tap("settings")
+    game.tap("rename")
+    for _ = 1, 12 do game.tap("delete") end
+    game.tap("done")
+    same(game.app.screen.name, "name", "the screen, since a pet needs a name")
+    yes(not game.spot("space"), "there is no key for a space")
+    -- One word, at most three digits: what doesn't fit is left out. The second space is one that doesn't break.
+    for _, one in ipairs({ { "  Mr. Bo-2!  ", "MrBo2" }, { "a\194\160b\226\128\131c\t\n", "Abc" }, { "r2d2c3p0", "R2d2c3p" }, { "0123456", "012" },
+      { "zoë ŝ×÷\240\159\144\182", "Zoëŝ" }, { "abcdefghijklmnopqrstuvwxyz", "Abcdefghijkl" } }) do
+      for _ = 1, 12 do game.app.key("backspace") end
+      game.app.text(one[1])
+      game.app.key("space")
+      game.tap("done")
+      same(game.app.pet.name, one[2], "the name after typing '" .. one[1] .. "'")
+      game.tap("settings")
+      game.tap("rename")
+    end
+    for _ = 1, 12 do game.app.key("backspace") end
+    game.app.text("Bo")
+    game.tap("done")
+    same(start({ clock = game.clock }).app.pet.name, "Bo", "the name after a restart")
+    game.tap("settings")
+    game.tap("rename")
+    game.tap("another")
+    game.tap("done")
+    yes(game.app.pet.name ~= "", "a name the game suggested")
+    for _, name in ipairs(game.app.names) do yes(name:find("^%u%l+$") and #name <= 12, "the game may suggest " .. name) end
+  end)
+
+  -- ---- Sound ----
+
+  test("volumes apart, kept, and nothing plays on and on unasked", function()
+    local game = adopt()
+    game.pass(HOUR, 600)
+    for _, source in ipairs(game.sources) do yes(not source.looping, "nothing loops before somebody asks") end
+    game.tap("settings")
+    for _ = 1, 6 do game.tap("effects less") end
+    same(game.app.settings.effects, 0, "the volume of the sounds")
+    local times = 0
+    for _, source in ipairs(game.sources) do times = times + source.times end
+    game.tap("back")
+    game.tap("pet")
+    for _, source in ipairs(game.sources) do times = times - source.times end
+    same(times, 0, "sounds played at volume 0")
+
+    local radio
+    for _, spot in ipairs(game.app.screen.spots()) do radio = radio or spot.id:match("^radio.*") end
+    game.app.touch.focus = radio
+    game.app.key("return")
+    yes(game.app.settings.music > 0, "the radio is on")
+    for _ = 1, 5000 do
+      game.pass(0)
+      if game.has_said("[music]") then break end
+    end
+    yes(game.has_said("[music]"), "the tune gets ready")
+    local tune = game.sources[#game.sources]
+    yes(tune.looping and tune.playing and tune.kind == "static", "it plays, whole in memory, again and again")
+    game.app.touch.focus = radio
+    game.app.key("return")
+    yes(not tune.playing, "the radio is off")
+    local again = start()
+    same(again.app.settings.effects, 0, "the volume of the sounds after a restart")
+    same(again.app.settings.music, 0, "the radio after a restart")
+  end)
+
+  test("the tune: loud enough, not too loud, and no seam", function()
+    local synth = require("game.synth")
+    local work = synth.tune(require("content.music"), love.timer.getTime)
+    local began, data = love.timer.getTime(), nil
+    repeat data = work(0.01) until data
+    local took = love.timer.getTime() - began
+    local peak, step, count = 0, 0, data:getSampleCount()
+    for i = 0, count - 1 do
+      peak = math.max(peak, math.abs(data:getSample(i)))
+      if i > 0 then step = math.max(step, math.abs(data:getSample(i) - data:getSample(i - 1))) end
+    end
+    yes(peak > 0.2 and peak < 0.95, "its peak is " .. peak)
+    local seam = math.abs(data:getSample(0) - data:getSample(count - 1))
+    yes(seam <= step, "the seam jumps by " .. seam .. ", and the tune itself by at most " .. step)
+    t.note("the tune lasts %.1f s, takes %d KB and %.2f s of work", data:getDuration(), data:getSize() / 1024, took)
+  end)
+
+  test("every sound can be made", function()
+    local synth = require("game.synth")
+    local function try(name, recipe)
+      if #recipe == 0 then return end
+      local data, peak = synth.sound(recipe), 0
+      for i = 0, data:getSampleCount() - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
+      yes(peak > 0.03 and peak < 0.95, "the peak of " .. name .. " is " .. peak)
+    end
+    for name, recipe in pairs(require("content.sounds")) do try(name, recipe) end
+    for _, species in ipairs(start().app.species) do try(species.name, species.voice) end
+  end)
+
+  -- ---- Content ----
+
+  test("content and drawings fit together", function()
+    local game = start()
+    local app, drawn = game.app, {}
+    for _, name in ipairs(app.art.index.species) do drawn[name] = true end
+    for _, species in ipairs(app.species) do
+      yes(drawn[species.name], species.name .. " has drawings")
+      yes(require("content.words.en").species[species.name], species.name .. " has its word")
+      drawn[species.name] = nil
+      for _, age in ipairs({ "baby", "adult", "elder" }) do
+        local drawing = app.art.species(species.name, age)
+        yes(drawing, species.name .. " is drawn as " .. age)
+        yes(app.art.moment(drawing, "blink"), species.name .. " can shut its eyes as " .. age)
+      end
+    end
+    same(next(drawn), nil, "a drawn species without a file in content/species/")
+    local signs, sounds = require("content.signs"), require("content.sounds")
+    for name, moment in pairs(app.moments) do
+      yes(not moment.sign or signs[moment.sign], name .. " has its sign")
+      yes(moment.sound == "voice" or sounds[moment.sound], name .. " has its sound")
+      yes(moment.walk or moment.seconds, name .. " takes time")
+    end
+    for what in pairs(core.numbers.cares) do yes(app.moments[what], "content/moments.lua has " .. what) end
+    same(#app.home.poops, core.numbers.poop.most, "the places for poop")
+    local middle = app.art.room(app.home.room).middle
+    for _, place in ipairs({ app.home.pet, app.home.poops[1], app.home.poops[2], app.home.poops[3], app.home.walks, { app.home.walks[3], app.home.walks[4] } }) do
+      yes(place[1] >= middle.x and place[1] <= middle.x + middle.w and place[2] >= middle.y and place[2] <= middle.y + middle.h,
+        "the place " .. place[1] .. "," .. place[2] .. " can be seen on every screen")
+    end
+  end)
+
+  test("a new species is a file and a drawing, and no code", function()
+    local on = {
+      more = { ["content/species"] = { "hamster.lua" } },
+      load = { ["content.species.hamster"] = { order = 0, gait = "steps", voice = { { "sine", 900, 1200, 0.1, 0.3 } } } },
+      tables = { ["art/species/hamster.lua"] = love.filesystem.load("art/species/cat.lua")() },
+    }
+    local game = start(on)
+    yes(has_text(game.draw(), "hamster"), "it stands first, as its order says, even without a word of its own")
+    game.tap("adopt")
+    same(game.app.pet.species, "hamster", "the pet's species")
+    game.pass(12 * HOUR)
+    for _, what in ipairs({ "feed", "pet" }) do game.tap(what) end
+    same(start(on).app.pet.species, "hamster", "the species after a restart")
+  end)
+
+  test("every word comes from content/words/, and what a translation lacks is English", function()
+    local made_up = { language = "~made up~", letters = { "abc" } }
+    local function mark(from)
+      local to = {}
+      for key, value in pairs(from) do to[key] = type(value) == "string" and "~" .. value or type(value) == "table" and key ~= "letters" and mark(value) or nil end
+      return to
+    end
+    for key, value in pairs(mark(require("content.words.en"))) do made_up[key] = made_up[key] or value end
+    made_up.nap = nil
+    local names = {}
+    for _, name in ipairs(require("content.names")) do names[name:lower()] = true end
+    local game = start({ load = { ["content.words.zz"] = made_up }, more = { ["content/words"] = { "zz.lua" } } })
+    local app = game.app
+    app.card("settings")
+    game.tap("language")
+    same(app.settings.language, "zz", "the language")
+    game.app.close_card()
+    local function check(where)
+      -- A line that is broken in two has its mark in the first part only, so each screen is read as one.
+      for _, one in ipairs(game.draw().texts) do
+        local text = one.text
+        local known = text:find("~", 1, true) or text:find("^[%d+<_-]*$") or text == "nap" or #text == 1
+          or names[text] or app.pet and text:find(app.pet.name:lower(), 1, true)
+        if not known then
+          local whole = false
+          for _, value in pairs(made_up) do
+            if type(value) == "string" and value:find(text, 1, true) then whole = true end
+            if type(value) == "table" then for _, word in pairs(value) do if word:find(text, 1, true) then whole = true end end end
+          end
+          yes(whole, "'" .. text .. "' on the screen " .. where .. " comes from the words")
+        end
+      end
+    end
+    game.tap("name")
+    for _ = 1, 12 do game.tap("delete") end
+    app.text("a")
+    check("name")
+    game.tap("done")
+    game.tap("adopt")
+    check("home")
+    for _ = 1, 4 do game.tap("feed") end
+    check("home, declined")
+    game.tap("settings")
+    check("settings")
+  end)
+
+  test("a species that is still on its way", function()
+    local missing = {}
+    local game = start({ missing = missing })
+    missing["art/species/cat.lua"], missing["art/species/snail.lua"] = true, true
+    game = start({ missing = missing })
+    yes(game.wants["species/cat"] and game.wants["species/snail"], "it asks for what is missing")
+    game.tap("other")
+    game.draw()
+    game.tap("coat")
+    game.tap("adopt")
+    same(game.app.screen.name, "adopt", "nobody can adopt what isn't there")
+    missing["art/species/cat.lua"] = nil
+    game.pass(1, 5)
+    game.draw()
+    game.tap("adopt")
+    same(game.app.pet.species, "cat", "the species, once it is there")
+
+    -- The pet itself is missing at the next start: the home runs without it until it comes.
+    missing["art/species/cat.lua"] = true
+    local again = start({ missing = missing, clock = game.clock + 9 * HOUR })
+    again.draw()
+    again.tap("feed")
+    missing["art/species/cat.lua"] = nil
+    again.pass(1, 5)
+    yes(again.app.actor.drawing, "it is there")
+    again.draw()
+  end)
+end

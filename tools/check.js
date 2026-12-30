@@ -8,12 +8,14 @@
 // 4. Nothing personal: no path with a user name in it
 // 5. The tests of core/, the rules of a pet, in every Lua that is here (tools/test-core.js). GitHub has all four
 // 6. The drawings in art/: each can be drawn, with colours of the palette, and the pack shows the same (tools/test-art.js)
+// 7. The game without a window or a sound: adopts, cares, jumps ahead, damages saves, restarts (tools/test-game.js)
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
 const { testCore } = require('./test-core.js');
 const { testArt } = require('./test-art.js');
+const { testGame } = require('./test-game.js');
 
 const root = path.dirname(__dirname);
 const KB = 1024;
@@ -61,6 +63,8 @@ const core = testCore();
 problems.push(...core.problems);
 
 problems.push(...testArt().problems);
+
+problems.push(...testGame().problems); // packs the drawings itself
 
 if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n` + problems.map((p) => '  - ' + p).join('\n'));
