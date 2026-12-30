@@ -1,0 +1,11 @@
+# The pet likes it.
+letters r=rose w=snow+ R=rose-
+size 8x6
+part heart
+  stamp 1,0
+  | .rr.rr.
+  | rwrrrrr
+  | rrrrrrr
+  | .rrrrR.
+  | ..rrR..
+  | ...R...

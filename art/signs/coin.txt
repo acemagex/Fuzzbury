@@ -1,0 +1,11 @@
+# What care earns.
+letters Y=butter* y=butter h=butter+
+size 6x6
+part coin
+  stamp 0,0
+  | .YYYY.
+  | YyhhyY
+  | YyhyyY
+  | YyyyyY
+  | YyyyyY
+  | .YYYY.

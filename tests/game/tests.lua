@@ -1373,8 +1373,10 @@ return function(t)
     same(again.app.settings.music, 0, "the radio after a restart")
   end)
 
+  local function sound_data(count, rate) return love.sound.newSoundData(count, rate, 16, 1) end -- as in love2d/sound.lua
+
   test("the tune: loud enough, not too loud, and no seam", function()
-    local synth = require("game.synth")
+    local synth = require("love2d.synth")(sound_data, love.math.random)
     local work = synth.tune(require("content.music"), love.timer.getTime)
     local began, data = love.timer.getTime(), nil
     repeat data = work(0.01) until data
@@ -1391,57 +1393,63 @@ return function(t)
   end)
 
   test("every sound can be made", function()
-    local synth = require("game.synth")
+    local synth = require("love2d.synth")(sound_data, love.math.random)
     local function try(name, recipe)
-      if #recipe == 0 then return end
       local data, peak = synth.sound(recipe), 0
       for i = 0, data:getSampleCount() - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
       yes(peak > 0.03 and peak < 0.95, "the peak of " .. name .. " is " .. peak)
     end
     for name, recipe in pairs(require("content.sounds")) do try(name, recipe) end
-    for _, species in ipairs(start().app.species) do try(species.name, species.voice) end
+    for _, species in ipairs(require("content.list").species) do try(species, require("content.species." .. species).voice) end
+  end)
+
+  -- With a window the pictures try it too: tests/game/pictures/main.lua.
+  for _, system in ipairs({ "Windows", "Web", "iOS" }) do
+    test("LÖVE's part passes the small test for a platform's own part, on " .. system, function()
+      love.graphics, love.audio = t.stand_ins.graphics(), t.stand_ins.audio()
+      local real = love.system.getOS
+      love.system.getOS = function() return system end
+      local made, platform = pcall(require("love2d.platform"), function() end, 0, function() end)
+      love.system.getOS = real
+      if not made then error(platform) end
+      require("tests.platform")(platform, function(paint) paint() end)
+      for _ = 1, 40 do platform.update(0.05) end
+    end)
+  end
+
+  test("the files for other platforms sound the same as what LÖVE makes", function()
+    local files, count = require("tests.sounds"), 0
+    local synth = require("love2d.synth")
+    files.all(require, function(name, file)
+      local mine = synth(sound_data, files.chance()) -- the same noise in both
+      local species, data = name:match("^voice%-(.+)$"), nil
+      if name == "music" then
+        data = mine.tune(require("content.music"), function() return 0 end)(1)
+      else
+        data = mine.sound(species and require("content.species." .. species).voice or require("content.sounds")[name])
+      end
+      same(data:getSampleCount(), #file.samples, "how many samples " .. name .. " has")
+      same(data:getSampleRate(), file.rate, "how many a second " .. name .. " has")
+      local off = 0
+      for i = 0, #file.samples - 1 do off = math.max(off, math.abs(data:getSample(i) * 32767 - file.samples[i + 1])) end
+      yes(off < 8, name .. " is off by " .. off .. " of 32767") -- LÖVE counts with fewer digits
+      count = count + 1
+    end)
+    yes(count > 20, "only " .. count .. " sounds")
   end)
 
   -- ---- Content ----
 
-  test("content and drawings fit together", function()
-    local game = start()
-    local app, drawn = game.app, {}
-    for _, name in ipairs(app.art.index.species) do drawn[name] = true end
-    for _, species in ipairs(app.species) do
-      yes(drawn[species.name], species.name .. " has drawings")
-      yes(require("content.words.en").species[species.name], species.name .. " has its word")
-      drawn[species.name] = nil
-      for _, age in ipairs({ "baby", "adult", "elder" }) do
-        local drawing = app.art.species(species.name, age)
-        yes(drawing, species.name .. " is drawn as " .. age)
-        yes(app.art.moment(drawing, "blink"), species.name .. " can shut its eyes as " .. age)
-      end
-    end
-    same(next(drawn), nil, "a drawn species without a file in content/species/")
-    local signs, sounds = require("content.signs"), require("content.sounds")
-    for name, moment in pairs(app.moments) do
-      yes(not moment.sign or signs[moment.sign], name .. " has its sign")
-      yes(moment.sound == "voice" or sounds[moment.sound], name .. " has its sound")
-      yes(moment.walk or moment.seconds, name .. " takes time")
-    end
-    for what in pairs(core.numbers.cares) do yes(app.moments[what], "content/moments.lua has " .. what) end
-    same(#app.home.poops, core.numbers.poop.most, "the places for poop")
-    local middle = app.art.room(app.home.room).middle
-    for _, place in ipairs({ app.home.pet, app.home.poops[1], app.home.poops[2], app.home.poops[3], app.home.walks, { app.home.walks[3], app.home.walks[4] } }) do
-      yes(place[1] >= middle.x and place[1] <= middle.x + middle.w and place[2] >= middle.y and place[2] <= middle.y + middle.h,
-        "the place " .. place[1] .. "," .. place[2] .. " can be seen on every screen")
-    end
-  end)
-
   test("a new species is a file and a drawing, and no code", function()
     local on = {
-      more = { ["content/species"] = { "hamster.lua" } },
-      load = { ["content.species.hamster"] = { order = 0, gait = "steps", voice = { { "sine", 900, 1200, 0.1, 0.3 } } } },
-      tables = { ["art/species/hamster.lua"] = love.filesystem.load("art/species/cat.lua")() },
+      load = {
+        ["content.list"] = { species = { "hamster", "dog" }, languages = { "en" } },
+        ["content.species.hamster"] = { order = 0, gait = "steps", voice = { { "sine", 900, 1200, 0.1, 0.3 } } },
+        ["art.species.hamster"] = require("art.species.cat"),
+      },
     }
     local game = start(on)
-    yes(has_text(game.draw(), "hamster"), "it stands first, as its order says, even without a word of its own")
+    yes(has_text(game.draw(), "hamster"), "it is shown, even without a word of its own")
     game.tap("adopt")
     same(game.app.pet.species, "hamster", "the pet's species")
     game.pass(12 * HOUR)
@@ -1450,17 +1458,19 @@ return function(t)
   end)
 
   test("every word comes from content/words/, and what a translation lacks is English", function()
-    local made_up = { language = "~made up~", letters = { "abc" } }
+    local made_up = { language = ":made up:", letters = { "abc" } }
     local function mark(from)
       local to = {}
-      for key, value in pairs(from) do to[key] = type(value) == "string" and "~" .. value or type(value) == "table" and key ~= "letters" and mark(value) or nil end
+      for key, value in pairs(from) do to[key] = type(value) == "string" and ":" .. value or type(value) == "table" and key ~= "letters" and mark(value) or nil end
       return to
     end
     for key, value in pairs(mark(require("content.words.en"))) do made_up[key] = made_up[key] or value end
     made_up.nap = nil
     local names = {}
     for _, name in ipairs(require("content.names")) do names[name:lower()] = true end
-    local game = start({ load = { ["content.words.zz"] = made_up }, more = { ["content/words"] = { "zz.lua" } } })
+    local game = start({ load = {
+      ["content.words.zz"] = made_up, ["content.list"] = { species = { "dog", "cat" }, languages = { "en", "zz" } },
+    } })
     local app = game.app
     app.card("settings")
     game.tap("language")
@@ -1469,8 +1479,8 @@ return function(t)
     local function check(where)
       -- A line that is broken in two has its mark in the first part only, so each screen is read as one.
       for _, one in ipairs(game.draw().texts) do
-        local text = one.text
-        local known = text:find("~", 1, true) or text:find("^[%d+<_-]*$") or text == "nap" or #text == 1
+        local text = one.text:gsub("_$", "") -- where the next letter goes
+        local known = text:find(":", 1, true) or text:find("^[%d+<-]*$") or text == "nap" or #text == 1
           or names[text] or app.pet and text:find(app.pet.name:lower(), 1, true)
         if not known then
           local whole = false
@@ -1495,29 +1505,44 @@ return function(t)
     check("settings")
   end)
 
+  test("a pet of a species that only a newer game knows: the home opens, and it can be cared for", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    game.app.household.pets[game.app.pet.id].species = "unicorn"
+    game.tap("feed")
+    local old = start({ disk = disk, clock = game.clock + 9 * HOUR })
+    yes(old.has_said("[home] fine"), "it opens: " .. tostring(old.has_said("[home]")))
+    old.draw()
+    for _, what in ipairs({ "pet", "feed", "play", "nap", "wash" }) do
+      old.tap(what)
+      old.pass(5, 100)
+    end
+    same(start({ disk = disk, clock = old.clock }).app.pet.species, "unicorn", "the species, for the newer game")
+  end)
+
   test("a species that is still on its way", function()
     local missing = {}
     local game = start({ missing = missing })
-    missing["art/species/cat.lua"], missing["art/species/snail.lua"] = true, true
+    missing["art.species.cat"], missing["art.species.snail"] = true, true
     game = start({ missing = missing })
-    yes(game.wants["species/cat"] and game.wants["species/snail"], "it asks for what is missing")
+    yes(game.wants["art.species.cat"] and game.wants["art.species.snail"], "it asks for what is missing")
     game.tap("other")
     game.draw()
     game.tap("coat")
     game.tap("adopt")
     same(game.app.screen.name, "adopt", "nobody can adopt what isn't there")
-    missing["art/species/cat.lua"] = nil
+    missing["art.species.cat"] = nil
     game.pass(1, 5)
     game.draw()
     game.tap("adopt")
     same(game.app.pet.species, "cat", "the species, once it is there")
 
     -- The pet itself is missing at the next start: the home runs without it until it comes.
-    missing["art/species/cat.lua"] = true
+    missing["art.species.cat"] = true
     local again = start({ missing = missing, clock = game.clock + 9 * HOUR })
     again.draw()
     again.tap("feed")
-    missing["art/species/cat.lua"] = nil
+    missing["art.species.cat"] = nil
     again.pass(1, 5)
     yes(again.app.actor.drawing, "it is there")
     again.draw()

@@ -2,14 +2,15 @@
 -- chance and the fingers are always the same, so every platform has to show, sound and save the same.
 --
 -- Who plays it hands in:
---   load(module), list(folder), read_table(path)   the game's files, see game/app.lua and game/pack.lua
+--   load(name)            a file of the game, or nil
 --   chance(seed)          a random() that is the same everywhere
---   paint(art)            what draws
---   draw(app, paint)      called for every single picture
+--   draw(load)            makes what draws: `draw` in game/platform.lua
+--   picture(app)          called for every single picture
 --   tell(text)            what else happened: a sound, a line of the log, a file written
---   scene(screen, name, app, paint, w, h)   the end of a scene, a good moment for a photo of w x h
+--   scene(screen, name, app, w, h)   the end of a scene, a good moment for a photo of w x h
 --
--- tests/game/run.lua plays it on every Lua with a stand-in for the drawing, and tests/game/pictures/ in LÖVE.
+-- tests/game/run.lua plays it on every Lua with note.lua, which only writes down what is drawn, and tests/game/pictures/
+-- in LÖVE.
 -- When the game can do something new, it belongs in here.
 
 local SCREENS = {
@@ -40,7 +41,7 @@ end
 local function play(with, number, screen)
   local files, random = {}, with.chance(number)
   local full = false -- the disk
-  local here = {} -- the species whose drawings have arrived
+  local here = {} -- the drawings of species that have arrived
   local clock, part = START, 0
   local game, app
   local w, h = screen.w, screen.h
@@ -48,18 +49,21 @@ local function play(with, number, screen)
   -- The game starts, on the disk as it is.
   local function open()
     local new = { coming = {} }
-    local art = with.load("game.pack")(function(path)
-      local species = string.match(path, "^art/(species/.+)%.lua$")
-      if species and not here[species] then return nil end
-      return with.read_table(path)
-    end, function(what)
-      if not string.find(what, "^species/") then error("no drawing: " .. what) end
-      new.coming[what] = new.coming[what] or 5 -- pictures until it is there, as on the web page
-    end)
-    local sounds = with.load("content.sounds")
-    new.app = with.load("game.app")({
-      load = with.load, list = with.list, random = random, art = art,
-      now = function() return clock end,
+    -- A species comes a moment after somebody has asked for it, as on the web page.
+    local function soon(name)
+      if string.find(name, "^art%.species%.") and not here[name] then
+        new.coming[name] = new.coming[name] or 5 -- pictures from now
+        return true
+      end
+    end
+    local function load(name)
+      if soon(name) then return nil end
+      return with.load(name)
+    end
+    local sounds = load("content.sounds")
+    new.app = load("game.app")({
+      load = load, soon = soon, random = random, now = function() return clock end, can = { type = true },
+      draw = with.draw(load),
       say = function(format, ...) with.tell("says " .. string.format(format, ...)) end,
       disk = {
         read = function(name) return files[name] end,
@@ -69,16 +73,17 @@ local function play(with, number, screen)
           with.tell("writes " .. name .. "\n" .. text)
           return true
         end,
+        kept = function() return true end,
       },
       sound = {
-        play = function(name, voice, pitch)
-          if not (name == "voice" and voice or sounds[name]) then error("no sound: " .. name) end
-          with.tell(string.format("plays %s at %d", name, math.floor((pitch or 1) * 100 + 0.5)))
+        play = function(name, pitch)
+          local species = string.match(name, "^voice%-(.+)$")
+          if not (species and load("content.species." .. species).voice or sounds[name]) then error("no sound: " .. name) end
+          with.tell(string.format("plays %s at %d", name, math.floor(pitch * 100 + 0.5)))
         end,
         volume = function(kind, volume) with.tell(string.format("volume of %s %d", kind, math.floor(volume * 100 + 0.5))) end,
       },
     })
-    new.paint = with.paint(art)
     new.app.resize(screen.w, screen.h, screen.safe)
     return new
   end
@@ -97,12 +102,12 @@ local function play(with, number, screen)
         if left == 0 then game.coming[what], here[what] = nil, true end
       end
       app.update(STEP / SECOND)
-      with.draw(app, game.paint)
+      with.picture(app)
     end
   end
   local function scene(name)
     pass(0.2)
-    with.scene(screen.name, name, app, game.paint, w, h)
+    with.scene(screen.name, name, app, w, h)
   end
   -- Nobody looks for a while.
   local function skip(seconds)
@@ -138,11 +143,11 @@ local function play(with, number, screen)
   pass(1)
   for i, species in ipairs(app.species) do
     if i > 1 then tap("other") end
-    scene("looks at " .. species.name)
+    scene("looks at " .. species)
     pass(1)
-    for _ = 1, #app.art.coats(species.name) do
+    for _ = 1, #app.art.coats(species) do
       tap("coat")
-      scene("another coat for " .. species.name .. ", " .. app.looks.coat)
+      scene("another coat for " .. species .. ", " .. app.looks.coat)
     end
   end
   for _ = 1, number do tap("other") end -- another one on every screen

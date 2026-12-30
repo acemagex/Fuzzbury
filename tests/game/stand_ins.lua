@@ -18,12 +18,6 @@ function stand_ins.graphics()
       getWidth = function() return w end, getHeight = function() return h end, getDimensions = function() return w, h end,
     })
   end
-  local function font(wide, letters)
-    return strict("font", {
-      setFilter = function() end, getAscent = function() return 8 end, letters = letters or false,
-      getWidth = function(_, text) return #text * wide end,
-    })
-  end
   local now
   local graphics = strict("love.graphics", {
     newImage = image,
@@ -37,15 +31,12 @@ function stand_ins.graphics()
     end,
     newImageFont = function(path, letters)
       image(path)
-      return font(5, letters)
+      return strict("font", { setFilter = function() end, letters = letters })
     end,
-    newFont = function() return font(6) end,
     setFont = function(which) now = which end,
     print = function(text, x, y)
-      if now.letters then
-        for i = 1, #text do
-          if not now.letters:find(text:sub(i, i), 1, true) then error("our letters don't have: " .. text) end
-        end
+      for letter in text:gmatch(".[\128-\191]*") do
+        if not now.letters:find(letter, 1, true) then error("our letters don't have: " .. text) end
       end
       seen.texts[#seen.texts + 1] = { text = text, x = x, y = y }
     end,
@@ -97,6 +88,7 @@ end
 function stand_ins.disk()
   local disk = { files = {}, writes = 0, fails = nil, refuses = nil }
   function disk.read(name) return disk.files[name] end
+  function disk.kept() return true end
   function disk.write(name, text)
     if disk.fails == "full" then return nil, "no space left" end
     if disk.refuses and name:find(disk.refuses, 1, true) then

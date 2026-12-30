@@ -1,0 +1,11 @@
+# The pet is washed.
+letters b=sky w=snow+ B=sky-
+size 8x6
+part bubbles
+  stamp 1,0
+  | ..bbb..
+  | .bw..b.
+  | .b...bB
+  | .b...bB
+  | b.bbb..
+  | .b.....

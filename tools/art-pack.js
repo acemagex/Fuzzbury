@@ -13,6 +13,7 @@ const { PAD, SHADE, LIT, FIRST, BASE, DARK, LIGHT, OWN } = art;
 const FORM = 1; // goes up when a reader has to change
 const TICKS = 10; // a second
 const NAME_MAX = 15; // and a zero behind it, on the boards
+const FOLDERS = ['species', 'things', 'signs', 'rooms']; // of art/, with one file for each drawing
 const SHEET = 512; // a picture's width, unless one frame is wider
 const OUT = path.join(art.root, 'build', 'pack');
 
@@ -149,6 +150,7 @@ function colours() {
 
 function letters() {
   const all = art.glyphs(), { gap, base } = art.glyphs.measure;
+  if (!all['□']) stop('font.txt', 'the box "□" is missing, which stands for every letter that isn\'t drawn');
   const chars = [' ', ...Object.keys(all).sort((a, b) => a.codePointAt(0) - b.codePointAt(0))];
   const height = Math.max(...Object.values(all).map((g) => g.length));
   return {
@@ -175,6 +177,7 @@ function collect() {
   for (const s of names.species) if (s) for (const age of ['baby', 'adult', 'elder']) if (!s.ages.some((a) => a.name === age)) problems.push(`species/${s.name}.txt: core/ needs the age "${age}"`);
   for (const s of names.species) if (s) for (const a of s.ages) if (!a.moments.some((m) => m.name === 'blink')) problems.push(`species/${s.name}.txt: the age "${a.name}" needs a "blink", with which the game shuts its eyes`);
   names.things = all('things', drawn);
+  names.signs = all('signs', drawn);
   names.rooms = all('rooms', (_, name) => room(name));
   for (const name of list('pictures')) {
     try { art.picture(`pictures/${name}.txt`, { tick: 0, length: 1, still: true }); } catch (e) { problems.push(e.message); }
@@ -237,7 +240,7 @@ function forLove(all, files) {
       things: it.things && it.things.map((t) => ({ name: t.name, x: t.x, y: t.y, coat: t.coatName, flip: t.flip || undefined })),
     }));
   };
-  for (const folder of ['species', 'things', 'rooms']) for (const it of all[folder]) save(folder, it);
+  for (const folder of FOLDERS) for (const it of all[folder]) save(folder, it);
 
   // The form of love.graphics.newImageFont: white letters, and a column of another colour before and after each.
   const L = all.letters, W = L.list.reduce((n, l) => n + l.w + 1, 1), raw = Buffer.alloc((W + 1) * L.height);
@@ -252,8 +255,8 @@ function forLove(all, files) {
   files.set('love/letters.png', art.pngFile(W, L.height, 3, [[0, 0, 0], [255, 255, 255], [255, 0, 255]], raw));
   files.set('love/pack.lua', table({
     form: FORM, ticks: TICKS,
-    letters: { picture: 'letters.png', letters: L.list.map((l) => l.ch).join(''), gap: L.gap, height: L.height, base: L.base },
-    species: all.species.map((s) => s.name), things: all.things.map((s) => s.name), rooms: all.rooms.map((s) => s.name),
+    letters: { picture: 'letters.png', letters: L.list.map((l) => l.ch).join(''), wide: L.list.map((l) => l.w), gap: L.gap, height: L.height, base: L.base },
+    species: all.species.map((s) => s.name), things: all.things.map((s) => s.name), signs: all.signs.map((s) => s.name), rooms: all.rooms.map((s) => s.name),
     families: Object.fromEntries(art.families.map((name, f) => [name, art.color(f, art.LINE)])),
     colours: all.colours,
   }));
@@ -360,7 +363,7 @@ function pack() {
   if (all.problems.length) return { problems: [...new Set(all.problems)], files, all };
   try {
     forLove(all, files);
-    for (const folder of ['species', 'things', 'rooms']) for (const it of all[folder]) files.set(`pocket/${folder}/${it.name}.bin`, forPocket(it));
+    for (const folder of FOLDERS) for (const it of all[folder]) files.set(`pocket/${folder}/${it.name}.bin`, forPocket(it));
     files.set('pocket/letters.bin', lettersForPocket(all.letters));
     files.set('pocket/colours.bin', coloursForPocket(all.colours));
   } catch (e) { return { problems: [e.message], files, all }; }
@@ -387,6 +390,7 @@ function write(made) {
   console.log(`${'build/pack/'.padEnd(18)}${'love/'.padStart(10)}${'pocket/'.padStart(10)}`);
   for (const s of all.species) row(s.name, `species/${s.name}`, `species/${s.name}.`);
   row(`${all.things.length} things`, 'things/', 'things/');
+  row(`${all.signs.length} signs`, 'signs/', 'signs/');
   row(`${all.rooms.length} room(s)`, 'rooms/', 'rooms/');
   row('everything', '', '');
   console.log(`fingerprint ${fingerprint(files)}`);

@@ -1,0 +1,10 @@
+# The pet turns young again.
+letters y=butter h=butter+
+size 8x5
+part sparks
+  stamp 1,0
+  | ...y...
+  | ...y..y
+  | .yyhyy.
+  | ...y...
+  | y..y...

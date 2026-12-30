@@ -9,8 +9,7 @@
 --                            else could have done some. It stays on this device too
 --
 -- A copy is a line "copy <number> <when> <check>", and below it what core/ made of the home.
--- `disk` is handed in: read(name) gives a text or nil; write(name, text) gives true, or nil and why. On the web
--- page also kept(): whether the browser has stored all that was written.
+-- `disk` is the platform's (game/platform.lua).
 
 local SLOTS = { "home-a.txt", "home-b.txt" }
 local DAY, HAND, CLOUD = "home-day.txt", "hand.txt", "cloud.txt"
@@ -325,7 +324,7 @@ return function(core, disk, random)
     local home = core.save.read(body_of_it)
     sent = math.max(sent, own_deeds(home))
     if not keep_hand() or not keep_note() then return nil end
-    if disk.kept and not disk.kept() then return nil end
+    if not disk.kept() then return nil end
     given = body_of_it
     return body_of_it, base
   end

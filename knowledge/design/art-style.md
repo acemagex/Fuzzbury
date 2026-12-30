@@ -73,7 +73,7 @@ covers:
 
 ## Letters
 
-Our own, in `art/font.txt`: lower case, five pixels high without the stems. They are for signs and labels so far; longer texts in the game need capitals and other languages too.
+Our own, in `art/font.txt`: lower case, five pixels high without the stems. All texts of the game are in them. Capitals and the letters of other languages are still missing.
 
 ## Open questions
 
