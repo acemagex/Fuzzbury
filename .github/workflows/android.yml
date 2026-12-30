@@ -47,7 +47,7 @@ jobs:
       # is the very one a phone gets.
       - name: Start Android's emulator
         if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
-        timeout-minutes: 8
+        timeout-minutes: 5
         env:
           ANDROID_AVD_HOME: ${{ runner.temp }}/avd # by themselves avdmanager and emulator look in different places
         run: |
@@ -60,17 +60,17 @@ jobs:
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
-            -gpu swiftshader -memory 3072 > emulator.log 2>&1 &
+            -gpu swiftshader -memory 3072 -partition-size 2048 > emulator.log 2>&1 &
           emulator=$!
           until [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do
-            kill -0 $emulator 2> /dev/null && [ $SECONDS -lt 420 ] || { cat emulator.log; exit 1; }
+            kill -0 $emulator 2> /dev/null && [ $SECONDS -lt 280 ] || { cat emulator.log; exit 1; }
             sleep 2
           done
           echo "ready after $SECONDS seconds"
 
       - name: Try the app
         if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
-        timeout-minutes: 8
+        timeout-minutes: 4
         run: node "$FOLDER/android/try.js"
 
       - uses: actions/upload-artifact@v7

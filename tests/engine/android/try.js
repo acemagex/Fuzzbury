@@ -15,7 +15,17 @@ const app = JSON.parse(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
 const START = `${app.app}/org.love2d.android.GameActivity`;
 const PATIENCE = 40; // seconds; the emulator translates the app's ARM code and draws without a graphics chip
 
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
+// Every command has its time limit, and a slow one is named: a swamped emulator otherwise just stands there.
+function adbBytes(...args) {
+  const began = Date.now();
+  try {
+    return execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: PATIENCE * 1000 });
+  } finally {
+    const took = (Date.now() - began) / 1000;
+    if (took > 5) console.log(`  (${took.toFixed(0)} s: adb ${args.join(' ').slice(0, 80)})`);
+  }
+}
+const adb = (...args) => adbBytes(...args).toString().trim();
 const shell = (line) => adb('shell', line);
 const sleep = (seconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
 const result = { app, device: {}, steps: {} };
@@ -25,8 +35,8 @@ function step(name, facts) {
   console.log(name, JSON.stringify(facts));
 }
 
-function picture(name) {
-  fs.writeFileSync(path.join(out, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
+function picture(name, before = '') {
+  fs.writeFileSync(path.join(out, name + '.png'), adbBytes('exec-out', before + 'screencap -p'));
 }
 
 // Everything the program has printed since `mark`; print() lands in Android's log.
@@ -51,12 +61,15 @@ function start() {
   return { kept: +kept, w: +w, h: +h };
 }
 
-// The pet's middle, reckoned as in main.lua's layout().
-function tap({ w, h }) {
+// Taps the pet's middle, reckoned as in main.lua's layout(). A picture has to come in the same breath,
+// because the hop lasts half a second.
+function tap({ w, h }, name) {
   const mark = printed().length;
   const scale = Math.max(1, Math.floor(Math.min(w, h) / 80));
   const ground = Math.floor(Math.ceil(h / scale) * 0.72);
-  shell(`input tap ${Math.floor(w / 2)} ${Math.floor((ground - 6.5) * scale)}`);
+  const touch = `input tap ${Math.floor(w / 2)} ${Math.floor((ground - 6.5) * scale)}`;
+  if (name) picture(name, touch + '; ');
+  else shell(touch);
   const [, pats, by] = waitFor(/\[pat\] (\d+) by (\w+)/, mark);
   waitFor(/\[save\] (\d+)/, mark);
   return { pats: +pats, by };
@@ -72,9 +85,10 @@ function main() {
     android: property('ro.build.version.release'),
     api: +property('ro.build.version.sdk'),
     processors: property('ro.product.cpu.abilist'),
-    screen: shell('wm size').replace(/^.*: /s, ''),
   };
   console.log(result.device);
+  shell('wm size 540x1200'); // a quarter of the pixels, because the processor draws them
+  shell('wm density 210');
   shell('settings put global hide_error_dialogs 1'); // a slow machine's own complaints would cover the pictures
   shell('settings put system accelerometer_rotation 1');
   adb('logcat', '-G', '16M');
@@ -91,8 +105,7 @@ function main() {
   step('started', upright);
   must(upright.kept === 0 && upright.h > upright.w, 'the first start is not upright with 0 pats');
 
-  const first = tap(upright);
-  picture('2-tapped');
+  const first = tap(upright, '2-tapped');
   step('tapped', first);
   must(first.pats === 1 && first.by === 'touch', 'the first tap did not count once');
   sleep(1);
@@ -108,6 +121,7 @@ function main() {
 
   const beforeLeaving = printed().length;
   shell('input keyevent HOME');
+  shell('cmd uimode night yes'); // the evening's dark mode must not start the game anew
   sleep(5);
   picture('4-left');
   shell(`am start -W -n ${START}`);
