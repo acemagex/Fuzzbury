@@ -107,7 +107,29 @@ On the slow line the engine's file alone takes 9.3 of the 11 seconds. Our own pa
 
 ## The iPhone
 
-The game is being tried in Safari, in Apple's simulator.
+The web page was played in Apple's simulator on 2026-12-30, with Apple's own test tool, which Safari takes for a finger. GitHub's oldest and newest system both did everything right: a name typed on our keys, adopting, caring, turning the phone, and a pet that is still there after Safari was ended without a goodbye.
+
+| | iPhone 16e, iOS 18.5 | iPhone 17, iOS 27.2 |
+|---|---|---|
+| First start, right after the phone's own | 2.1 and 2.4 s | 6.0 and 5.2 s |
+| First visit at 9 Mbit/s | 2.7 s | 2.8 s |
+| After Safari was ended | 1.0 and 1.4 s | 0.6 and 0.7 s |
+| From the home screen, the first time and later | 1.4 and 0.7 s | 2.1 and 1.2 s |
+| The page on the home screen, in points | 390x797 of 390x844 | 402x812 of 402x874 |
+
+A deed was heard at most 0.2 seconds after the finger left.
+
+**Going back:** Safari keeps the page in its memory. The game goes on, with its sound, or rests if a newer page has the home.
+
+**On the home screen** (Share, Add to Home Screen) the page is an app of its own, without Safari's bars. It starts below the clock and the notch, which get its colour.
+
+- **It has its own saves.** It starts without a pet, even if one lives in Safari; not even a cookie came along. The other way round it's the same. So a guest's pet can only move there with a [home key](accounts.md).
+- **Its saves are safer.** Asked to keep them for good it says yes, and Safari says no. Apple also [spares it](https://webkit.org/tracking-prevention/) from deleting them after seven days without a visit.
+- **Its icon** is only the letter F, until we have one.
+
+**What only Safari showed,** repaired in `web/page.html`: a sleeping page kept the storage locked, so that the game never started again; on the home screen the picture was squeezed, because the page got its last size late; and turned upright again, that page was scrolled by the height of the clock.
+
+A simulator is no iPhone: [what it can't show](../decisions/0002-engine.md).
 
 ## Tests
 

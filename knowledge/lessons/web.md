@@ -15,12 +15,13 @@ covers:
 # Web lessons
 
 - love.js copies saves into the browser's storage only when the page says it is closing, and phones often don't say so. Call `Module.keepFiles` after each save (`tests/engine/web/build.js` adds it), and test a save by killing the browser: a reload alone looks fine without it. (2026-12-29)
-- While a page closes, love.js makes the browser's storage look just like the page's own files, and deletes what the page lacks. An older tab without a pet erased the pet of the newer one that way, and so did a page that was closed before its files had arrived. Our copy never deletes and asks the page first (`KEEPING` in `tools/game.js`). `tests/engine/web/` still has the fault. (2026-12-30)
+- While a page closes, love.js makes the browser's storage look just like the page's own files, and deletes what the page lacks. An older tab without a pet erased the pet of the newer one that way, and so did a page that was closed before its files had arrived. Our copy never deletes, and copies nothing while the page closes (`KEEPING` in `tools/game.js`). `tests/engine/web/` still has the fault. (2026-12-30)
 - love.js stores a file only if its time is later than the stored one. After a visit with the clock ahead nothing was saved any more, without an error. (2026-12-30)
 - A browser without room takes the whole copy back at the end ("abort"), and love.js doesn't listen for that. (2026-12-30)
 - Never send love.js a made-up `beforeunload` event to make it save: it also ends the game, which then stands still without an error. (2026-12-29)
 - Browsers keep a page in their memory, fast asleep, and show it again when the player goes back to it. love.js ends the game on `beforeunload`, so in Edge only a still picture came back; Safari doesn't send that event. (2026-12-30)
 - A page that falls asleep in the middle of a copy keeps the browser's storage locked. In the iPhone's Safari the game then never started again, in any tab. So a page that leaves (`pagehide`) ends whatever goes on in the storage, and nothing is copied just because the page is hidden or closes. Edge doesn't show the fault: it throws the sleeping page away instead. (2026-12-30)
+- A sleeping page hears nothing from a newer one, and a browser may refuse to write marks. What always tells is the storage: compare what lies there with what this page has read or written itself. (2026-12-30)
 - To try such a moment, don't aim for the right millisecond: let a transaction ask one question after the other, so that it never ends by itself (`HOLD` in `tests/game/web.js`). (2026-12-30)
 - LÖVE measures its picture only when the window says `resize`. On the iPhone's home screen the last size came after that, and the picture was squeezed. Compare the canvas' pixels with its place on the page. (2026-12-30)
 - A page may play sound once a touch has ended. love.js listens to its start, once, so the first tap stays silent unless the page wakes the sound on `touchend` as well. (2026-12-29)
@@ -43,6 +44,7 @@ covers:
 - Safari's console tells only what comes after somebody listens: listen first, then load the page. The line to it lies in another place with Xcode 27 than with 16, so `inspector.py` asks for it in three ways. (2026-12-30)
 - Right after its start a simulator is so busy that a page's first line waited 14 seconds. Take times from a later visit to a new address. (2026-12-30)
 - Safari keeps a page in its memory only while no request of it is open. A test that lets the page wait for orders has to stop that before it leaves (`test.leave` in `report.js`). (2026-12-30)
+- Before the first run on the Mac, play the whole script in Edge (`measure.js stand-in`). Its own mistakes showed there for free; the two real faults of Safari showed only on the Mac. (2026-12-30)
 - When a part fails, the next ones can fail because of it. Take the numbers they count with from the page again, and give each part an address of its own. (2026-12-30)
 - No single machine of GitHub's has the oldest and the newest iPhone system, so the workflow uses two. (2026-12-30)
 - A workflow that isn't on `main` yet can be started by hand on its branch once a push has run it there. (2026-12-30)

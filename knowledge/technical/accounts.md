@@ -68,7 +68,7 @@ After the standard for devices without a keyboard, [RFC 8628](https://www.rfc-ed
 - **The save and the home key may go into a phone's backup, the device's label and its own key never.** Two devices with one label lose deeds without a word: 130 and 150 coins became 150 instead of 180. A restored game makes a new label, and then it was 180 (both tried with `core/`). How each phone is told: [Platforms](platforms.md#backups).
 - **A player who has no home key gets the pets back that way too.** Friends and the supporter switch lie on the server, so they need the home key.
 - The game says this plainly, and offers the home key when a pet has been around for a day, not at the first start.
-- **It matters most on the web page:** Safari deletes what a page has stored after [seven days of use without a visit](https://webkit.org/tracking-prevention/), unless the page was put on the home screen.
+- **It matters most on the web page:** Safari deletes what a page has stored after [seven days of use without a visit](https://webkit.org/tracking-prevention/), unless the page was put on the home screen. There it is an app with [saves of its own](game.md#the-iphone): the pet from Safari doesn't come along, so moving there needs the home key too.
 - A home key that got out can be replaced; the old one stops working.
 
 ## What boards and Roblox can't do
