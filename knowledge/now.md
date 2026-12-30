@@ -14,7 +14,7 @@ status: stable
 - **Devices, tried on GitHub's machines:** [Android](https://github.com/acemagex/Fuzzbury/issues/28), [the iPhone's Safari](https://github.com/acemagex/Fuzzbury/issues/29), [pocket boards](https://github.com/acemagex/Fuzzbury/issues/30)
 - **Online:** [where accounts and friend requests run](https://github.com/acemagex/Fuzzbury/issues/7)
 
-The [engine](decisions/0002-engine.md) passed on Windows, and as a web page in a browser shaped like a phone.
+The [engine](decisions/0002-engine.md) passed on Windows, and as a web page in a browser shaped like a phone and in the iPhone's Safari in Apple's simulator.
 
 # Waiting for the author
 

@@ -131,8 +131,9 @@ module.exports = async (name, system, folder, say) => {
     tree: () => order('tree'),
     async picture(file) {
       await simctl(60, 'io', id, 'screenshot', '--mask=black', file);
-      // The picture is always the upright phone's, so turn it the way the player holds it.
-      if (turned !== 'up') await run(60, 'sips', '--rotate', turned === 'left' ? '270' : '90', file);
+      // Turned the way the player holds the phone. Xcode 27 does that itself, 16 gives the upright phone's.
+      const head = fs.readFileSync(file), wide = head.readUInt32BE(16) > head.readUInt32BE(20);
+      if (turned !== 'up' && !wide) await run(60, 'sips', '--rotate', turned === 'left' ? '270' : '90', file);
     },
     // What a phone does when it needs the memory: no goodbye.
     async kill() {

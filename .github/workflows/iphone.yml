@@ -5,7 +5,7 @@ name: iphone
 #   gh workflow run iphone.yml -f phones=both
 #
 # A minute on a Mac counts as ten of the free ones, which the checks for merging share: about 30 of
-# them for the oldest phone and 50 for the newest. What the page did and the pictures are in the run's files.
+# them for the oldest phone and 60 for the newest. What the page did and the pictures are in the run's files.
 on:
   workflow_dispatch:
     inputs:
