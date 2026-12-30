@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(format('[{0}]', inputs.api || '36')) }}
+        api: ${{ fromJSON(format('[{0}]', inputs.api || '36, 35')) }}
     env:
       FOLDER: ${{ inputs.folder || 'tests/engine' }}
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
@@ -61,10 +61,10 @@ jobs:
           "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null > sdk.log || { tail -20 sdk.log; exit 1; }
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
-          # A quarter of a real phone's pixels, because the processor has to draw them.
+          # The processor has to draw everything: a quarter of a real phone's pixels, 20 times a second.
           device="$ANDROID_AVD_HOME/phone.avd/config.ini"
-          sed -i -E '/^hw\.lcd\.(width|height|density)/d' "$device"
-          printf 'hw.lcd.width=540\nhw.lcd.height=1200\nhw.lcd.density=210\n' >> "$device"
+          sed -i -E '/^hw\.lcd\.(width|height|density|vsync)/d' "$device"
+          printf 'hw.lcd.width=540\nhw.lcd.height=1200\nhw.lcd.density=210\nhw.lcd.vsync=20\n' >> "$device"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           adb="$ANDROID_HOME/platform-tools/adb"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
@@ -75,8 +75,12 @@ jobs:
             sleep 2
           done
           echo "started after $SECONDS seconds"
-          # After its first start Android is busy with itself. An app that comes too early makes its watchdog
-          # end the whole system, so wait until the processor has a third of its time free.
+          # After its first start Android is busy with itself, and its animations alone can take the whole
+          # processor. An app that comes too early makes its watchdog end the system. So: no animations, and
+          # wait until a third of the processor's time is free.
+          for what in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "$adb" shell settings put global $what 0
+          done
           for _ in $(seq 25); do
             idle=$("$adb" shell vmstat 3 2 | tail -1 | awk '{ print $15 }')
             [ "${idle:-0}" -lt 33 ] || break
