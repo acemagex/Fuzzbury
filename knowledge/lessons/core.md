@@ -3,7 +3,7 @@ title: Core Lessons
 summary: The few lessons that hold for all work here; every session loads them.
 kind: reference
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 load: always
 ---
 
@@ -12,3 +12,4 @@ load: always
 - A pipe hides whether a command failed: `check | tail` always looks fine. Read the exit code first. (from the modpack, 2026-11)
 - A search that finds nothing proves nothing until the same search finds something you know is there. (from the Hardspace mod, 2026-12-28)
 - Send `git commit` and `git push` each on their own: chained with other commands they get refused. (from the modpack, 2026-12-23)
+- Look at `ws pc` before any run here that takes longer than a few seconds, tests and browser trials too: a line that says `whole` is somebody's measurement, which even one busy processor core can spoil. Ours ran into two of them in one day. (2026-12-30)

@@ -9,16 +9,18 @@ status: stable
 
 **The technical side,** as the author asked on 2026-12-30. The [art style](design/art-style.md) is a placeholder until then.
 
-- **The game:** [its foundation](https://github.com/acemagex/Fuzzbury/issues/27), one home and one pet with the real rules
-- **Online:** [where accounts and friend requests run](https://github.com/acemagex/Fuzzbury/issues/7), a draft in review
+**There is a [first game](technical/game.md):** one home, one pet, all rules of `core/`. It runs on Windows and as a web page. Now it goes to the other devices:
 
-**What works:** the [engine](decisions/0002-engine.md) on Windows, as an app in Android's emulator, and as a web page in a browser shaped like a phone and in the iPhone's Safari in Apple's simulator; the rules in `core/` on every Lua they will meet; [the drawings, packed](../art/README.md) for the game and the boards; a first pet on the [pocket boards](technical/pocket-boards.md), so far only in their emulator.
+- [Android](https://github.com/acemagex/Fuzzbury/issues/45), so far only in the emulator
+- [the iPhone's Safari](https://github.com/acemagex/Fuzzbury/issues/46), so far only in Apple's simulator
+- [Windows, Raspberry Pi and Mac](https://github.com/acemagex/Fuzzbury/issues/47), ready to start
+
+**Drafts that wait for a decision:** [accounts](decisions/0003-account-server.md) and [Roblox](technical/roblox.md). The [pocket boards](technical/pocket-boards.md) have a first pet, so far only in their emulator.
 
 # Waiting for the author
 
-Nothing here holds up the work above.
-
-- Trying the [test page](https://github.com/acemagex/Fuzzbury/issues/21) on their phone
+- [Six choices about accounts](https://github.com/acemagex/Fuzzbury/issues/43); nothing of them is built before
+- Trying the [real game on their phone](https://github.com/acemagex/Fuzzbury/issues/21)
 - [Unlocking, pet slots and how much content](https://github.com/acemagex/Fuzzbury/issues/6)
 - [Buying fuzzbury.com and fuzzbury.app](https://github.com/acemagex/Fuzzbury/issues/8)
 - [Which small Raspberry Pi](https://github.com/acemagex/Fuzzbury/issues/3) may be used for tests
