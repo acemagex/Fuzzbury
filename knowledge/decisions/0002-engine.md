@@ -38,9 +38,11 @@ covers:
 
 ## What the test showed
 
-The program is `tests/engine/`, the same for every device. Each run was done once, on 2026-12-29, on the author's PC (Ryzen 7 9700X, RTX 3060).
+The program is `tests/engine/`, the same for every device. All runs were on 2026-12-29, on the author's PC (Ryzen 7 9700X, RTX 3060).
 
-**Windows, LÖVE 11.5.** Ready in 0.4 seconds, 60 pictures a second. The count of pats was still there after a restart. The chirp was found in a recording of LÖVE's sound, and it also ran on the real sound device with the volume at zero. In 24 seconds, one picture came late (78 ms, cause unknown). The window was on a hidden desktop, so nobody has seen or heard it on a real screen yet.
+**How busy the PC was:** in the first round nobody noted it. In the second, beside other projects' work, the processor was at 31 to 46 % on average and 82 % at most. Every start time came out the same within 0.1 seconds. The screen sizes and the build with threads had only the first round.
+
+**Windows, LÖVE 11.5.** Ready in 0.4 seconds, 60 pictures a second. The count of pats was still there after a restart. The chirp was found in a recording of LÖVE's sound, and it also ran on the real sound device with the volume at zero. One picture came late in the first round (78 ms, cause unknown), none in the second. The window was on a hidden desktop, so nobody has seen or heard it on a real screen yet.
 
 **Web page, love.js at `c4f04e1850`, the build without threads,** in a hidden and muted Edge 159 at 390x844:
 
@@ -48,10 +50,10 @@ The program is `tests/engine/`, the same for every device. Each run was done onc
 |---|---|---|
 | the PC's own | 0.4 s | not measured |
 | 9 Mbit/s, 4 times slower | 2.8 s | 0.3 s |
-| 1.6 Mbit/s, 6 times slower | 10.5 s | 0.5 s |
+| 1.6 Mbit/s, 6 times slower | 10.5 s, of which 9.5 s are the download | 0.5 s |
 
 - **Size:** 4.9 MB, of which the engine is nearly all. Packed for the way it is 1.7 MB with gzip, 1.3 MB with brotli. The web host has to pack `.wasm` files, or the start takes about three times as long. The game's own pictures and music come on top.
-- **Speed:** 60 pictures a second, slowed down too. But the graphics were the PC's own.
+- **Speed:** 60 pictures a second, slowed down too; at most 3 of 480 came late, and the slowest took 65 ms. But the graphics were the PC's own.
 - **Sound:** starts with the first tap, 0.2 seconds after it; later taps in 0.05 to 0.1.
 - **Save:** survives a reload, and a browser that is killed a second after the tap.
 - **Screens:** fills upright, wide, 480x320 and 1920x1080, turns while it runs, and uses every pixel of a sharp screen. A tap counts once.
