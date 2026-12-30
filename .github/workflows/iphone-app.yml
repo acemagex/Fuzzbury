@@ -22,9 +22,10 @@ on:
       parts:
         description: Which parts of tests/game/iphone/app.js; empty for all
         default: ''
-  push: # only while issue 61 is open: GitHub starts a new workflow by hand only after it has run once
-    branches: [task/61-the-iphone-app-in-apple-s-simulator]
-    paths: [.github/workflows/iphone-app.yml]
+      real:
+        description: Also build the program for real iPhones, unsigned, to see that it can be done
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,6 +84,20 @@ jobs:
           retention-days: 90
           path: build/iphone-program
 
+  real:
+    name: the program for real iPhones
+    if: inputs.real
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash tools/iphone/engine.sh build/iphone-engine iphoneos
+      - run: node tools/iphone/build.js pictures
+      - run: bash tools/iphone/program.sh build/iphone-engine build/iphone-app/Pictures.xcassets build/iphone-program iphoneos
+      - run: xcrun vtool -show-build build/iphone-program/Fuzzbury
+
   app:
     name: the app
     needs: [look, program]
@@ -109,11 +124,11 @@ jobs:
   play:
     name: ${{ matrix.phone }}
     needs: app
-    if: ${{ !cancelled() && needs.app.result == 'success' && inputs.phones && inputs.phones != 'none' }}
+    if: ${{ !cancelled() && needs.app.result == 'success' && inputs.phones != 'none' }}
     strategy:
       fail-fast: false
       matrix:
-        phone: ${{ fromJSON(inputs.phones == 'both' && '["oldest", "newest"]' || format('["{0}"]', inputs.phones || 'none')) }}
+        phone: ${{ fromJSON(inputs.phones == 'both' && '["oldest", "newest"]' || format('["{0}"]', inputs.phones)) }}
     # The oldest and the newest system that GitHub has are on two different machines.
     runs-on: ${{ matrix.phone == 'newest' && 'xcode-27' || 'macos-15' }}
     timeout-minutes: 25

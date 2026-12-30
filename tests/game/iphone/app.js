@@ -263,8 +263,9 @@ const parts = {
     await open('settings', 'settings');
     await open('back', 'home');
     const radio = spots().find((s) => s.id.startsWith('radio_')).id;
-    // A tap that went astray while the phone was turned may have switched it on already.
-    if (/^music [1-9]/m.test(fs.readFileSync(path.join(await phone.saves(), 'settings.txt'), 'utf8'))) await tap(radio);
+    // A tap that went astray while the phone was turned may have switched it on already. The file comes with the first change.
+    const settings = path.join(await phone.saves(), 'settings.txt');
+    if (fs.existsSync(settings) && /^music [1-9]/m.test(fs.readFileSync(settings, 'utf8'))) await tap(radio);
     let mark = await tap(radio);
     await said(/^\[sound\] radio/, mark, 90); // the first time it makes its tune
     const [tune] = last(/^\[music\] .*/);
