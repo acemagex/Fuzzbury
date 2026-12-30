@@ -14,6 +14,7 @@
 // memory  the player leaves the page and goes back to it, and the browser shows it again out of its memory
 // leaves  the player leaves while the page is busy in the storage: the next page gets in all the same
 // quick   the player taps quickly while the storage is busy: the only tab there is stays on, and has every deed
+// cloud   what the game would send to a cloud: only what the browser has stored, also if it is killed right then
 // swift   the player leaves or closes the page right after a deed: how soon is it safe?
 // readonly the browser lets the page read its marks but not write them: the only tab there is isn't locked out
 // nomarks the browser keeps no marks at all: an older tab still hears of the newer one, and brings nothing old back
@@ -567,6 +568,44 @@ const jobs = {
     b.no_errors();
     await b.kill();
     await comes_back(profile, deeds + 1);
+  },
+
+  // With ?cloud the game says "[sendable] 2" as soon as it might send its two deeds, as if there were an empty cloud.
+  async cloud(profile) {
+    const deeds = (files) => Math.max(0, ...['home-a.txt', 'home-b.txt'].map((name) => [...(files[name] || '').matchAll(/^hand \S+ deeds (\d+)$/gm)].reduce((all, m) => all + Number(m[1]), 0)));
+    const b = await browser(profile);
+    await b.visit(30, '?cloud');
+    await b.tap('adopt');
+    await b.until('[sendable] 1', 10);
+    const eye = await watcher(b);
+    for (const ms of [0, 800, 1500]) {
+      const had = deeds(await stored(eye)), at = await b.now();
+      if (ms) await eye.busy(ms);
+      await b.tap('pet');
+      const saved = (await b.until('[save] ' + (had + 1), 10, at))[0], sendable = (await b.until('[sendable] ' + (had + 1), 10, at))[0];
+      const files = await stored(eye);
+      must(deeds(files) === had + 1 && files['cloud.txt'].endsWith(` ${had + 1}\n`) && sendable - saved > ms * 0.5,
+        `the browser busy for ${ms} ms: saved, and sendable ${Math.round(sendable - saved)} ms later, when ${deeds(files)} deeds and the note "${files['cloud.txt'].trim()}" are stored`);
+    }
+    await b.tap('radio');
+    await wait(500);
+    must(/^music [1-5]$/m.test((await stored(eye))['settings.txt']), 'a setting is stored without a deed: ' + ((await stored(eye))['settings.txt'] || 'nothing').trim().split('\n').join(', '));
+    // Killed while the browser is still at it: what is gone was never sendable.
+    const had = deeds(await stored(eye)), at = await b.now();
+    await eye.busy(20000);
+    await b.tap('pet');
+    await b.until('[save] ' + (had + 1), 10, at);
+    must(!await told(b, '[sendable]', at), `saved and not stored, so not sendable either: ${await told(b, '[sendable]', at) || 'nothing'}`);
+    b.no_errors();
+    await b.kill();
+    const again = await browser(profile);
+    await again.visit(30, '?cloud');
+    must(await told(again, '[sendable]') === '[sendable] ' + had, `after the kill: ${await told(again, '[sendable]')} (${had} is right)`);
+    // Killed as soon as it is sendable: it is still there.
+    await again.tap('pet');
+    await again.until('[sendable] ' + (had + 1), 10);
+    await again.kill();
+    await comes_back(profile, had + 2);
   },
 
   async swift(profile) {

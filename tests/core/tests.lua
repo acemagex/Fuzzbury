@@ -872,6 +872,36 @@ return function(T)
     end
   end)
 
+  test("a device whose save went back, 60 lives by chance: what it did since counts as another device's", function()
+    local short = 0
+    for seed = 1, 60 do
+      local random = chance(seed * 6007)
+      local a, p = begin(seed, "one")
+      local now = play_on(a, random, grow(a, p, random, START, seed % 40), 5)
+      local older = save.write(a)
+      local last = play_on(a, random, now, 1 + seed % 9) -- the cloud knows all of this
+      local back, other = save.read(older, "one"), save.read(older, "new")
+      for _, h in ipairs({ back, other }) do
+        local again = chance(seed * 31 + 5)
+        last = math.max(last, play_on(h, again, now, seed % 12))
+        if seed % 3 == 0 then household.adopt(h, BO, last, again) end
+      end
+      local life, unsplit = "life " .. seed .. ": ", save.write(back)
+      household.split(back, save.read(older), "new")
+      same(save.write(back), save.write(other), life .. "the save")
+      same(back.hand, "new", life .. "the hand")
+      household.earn(back, 5)
+
+      local cloud, had = save.write(a), household.changes((save.read(older)))
+      local all, mixed = save.read(save.write(back), "new"), save.read(unsplit, "one")
+      household.merge(all, save.read(cloud), last)
+      same(household.changes(all), household.changes(a) + household.changes(back) - had, life .. "deeds")
+      household.merge(mixed, save.read(cloud), last)
+      if household.changes(mixed) < household.changes(all) - 1 then short = short + 1 end
+    end
+    yes(short > 40, "without the new hand only " .. short .. " lives would lose something, so this shows little")
+  end)
+
   -- Plain Lua and thrift ------------------------------------------------------------------------
 
   test("core/ can reach no clock, no chance, no file and no screen", function()

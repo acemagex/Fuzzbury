@@ -483,8 +483,302 @@ return function(t)
     same(saving.sendable(40000000), nil, "what may be sent when it isn't on the disk")
     disk.fails = nil
     yes(saving.write(home, 40000000), "it saves")
+    same(saving.sendable(40000000), nil, "what may be sent before the cloud was asked")
+    same(select(2, saving.arrived(home, nil, 0, 1000)), "no clock", "asking with a clock from 1 January 2026")
+    yes(saving.arrived(home, nil, 0, 40000000), "there is nothing in the cloud yet")
     same(saving.sendable(40000000), core.save.write(home), "what may be sent then")
     same(saving.sendable(1000), nil, "what may be sent with a clock from 1 January 2026")
+  end)
+
+  -- ---- A cloud ----
+
+  -- A device with its own disk. `talk` asks the cloud and sends until the cloud has it all; without a connection
+  -- the game goes on alone.
+  local NOW = 40000000
+  local function device(cloud, disk)
+    local one = { disk = disk or t.stand_ins.disk(), clock = NOW }
+    function one.start()
+      one.saving = require("game.saving")(core, one.disk, love.math.random)
+      one.home, one.state = one.saving.open(one.clock)
+      one.asked = false
+      return one
+    end
+    local function save()
+      local fine, why = one.saving.write(one.home, one.clock)
+      if not fine then error("not saved: " .. tostring(why)) end
+      if one.disk.store and not one.slow then one.disk.store() end
+    end
+    function one.adopt()
+      core.household.adopt(one.home, { species = "dog", coat = "honey", personality = "calm", name = "Bo" }, one.clock, love.math.random)
+      save()
+      return one
+    end
+    function one.earn(coins) core.household.earn(one.home, coins) save() return one end
+    function one.feed()
+      one.clock = one.clock + 9 * HOUR
+      local _, p = next(one.home.pets)
+      core.pet.step(p, one.clock, love.math.random)
+      yes(core.household.care(one.home, p, "feed"), "it was hungry")
+      save()
+      return one
+    end
+    function one.talk()
+      if not one.asked then
+        local fine, why, more = one.saving.arrived(one.home, cloud.text, cloud.number, one.clock)
+        if not fine then error("the cloud's save was refused: " .. why .. " " .. tostring(more)) end
+        one.asked = true
+        if one.disk.store and not one.slow then one.disk.store() end
+      end
+      for _ = 1, 9 do
+        local text, base = one.saving.sendable(one.clock)
+        if not text and one.disk.store and not one.slow then
+          one.disk.store()
+          text, base = one.saving.sendable(one.clock)
+        end
+        if not text then return one end
+        if cloud.text and core.household.knows(core.save.read(cloud.text), core.save.read(text)) and base == cloud.number then return one end
+        if cloud.put(text, base) then one.saving.stored(cloud.number)
+        else yes(one.saving.arrived(one.home, cloud.text, cloud.number, one.clock), "the newest save arrives") end
+      end
+      error("it never comes to an end")
+    end
+    function one.coins() return core.household.coins(one.home) end
+    function one.hands() return #require("core.plain").keys(one.home.hands) end
+    return one.start()
+  end
+  -- Everybody has the same, in the end also a device that has only just joined.
+  local function all_have(cloud, coins, deeds, ...)
+    local all = { ... }
+    for _ = 1, 2 do for _, one in ipairs(all) do one.start().talk() end end
+    all[#all + 1] = device(cloud).talk()
+    for i, one in ipairs(all) do
+      same(one.coins(), coins, "coins on device " .. i)
+      same(core.household.changes(one.home), deeds, "deeds on device " .. i)
+    end
+    same(core.household.coins(core.save.read(cloud.text)), coins, "coins in the cloud")
+  end
+
+  test("a folder comes back from a backup: every deed counts, in the cloud and on each device", function()
+    for offline = 0, 3 do -- so many times the game is opened and closed again before it gets a connection
+      local cloud = t.stand_ins.cloud()
+      local one = device(cloud).adopt().earn(20).talk()
+      local hand, backup = one.home.hand, files_of(one.disk)
+      one.start().earn(7).talk() -- the cloud has 27
+      one.disk.files = files_of({ files = backup })
+      one.start()
+      same(one.coins(), 20, "the coins in the backup")
+      for _ = 1, offline do one.earn(3).start() end
+      one.earn(3)
+      same(one.home.hand, hand, "until it hears of the cloud it goes on as before: the label")
+      all_have(cloud, 30 + 3 * offline, 4 + offline, one)
+      yes(one.home.hand ~= hand and one.hands() == 2, "one new label, not " .. one.hands() .. " in all")
+      same(one.disk.files["hand.txt"], one.home.hand, "the label on the disk")
+      -- It closes before anything is sent, so the note is still about the old label.
+      one.disk.files = files_of({ files = backup })
+      one.start()
+      yes(one.saving.arrived(one.home, cloud.text, cloud.number, one.clock), "it hears of the cloud")
+      for _ = 1, 3 do one.start().earn(1) end
+      all_have(cloud, 33 + 3 * offline, 7 + offline, one)
+      same(one.hands(), 3, "one more label for one more backup, and labels in all")
+      -- And from then on nothing is special any more.
+      for _ = 1, 3 do one.start().earn(1).talk() end
+      same(one.hands(), 3, "labels after three more starts")
+    end
+  end)
+
+  test("a folder comes back, and the pet is fed there: its meals count too", function()
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud).adopt().feed().talk()
+    local backup, before = files_of(one.disk), one.coins()
+    local there = one.start().feed().talk().coins()
+    one.disk.files = backup
+    local here = one.start().feed().coins()
+    yes(there > before and here > before, "each meal pays something")
+    all_have(cloud, there + here - before, 4, one)
+  end)
+
+  test("only the save comes back, or only this device's own files", function()
+    local OWN = { "hand.txt", "cloud.txt" }
+    for _, back in ipairs({ "the save", "a new device's save", "its own files", "the label", "the note" }) do -- the others stay
+      local cloud = t.stand_ins.cloud()
+      local one = device(cloud).adopt().earn(20).talk()
+      local backup = files_of(one.disk)
+      one.start().earn(7).talk().start().earn(100)
+      local lost = 100 -- never in the cloud, so it is gone with the save
+      local function own(name) return name == OWN[1] or name == OWN[2] end
+      if back == "its own files" or back == "the label" or back == "the note" then
+        for name, text in pairs(backup) do
+          if own(name) and not (back == "the label" and name == OWN[2]) and not (back == "the note" and name == OWN[1]) then one.disk.files[name] = text end
+        end
+        lost = 0
+      else
+        for name in pairs(one.disk.files) do
+          if not own(name) then one.disk.files[name] = backup[name] elseif back == "a new device's save" then one.disk.files[name] = nil end
+        end
+      end
+      one.start().earn(3)
+      local fine, why = pcall(all_have, cloud, 130 - lost, lost > 0 and 4 or 5, one)
+      if not fine then error(back .. ": " .. why) end
+    end
+  end)
+
+  test("a backup made while the game went on: its note is newer than its home", function()
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud).adopt().earn(20).talk()
+    local home = files_of(one.disk)
+    one.earn(1).start().earn(2)
+    local note = one.disk.files["cloud.txt"]
+    one.start().earn(4).talk() -- the cloud has 27
+    one.disk.files = home
+    one.disk.files["cloud.txt"] = note
+    one.start().earn(3).earn(3)
+    all_have(cloud, 33, 7, one)
+  end)
+
+  test("the note about the cloud is damaged or gone: at worst a new label, and only one", function()
+    local DAMAGES = {
+      empty = function() return "" end, rubbish = function() return "rubbish" end, gone = function() return nil end,
+      ["too high"] = function(text) return (text:gsub("%d+\n", "9\n", 1)) end,
+      ["too low"] = function(text) return (text:gsub("%d+\n", "1\n", 1)) end,
+      ["cut off"] = function(text) return text:sub(1, -2) end,
+    }
+    for how, damage in pairs(DAMAGES) do
+      local cloud = t.stand_ins.cloud()
+      local one = device(cloud).adopt().earn(20).talk()
+      yes(one.disk.files["cloud.txt"]:find("^sent %w+ 2\n$"), "the note: " .. one.disk.files["cloud.txt"])
+      one.disk.files["cloud.txt"] = damage(one.disk.files["cloud.txt"])
+      for _ = 1, 3 do one.start().earn(5) end
+      for _ = 1, 3 do one.start().talk().earn(1).talk() end
+      local fine, why = pcall(all_have, cloud, 38, 8, one)
+      if not fine then error(how .. ": " .. why) end
+      yes(one.hands() <= 2, how .. ": there are " .. one.hands() .. " labels")
+    end
+  end)
+
+  test("the web page is killed before the browser has stored a deed: it isn't in the cloud either", function()
+    local cloud = t.stand_ins.cloud()
+    local one = device(cloud, t.stand_ins.disk().like_the_web()).adopt().earn(20).talk()
+    local hand = one.home.hand
+    local function sent() return core.household.coins(core.save.read(cloud.text)) end
+    one.slow = true
+    one.earn(50).talk()
+    same(sent(), 20, "the coins in the cloud while the browser hasn't stored the deed")
+    one.disk.kill()
+    one.start().earn(7)
+    same(one.coins(), 27, "the coins after the page was killed")
+    one.disk.store()
+    one.talk()
+    same(sent(), 20, "the coins in the cloud while the browser hasn't stored the note about it")
+    one.disk.kill()
+    one.slow = false
+    one.start().talk().earn(3)
+    one.disk.store()
+    same(one.saving.sendable(one.clock), nil, "what may be sent while only the note isn't stored")
+    one.disk.store()
+    yes(one.saving.sendable(one.clock), "once it is, the save may go")
+    all_have(cloud, 30, 4, one)
+    same(one.home.hand, hand, "a label for good: nothing was forgotten that anybody knew")
+  end)
+
+  test("an answer that never came, and an end between any two writes, cost nothing and double nothing", function()
+    for writes = 0, 9 do
+      local cloud = t.stand_ins.cloud()
+      local one = device(cloud).adopt().earn(20).talk()
+      local backup = files_of(one.disk)
+      one.start().earn(7).talk()
+      one.disk.files = backup
+      one.start().earn(3).start().earn(4)
+      -- The game ends after so many more writes; what it would have written after that never arrives.
+      local write, left = one.disk.write, writes
+      one.disk.write = function(name, text)
+        left = left - 1
+        if left < 0 then error("the end") end
+        return write(name, text)
+      end
+      local fine, why = pcall(one.talk)
+      yes(fine or tostring(why):find("the end"), tostring(why))
+      one.disk.write = write
+      one.start().earn(1)
+      all_have(cloud, 35, 6, one)
+    end
+    -- The cloud has stored it, and this device doesn't hear of it; meanwhile another one goes on.
+    local cloud = t.stand_ins.cloud()
+    local one, two = device(cloud).adopt().earn(20).talk(), device(cloud).talk()
+    one.start().talk().earn(7)
+    cloud.put(one.saving.sendable(one.clock))
+    two.start().talk().earn(2).talk()
+    one.start().earn(3)
+    all_have(cloud, 32, 5, one, two)
+    same(one.hands(), 2, "labels: nobody had forgotten anything")
+  end)
+
+  test("no room for what the cloud has: the home without it never takes its place there", function()
+    local cloud = t.stand_ins.cloud()
+    local one, two = device(cloud).adopt().earn(20).talk(), device(cloud).talk()
+    one.start().talk()
+    two.start().earn(2).talk()
+    one.earn(3)
+    yes(not cloud.put(one.saving.sendable(one.clock)), "the cloud has a newer save")
+    one.disk.fails = "full"
+    yes(not one.saving.arrived(one.home, cloud.text, cloud.number, one.clock), "there is no room for it")
+    yes(not cloud.put(one.saving.sendable(one.clock)), "what is on the disk is still refused")
+    one.disk.fails = nil
+    all_have(cloud, 25, 4, one, two)
+  end)
+
+  test("three devices, 200 lives by chance with backups and killed pages: no deed is lost, none counts twice", function()
+    local went_back, unsure, labels = 0, 0, 0
+    for life = 1, 200 do
+      love.math.setRandomSeed(life)
+      local chance = love.math.random
+      local cloud = t.stand_ins.cloud()
+      -- What each device has done and still knows, and what the cloud has heard of: the numbers of the deeds.
+      local coins, known, sure = {}, {}, true
+      local function copy(list) return { unpack(list) } end
+      local devices = {}
+      for i = 1, 3 do
+        devices[i] = device(cloud, i == 3 and t.stand_ins.disk().like_the_web() or nil)
+        devices[i].did = {}
+        if i == 1 then devices[i].adopt() end
+        devices[i].talk()
+      end
+      local function talk(one)
+        one.talk()
+        for _, deed in ipairs(one.did) do known[deed] = true end
+      end
+      for _ = 1, 40 do
+        local one, dice = devices[chance(3)], chance(12)
+        if dice <= 5 then
+          coins[#coins + 1] = chance(9)
+          one.earn(coins[#coins])
+          one.did[#one.did + 1] = #coins
+        elseif dice <= 8 then talk(one)
+        elseif dice <= 10 then one.start()
+        elseif dice == 11 then one.backup, one.did_then = files_of(one.disk), copy(one.did)
+        elseif one.backup then
+          one.disk.files, one.did = files_of({ files = one.backup }), copy(one.did_then)
+          if one.disk.store then one.disk.store() end
+          -- Made after the game had been opened without a connection: then nobody can tell from which start it is.
+          if (one.backup["cloud.txt"] or ""):find("fuzzbury", 1, true) then sure = false end
+          one.start()
+          went_back = went_back + 1
+        end
+      end
+      for _, one in ipairs(devices) do talk(one) end
+      local all, deeds = 0, 1 -- the adoption
+      for deed in pairs(known) do all, deeds = all + coins[deed], deeds + 1 end
+      for _, one in ipairs(devices) do one.start().talk() end
+      for i, one in ipairs(devices) do
+        local got = one.coins()
+        if got ~= all or core.household.changes(one.home) ~= deeds then
+          if sure or got < all then error("life " .. life .. ", device " .. i .. ": " .. got .. " coins instead of " .. all) end
+          if i == 1 then unsure = unsure + 1 end
+        end
+      end
+      labels = labels + devices[1].hands() - 3
+    end
+    yes(went_back > 200, "only " .. went_back .. " backups came back")
+    t.note("200 lives with a cloud: %d backups came back, %d more labels, a deed too many in %d lives", went_back, labels, unsure)
   end)
 
   -- ---- Screens, touch and keys ----

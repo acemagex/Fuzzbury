@@ -108,7 +108,34 @@ function stand_ins.disk()
     if disk.fails == "arrives" then return nil, "error while closing" end
     return true
   end
+  -- As on the web page: what is written is safe only after `store`, and a killed page starts again from there.
+  function disk.like_the_web()
+    local safe, writes = {}, disk.writes
+    function disk.store()
+      safe, writes = {}, disk.writes
+      for name, text in pairs(disk.files) do safe[name] = text end
+    end
+    function disk.kill()
+      disk.files, writes = {}, disk.writes
+      for name, text in pairs(safe) do disk.files[name] = text end
+    end
+    function disk.kept() return writes == disk.writes end
+    disk.store()
+    return disk
+  end
   return disk
+end
+
+-- A cloud that keeps the last save and gives it a number, and nothing more. Whatever service it will be can do that.
+function stand_ins.cloud()
+  local cloud = { text = nil, number = 0 }
+  -- Gives true when it has stored the text: only if `base` is the number of the save it has.
+  function cloud.put(text, base)
+    if base ~= cloud.number then return false end
+    cloud.text, cloud.number = text, cloud.number + 1
+    return true
+  end
+  return cloud
 end
 
 return stand_ins

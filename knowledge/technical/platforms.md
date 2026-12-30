@@ -83,13 +83,13 @@ The second can't be added to finished libraries. So for the store the engine has
 
 ## Backups
 
-A backup may bring the save and the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). So these two lie in files of their own.
+A backup may bring the save and the home key to a new phone, never the device's label ([`hand`](architecture.md)) or its own key: then two devices would count as one ([Accounts](accounts.md#every-device-is-lost)). So these two lie in files of their own, and so does what the device has sent to the cloud (`cloud.txt`), which goes with the label.
 
 - **Android:** the app has [rules](https://developer.android.com/identity/data/autobackup) in `tools/android/res/xml/` that name the files of the save and nothing else, once for the cloud and once for [copying from phone to phone](https://developer.android.com/about/versions/12/behavior-changes-12), where a part that is left out means everything. Android 11 and older have a file of their own. **A new file of the save has to be named there,** and so does the home key once there is one.
   - Tried in the emulator on 2026-12-30 with Android's own backup commands, on Android 11 (cloud) and 16 (cloud, and copying, also with Google's own program for it): the pet was back before the first start, with a new label, and the label's file was never in the package.
   - Not tried: a real Google account, and two real phones.
   - Open: the newest Android 16 can also [copy to an iPhone](https://developer.android.com/identity/data/autobackup), with a part of its own in the rules. The page doesn't say what happens without one.
-- **iPhone** (read, not tried): a backup takes an app's data, so the save too, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup): the label and the device's own key get that mark. Writing a file anew can take it away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
+- **iPhone** (read, not tried): a backup takes an app's data, so the save too, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup): the label, `cloud.txt` and the device's own key get that mark. Writing a file anew can take it away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
 - **Steam Cloud** takes the files that [we name](https://partner.steamgames.com/doc/features/cloud).
 
 ## Windows, Raspberry Pi and Mac

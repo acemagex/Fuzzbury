@@ -110,6 +110,20 @@ return function(numbers, plain, pet)
     return true
   end
 
+  -- For a device whose save went back to an older one, `before`, while somebody else knows what it did after that.
+  -- Under the same hand its new deeds would pass for the forgotten ones, and a merge would count only one of the two.
+  -- So all that it did since `before` goes on under a new hand, as if another device had done it.
+  function household.split(h, before, hand)
+    local old = h.hand
+    local mine, had = h.hands[old], before.hands[old] or { deeds = 0, earned = 0, spent = 0 }
+    if mine and mine.deeds > had.deeds then
+      h.hands[hand] = { deeds = mine.deeds - had.deeds, earned = mine.earned - had.earned, spent = mine.spent - had.spent }
+      h.hands[old] = had
+      for id, p in pairs(h.pets) do pet.split(p, before.pets[id], old, had.deeds, hand) end
+    end
+    h.hand = hand
+  end
+
   -- The most that debts without a home in common add up to: with the one that stands in the way of most others,
   -- or without it.
   local function most(debts)

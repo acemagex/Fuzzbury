@@ -32,6 +32,7 @@ A proposal; nothing here is built. Where it runs is in [0003 Account server](../
 The server doesn't read a save, apart from the pet names in it. A device sends its save with the number of the version it was merged with. If another device was faster, the server hands out that one instead; the game merges the two and tries again. So no device ever writes over what it hasn't seen.
 
 - A device reads its own save back before it sends it, so that a broken one never gets out.
+- **After each start a device asks for the newest save before it sends its own.** Only then does it notice that it has forgotten something the server knows, as when its folder came back from a backup. It goes on under a new [label](device-label.md), and nothing is lost. This is built and tried with a stand-in for the server: [For whoever builds accounts](game.md#saving).
 - **A save may have 256 KB.** That is room for six pets and over 250 [device labels](device-label.md) (measured).
 - **The whole storage may grow only by a set amount a day,** 50 MB at first. Beyond that, longer saves and new accounts wait until midnight UTC. Otherwise one person could fill the free 500 MB in a day.
 
@@ -65,7 +66,7 @@ After the standard for devices without a keyboard, [RFC 8628](https://www.rfc-ed
 | the game on Steam | [Steam Cloud](https://partner.steamgames.com/doc/features/cloud) can carry the home key. Not tried. |
 | none of these | **the pets are gone.** Nobody can tell the owner from a thief, so nobody can help. |
 
-- **The save and the home key may go into a phone's backup, the device's label and its own key never.** Two devices with one label lose deeds without a word: 130 and 150 coins became 150 instead of 180. A restored game makes a new label, and then it was 180 (both tried with `core/`). How each phone is told: [Platforms](platforms.md#backups).
+- **The save and the home key may go into a phone's backup; the device's label, its note of what it has sent and its own key never.** Two devices with one label lose deeds without a word: 130 and 150 coins became 150 instead of 180. A restored game makes a new label, and then it was 180 (both tried with `core/`). How each phone is told: [Platforms](platforms.md#backups).
 - **A player who has no home key gets the pets back that way too.** Friends and the supporter switch lie on the server, so they need the home key.
 - The game says this plainly, and offers the home key when a pet has been around for a day, not at the first start.
 - **It matters most on the web page:** Safari deletes what a page has stored after [seven days of use without a visit](https://webkit.org/tracking-prevention/), unless the page was put on the home screen. There it is an app with [saves of its own](web-page.md#the-iphone): the pet from Safari doesn't come along, so moving there needs the home key too.

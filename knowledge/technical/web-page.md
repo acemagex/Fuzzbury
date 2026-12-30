@@ -20,8 +20,9 @@ The page also wakes the sound at the first tap and is silent while hidden.
 
 ## Saves
 
-love.js has the files in memory. The page has them copied into the browser's storage each time the game says that it has written something (`[save]`, `[settings]`, `[home]`), and asks the browser not to throw them away. Nothing is copied while a page closes: a deed is there even if the player leaves at the moment it is saved.
+love.js has the files in memory. The page has them copied into the browser's storage each time the game says that it has written something (`[wrote] 7`, its seventh write), and asks the browser not to throw them away. Nothing is copied while a page closes: a deed is there even if the player leaves at the moment it is saved.
 
+- **Once the browser has them,** the page leaves the number in the file `/kept`. So the game knows what is safe, and only that may go to a [cloud](game.md#saving).
 - **If the browser refuses,** a message stays until a later try succeeds, every 5 seconds or with the next deed.
 - **The newest tab has the home.** An older one rests: it says so, hears no keys and copies nothing, not even while it closes. It knows by a mark in `localStorage`. A tab that can't write its mark tells the others through a `BroadcastChannel`, and takes the mark it found at its start for an old one. If neither reaches the older tab, the storage tells it: a page copies nothing once something lies there that it has neither read nor written itself. What it has read and written it notes at that very moment, because the storage can let it wait while the player goes on.
 - **Going back to the page:** browsers keep a page in their memory, asleep, and show it again as it was. The game then goes on, or rests if a newer page has the home. Before a page falls asleep it ends whatever it is doing in the storage, or nobody else could get in.
