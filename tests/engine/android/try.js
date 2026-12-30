@@ -73,9 +73,9 @@ function closeComplaints() {
   const page = '/data/local/tmp/window.xml';
   for (let tries = 0; shell('dumpsys window').includes('Application Not Responding'); tries++) {
     if (tries === 5) throw new Error("Android's own complaint stays on the screen");
-    const seen = shell(`rm -f ${page}; uiautomator dump ${page} > /dev/null 2>&1; cat ${page} || true`);
+    const seen = shell(`rm -f ${page}; uiautomator dump ${page} 2>&1; cat ${page} || true`);
     const wait = seen.match(/resource-id="android:id\/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-    console.log(`Android's own complaint covers the screen: ${wait ? 'pressing Wait' : 'its button was not found'}`);
+    console.log(`Android's own complaint covers the screen: ${wait ? 'pressing Wait' : 'no button in ' + seen.slice(0, 300)}`);
     if (wait) shell(`input tap ${(+wait[1] + +wait[3]) >> 1} ${(+wait[2] + +wait[4]) >> 1}`);
     sleep(2);
   }

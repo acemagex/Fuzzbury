@@ -92,7 +92,7 @@ jobs:
 
       - name: Provoke Android's own complaint # for one run only, to see that try.js closes it
         run: |
-          adb shell 'p=$(pidof com.android.systemui); su 0 kill -STOP $p; input tap 270 20; input tap 270 20; sleep 12; su 0 kill -CONT $p; sleep 2; dumpsys window | grep "Application Not Responding" | head -3'
+          adb shell 'p=$(pidof com.android.systemui); su 0 kill -STOP $p; input tap 270 20; input tap 270 20; sleep 5; (sleep 25; su 0 kill -CONT $p) > /dev/null 2>&1 < /dev/null & dumpsys window | grep "Application Not Responding" | head -3'
 
       - name: Try the app
         if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
