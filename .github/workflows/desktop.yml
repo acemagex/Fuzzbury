@@ -9,9 +9,6 @@ name: desktop
 # Pictures, notes and what was made are the run's artifact. Nothing is published.
 # The build for Windows is made and tried on a PC: node tools/desktop.js windows, then tests/game/windows.ps1.
 on:
-  push: # only until GitHub knows this workflow
-    branches: ['task/47-*']
-    paths: [.github/workflows/desktop.yml]
   workflow_dispatch:
     inputs:
       what:
@@ -29,7 +26,7 @@ jobs:
   pi:
     if: inputs.what != 'mac'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: node tools/desktop.js linux --address http://127.0.0.1:8000/pi
@@ -40,5 +37,33 @@ jobs:
         with:
           name: ${{ inputs.what || 'pi' }}
           path: build/desktop/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  mac:
+    if: inputs.what == 'mac'
+    runs-on: macos-15
+    timeout-minutes: 8
+    env:
+      LOVE: https://github.com/love2d/love
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch LÖVE 11.5 and its licences
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL "$LOVE/releases/download/11.5/love-11.5-macos.zip" -o love.zip
+          curl -fsSL "$LOVE/raw/11.5/license.txt" -o license.txt
+          echo "fd5525d32560955b8e09541de6ddcda9d8bf9e191d2143ead1866c10b4627e95  license.txt" | shasum -a 256 --check
+          echo "FUZZBURY_LOVE_MAC=$PWD/love.zip" >> "$GITHUB_ENV"
+          echo "FUZZBURY_LOVE_LICENCES=$PWD/license.txt" >> "$GITHUB_ENV"
+      - run: node tools/desktop.js mac
+      - run: bash tests/desktop/mac.sh build/desktop/mac/Fuzzbury-mac.zip build/desktop/tried
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac
+          path: |
+            build/desktop/mac/*.zip
+            build/desktop/tried/
           if-no-files-found: ignore
           retention-days: 14

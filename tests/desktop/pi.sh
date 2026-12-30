@@ -42,7 +42,7 @@ pi=$work/pi
 mkdir "$pi"
 mount "${card}p2" "$pi"
 mount "${card}p1" "$pi/boot/firmware"
-mount -t proc proc "$pi/proc"
+mount -t proc proc "$pi/proc" # newcomer.py gets another one, below
 mount --rbind /sys "$pi/sys"
 mount --rbind /dev "$pi/dev"
 mount -t tmpfs tmpfs "$pi/run"
@@ -50,7 +50,8 @@ mount -t tmpfs -o mode=1777 tmpfs "$pi/tmp"
 cp --remove-destination "$(realpath /etc/resolv.conf)" "$pi/etc/resolv.conf"
 echo "127.0.1.1 $(hostname)" >> "$pi/etc/hosts"
 rm -f "$pi/etc/xdg/autostart/piwiz.desktop" # the questions of the very first start, answered below
-chroot "$pi" useradd --create-home --shell /bin/bash --groups sudo,video,audio,input,render,users friend
+# A number that nobody has out here: newcomer.py ends all programs of this user, and GitHub's own has 1001.
+chroot "$pi" useradd --uid 4747 --create-home --shell /bin/bash --groups sudo,video,audio,input,render,users friend
 echo friend:secret | chroot "$pi" chpasswd
 
 # The one thing added to the system: xdotool tells the test where a window is.
@@ -66,7 +67,9 @@ cp "$here/newcomer.py" "$pi/test/"
 
 step "use it"
 result=0
-chroot "$pi" env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LANG=en_GB.UTF-8 \
+# In a process space of its own it can neither see nor end anything out here, and nothing outlives it.
+timeout --kill-after=10 480 unshare --pid --fork --kill-child --mount-proc="$pi/proc" \
+  chroot "$pi" env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LANG=en_GB.UTF-8 \
   python3 -u /test/newcomer.py "$system" "curl -fsSL http://127.0.0.1:8000/pi | bash" || result=$?
 cp -r "$pi"/test/out/. "$out/"
 chmod -R a+rX "$out"

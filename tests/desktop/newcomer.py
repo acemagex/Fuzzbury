@@ -231,6 +231,9 @@ def paste(name, answers, env):
                 os.write(terminal, answer.encode() + b"\n")
                 asked_at = len(said)
                 del left[question]
+    else:
+        os.kill(pid, signal.SIGKILL)
+        say("it took too long")
     code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
     text = said.decode(errors="replace").replace("\r\n", "\n")
     open(f"{OUT}/{name}.txt", "w").write(text)
