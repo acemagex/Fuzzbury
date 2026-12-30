@@ -32,7 +32,7 @@ covers:
 | Android | it installs and runs | **passed in Android's emulator**, 11 and 16, 2026-12-30; no real phone yet |
 | Raspberry Pi Zero 2 W with a 480x320 screen | at least 20 pictures a second, without a desktop | open |
 
-**Whatever wins,** it can't run on the [pocket boards](../technical/pocket-boards.md). They get a small player of their own, which shares the rules in `core/`.
+**Whatever wins,** it can't run on the [pocket boards](../technical/pocket-boards.md). They get a small player of their own, which runs the same game.
 
 **If the Pi fails,** that small player is its way out too. **If the web page fails,** the choice is open again, since playing in the browser is a must.
 
