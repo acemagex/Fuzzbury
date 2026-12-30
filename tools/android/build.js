@@ -18,7 +18,7 @@ const { execFileSync } = require('child_process');
 
 const ENGINE = {
   url: 'https://github.com/love2d/love-android/releases/download/11.5a/love-11.5-android-embed-norecording.apk',
-  sum: null,
+  sum: 'dcf71c1b54c5b5a09598ef1e6cf4852ced5e5e612de3d0f30cfdd39b5014e889',
 };
 const APKTOOL = {
   url: 'https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar',
@@ -43,8 +43,7 @@ async function fetched(what) {
   if (!answer.ok) throw new Error(`${what.url}: ${answer.status}`);
   const bytes = Buffer.from(await answer.arrayBuffer());
   const sum = crypto.createHash('sha256').update(bytes).digest('hex');
-  if (what.sum === null) console.log(`NOT CHECKED YET: ${sum}  ${what.url}`);
-  else if (sum !== what.sum) throw new Error(`not the file we know: ${sum}  ${what.url}`);
+  if (sum !== what.sum) throw new Error(`not the file we know: ${sum}  ${what.url}`);
   const file = path.join(work, path.basename(what.url));
   fs.writeFileSync(file, bytes);
   return file;
@@ -74,7 +73,6 @@ async function main() {
   };
   const xml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const manifest = fs.readFileSync(path.join(__dirname, 'AndroidManifest.xml'), 'utf8').replace(/@@(\w+)@@/g, (_, key) => xml(about[key]));
-  fs.copyFileSync(path.join(open, 'AndroidManifest.xml'), path.join(work, 'theirs.xml'));
   fs.writeFileSync(path.join(open, 'AndroidManifest.xml'), manifest);
 
   const loose = path.join(work, 'loose.apk'), aligned = path.join(work, 'aligned.apk');
@@ -94,7 +92,6 @@ async function main() {
 
   // What Android itself reads in the finished app.
   const read = run(path.join(sdk, 'aapt2'), ['dump', 'badging', app]);
-  console.log(read);
   if (/^uses-permission/m.test(read)) throw new Error('the app asks for a permission');
   const pick = (what) => (read.match(what) || [, '?'])[1];
   fs.writeFileSync(path.join(out, 'app.json'), JSON.stringify({
@@ -105,7 +102,6 @@ async function main() {
     processors: pick(/^native-code: (.*)$/m).replace(/'/g, ''),
   }, null, 2) + '\n');
   console.log(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
-  if (process.env.LOOK) console.log(fs.readFileSync(path.join(work, 'theirs.xml'), 'utf8'), fs.readFileSync(path.join(open, 'apktool.yml'), 'utf8'));
   fs.rmSync(work, { recursive: true, force: true });
 }
 
