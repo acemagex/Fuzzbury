@@ -11,7 +11,7 @@ const path = require('path');
 const http = require('http');
 const zlib = require('zlib');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png' };
 
 module.exports = (folder, { headers = {}, page = (text) => text, more = () => false, speed } = {}) => {
   const packed = {};

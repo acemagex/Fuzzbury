@@ -13,6 +13,7 @@
 // unmarked the same, and the newer one can't leave a mark: what it has saved tells the older one
 // memory  the player leaves the page and goes back to it, and the browser shows it again out of its memory
 // leaves  the player leaves while the page is busy in the storage: the next page gets in all the same
+// quick   the player taps quickly while the storage is busy: the only tab there is stays on, and has every deed
 // swift   the player leaves or closes the page right after a deed: how soon is it safe?
 // readonly the browser lets the page read its marks but not write them: the only tab there is isn't locked out
 // nomarks the browser keeps no marks at all: an older tab still hears of the newer one, and brings nothing old back
@@ -42,7 +43,7 @@ const temp = path.join(root, 'local', 'temp'); // ours, not the PC's
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
 // Where things are on that phone, in art pixels: it shows 168x362 of them, 7 times as large (game/layout.lua).
 const PLACES = { feed: [24, 338], play: [64, 338], nap: [104, 338], wash: [144, 338], adopt: [144, 338], other: [24, 338], pet: [84, 215], radio: [117, 129], settings: [155, 12], done: [122, 229] };
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Like a plain web host: files packed with gzip, kept by the browser for ten minutes.
@@ -257,6 +258,21 @@ const before = async (b, source) => {
 // Which page is there; and another address in this tab, or a step back or forward, which gives the page that is there then.
 const born = (b) => b.run('return window.born = window.born || Math.random()');
 const go = async (b, js) => { await b.run(`setTimeout(() => { ${js} }, 50)`); await wait(1500); return born(b); };
+// A tab of the same address without the game: it looks into the storage, and can keep it busy for some milliseconds.
+const watcher = async (b) => {
+  const eye = await b.another();
+  await eye.send('Page.navigate', { url: `http://localhost:${server.address().port}/love.js` });
+  await wait(300);
+  eye.copy = async () => Math.max(...Object.values(await stored(eye)).map((text) => +(/^copy (\d+) /.exec(text) || [])[1] || 0));
+  eye.busy = (ms) => eye.run(`const { name } = (await indexedDB.databases()).find((d) => d.name.endsWith('/love'));
+    await new Promise((r) => { const o = indexedDB.open(name); o.onsuccess = () => {
+      const one = o.result.transaction(['FILE_DATA'], 'readwrite'), store = one.objectStore('FILE_DATA'), until = performance.now() + ${ms};
+      const ask = () => { if (performance.now() < until) store.count().onsuccess = ask; };
+      ask(); one.oncomplete = () => o.result.close(); r();
+    }; });`);
+  await b.front();
+  return eye;
+};
 // A new browser has to find the home as it was, with that many deeds once one more is done.
 const comes_back = async (profile, deeds) => {
   const b = await browser(profile);
@@ -510,15 +526,55 @@ const jobs = {
     await comes_back(profile, 4);
   },
 
+  // What the page copies can be newer than what it saw when it began: the player goes on while the storage is busy.
+  async quick(profile) {
+    const b = await browser(profile);
+    await b.visit(30);
+    await b.listen('adopt', 1000);
+    const eye = await watcher(b);
+    // One more deed has to arrive after each of them. A tap on a resting page would wake it, so that is asked first.
+    const goes_on = async (what, deeds) => {
+      const says = await resting(b);
+      if (!says) await b.listen('pet', 900);
+      const there = await eye.copy();
+      must(!says && there === deeds + 1, `${what}: ${says || 'the game is on'}, copy ${there} (${deeds + 1} is right)`);
+      if (says) await b.visit(30, '?anew');
+    };
+    for (const [what, more] of [['radio', 0], ['pet', 4]]) {
+      const had = await eye.copy();
+      await eye.busy(800);
+      for (let i = 0; i < 4; i++) await b.tap(what);
+      await wait(1500);
+      await goes_on(`4 quick taps on the ${what} while the storage is busy`, had + more);
+    }
+    // The same at the start: an older tab saves once more, after the page has seen the times and before it reads the files.
+    const free = await before(b, `{ const { transaction } = IDBDatabase.prototype; IDBDatabase.prototype.transaction = function (names, mode) {
+      if (mode === 'readwrite') {
+        IDBDatabase.prototype.transaction = transaction;
+        this.transaction(names, mode).objectStore('FILE_DATA').openCursor().onsuccess = ({ target: { result: at } }) => {
+          if (!at) return;
+          if (at.value.contents) at.update({ ...at.value, timestamp: new Date(+at.value.timestamp + 1) });
+          at.continue();
+        };
+      }
+      return transaction.apply(this, arguments);
+    }; }`);
+    await b.visit(30, '?again');
+    await free();
+    await wait(900);
+    await goes_on('files that were written again while the page began to read them', await eye.copy());
+    const deeds = await eye.copy();
+    b.no_errors();
+    await b.kill();
+    await comes_back(profile, deeds + 1);
+  },
+
   async swift(profile) {
     const b = await browser(profile);
     await b.visit(30);
     await b.listen('adopt', 1000);
-    const eye = await b.another(); // a tab that only looks into the storage
-    await eye.send('Page.navigate', { url: `http://localhost:${server.address().port}/love.js` });
-    const copy = async () => Math.max(...Object.values(await stored(eye)).map((text) => +(/^copy (\d+) /.exec(text) || [])[1] || 0));
+    const { copy } = await watcher(b);
     let deeds = 1;
-    await b.front();
     for (const pause of [0, 3, 10, 30, 100]) {
       await b.visit(30, '?' + pause);
       const page = await born(b);
@@ -665,6 +721,9 @@ const jobs = {
     must(pictures > 5 && garbled === 0, `${garbled} of ${pictures} pictures would lose letters in Safari`);
     const engine = await b.run(`return performance.getEntriesByType('resource').filter((e) => e.name.endsWith('love.wasm')).length`);
     must(engine === 1, `the engine was fetched ${engine} time(s)`);
+    const icon = await b.run(`const i = new Image(), c = document.createElement('canvas').getContext('2d'); i.src = document.querySelector('link[rel=apple-touch-icon]').href;
+      await i.decode(); c.drawImage(i, 0, 0); return i.width + 'x' + i.height + ', corner ' + c.getImageData(0, 0, 1, 1).data[3]`);
+    must(icon === '180x180, corner 255', 'the icon for the home screen: ' + icon);
     await b.tap('done');
     await b.listen('adopt', 800);
     await b.tap('settings');
