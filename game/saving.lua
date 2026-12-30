@@ -107,7 +107,7 @@ return function(core, disk, random)
 
     if state == "fine" then
       local day = found[DAY]
-      if not day or day.why or best.when - day.when >= A_DAY then disk.write(DAY, best.text) end
+      if not day or day.why or math.abs(best.when - day.when) >= A_DAY then disk.write(DAY, best.text) end
     elseif state ~= "new" then -- make both copies whole again; the first write goes over the bad one
       for _ = 1, 2 do saving.write(home, now) end
     end

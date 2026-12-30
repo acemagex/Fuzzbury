@@ -206,6 +206,22 @@ return function(t)
     same(again.app.pet.name, game.app.pet.name, "the pet")
   end)
 
+  test("the copy from an earlier day is renewed, also after a clock that ran ahead", function()
+    local disk = t.stand_ins.disk()
+    local clock = 40000000
+    adopt({ disk = disk, clock = clock + 900 * DAY })
+    start({ disk = disk, clock = clock + 900 * DAY }) -- lays down the copy, from a day that is far away
+    local game = start({ disk = disk, clock = clock })
+    game.tap("pet")
+    local before = disk.files["home-day.txt"]
+    start({ disk = disk, clock = clock + HOUR })
+    yes(disk.files["home-day.txt"] ~= before, "it is renewed")
+    before = disk.files["home-day.txt"]
+    start({ disk = disk, clock = clock + 2 * HOUR }).tap("pet")
+    start({ disk = disk, clock = clock + 3 * HOUR })
+    same(disk.files["home-day.txt"], before, "the copy on the same day")
+  end)
+
   test("no copy can be read: a new home, and the broken ones are kept", function()
     local disk = t.stand_ins.disk()
     adopt({ disk = disk })
