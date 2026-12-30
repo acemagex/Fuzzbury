@@ -32,4 +32,4 @@ A proposal. The [engine](../decisions/0002-engine.md) isn't settled, and none of
 ## Open questions
 
 - Where the server part runs: the name filter, friend requests and supporter codes. It has to cost nothing at first.
-- How the web version starts fast on a phone.
+- How the web version starts fast on a phone. The engine alone takes about 3 seconds on ordinary mobile data ([measured](../decisions/0002-engine.md)), so what the game adds has to arrive bit by bit.

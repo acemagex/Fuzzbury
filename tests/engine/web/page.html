@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fuzzbury engine test</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="love.wasm" as="fetch" crossorigin>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c7deed; overscroll-behavior: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: 0;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  p { position: fixed; inset: 45% 1em auto; margin: 0; text-align: center; font: 1.2em sans-serif; color: #4a3854; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<p id="note">Loading…</p>
+<script>
+  const note = document.getElementById('note');
+  const fail = (why) => { note.textContent = 'It could not start: ' + why; };
+
+  // Sound. A browser lets a page play only once the player has tapped, and what counts is the end of
+  // the touch. love.js listens to its start, once. So keep hold of its sound and wake it here, also
+  // after a call or another app has put it to sleep.
+  const sounds = [];
+  for (const name of ['AudioContext', 'webkitAudioContext']) {
+    const Real = window[name];
+    if (Real) window[name] = class extends Real { constructor(...a) { super(...a); sounds.push(this); } };
+  }
+  for (const event of ['pointerup', 'touchend', 'click', 'keydown'])
+    addEventListener(event, () => sounds.forEach((s) => { if (s.state !== 'running') s.resume(); }), true);
+
+  // Saving. love.js keeps files in memory and copies them into the browser's storage only when it hears
+  // that the page is closing, which phones often don't say. So the page asks for it after every save;
+  // build.js adds keepFiles. (Sending a made-up "closing" event instead would end the game as well.)
+  let waiting = 0;
+  const keep = () => {
+    clearTimeout(waiting);
+    waiting = 0;
+    if (Module.keepFiles) Module.keepFiles((problem) => { if (problem) console.error('not saved:', problem); });
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+
+  const game = fetch('game.love').then((r) => { if (!r.ok) throw new Error('game.love ' + r.status); return r.arrayBuffer(); });
+
+  const Module = {
+    canvas: document.getElementById('canvas'),
+    arguments: ['./game.love'],
+    INITIAL_MEMORY: 32 * 1024 * 1024,
+    print(line) {
+      console.log(line);
+      if (line.startsWith('[ready]')) note.remove();
+      if (line.startsWith('[save]') && !waiting) waiting = setTimeout(keep, 200);
+    },
+    printErr: (line) => console.error(line),
+    onAbort: fail,
+    preRun: [() => {
+      Module.addRunDependency('game');
+      game.then((bytes) => {
+        Module.FS_createDataFile('/', 'game.love', new Uint8Array(bytes), true, true, true);
+        Module.removeRunDependency('game');
+      }).catch((e) => fail(e.message));
+    }],
+  };
+</script>
+<script async src="love.js" onload="Love(Module)" onerror="fail('love.js is missing')"></script>
+</body>
+</html>
