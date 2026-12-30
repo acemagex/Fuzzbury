@@ -28,7 +28,7 @@ covers:
 | Where | Passes when | Result |
 |---|---|---|
 | Windows | it runs | **passed**, 2026-12-29 |
-| Web page, on a phone too | it starts within about 10 seconds, plays sound after a tap, and keeps its save | **passed in Edge shaped like a phone**, 2026-12-29, **and in the iPhone's Safari in Apple's simulator**, 2026-12-30; no real phone yet |
+| Web page, on a phone too | it starts within about 10 seconds, plays sound after a tap, and keeps its save | **passed in Edge shaped like a phone**, 2026-12-29, **in the iPhone's Safari in Apple's simulator**, 2026-12-30, **and on a real Pixel phone** by the author's own test, 2026-12-30; no real iPhone yet |
 | Android | it installs and runs | **passed in Android's emulator**, 11 and 16, 2026-12-30; no real phone yet |
 | Raspberry Pi Zero 2 W with a 480x320 screen | at least 20 pictures a second, without a desktop | open |
 
@@ -99,7 +99,7 @@ Since then we compile the engine ourselves: [The Android app](../technical/andro
 
 - A real iPhone ([issue 21](https://github.com/acemagex/Fuzzbury/issues/21)): its speed and heat, whether it ends the page when memory runs short, the mute switch, and whether the letters vanish there too without our help.
 - Saves that last. Safari [deletes what a page has stored](https://webkit.org/tracking-prevention/) after seven days of using Safari without touching that page, and in the simulator it said no when asked to keep it for good. Pages on the Home Screen are spared, and got a yes. So a guest's home needs an account, or the Home Screen, to be safe on an iPhone.
-- A real Android phone: its graphics, its heat, its real speed, its sound in the ear. Edge slows down only a part of the work, and the emulator is no phone either.
+- Android phones: the web page worked on a Pixel ([issue 21](https://github.com/acemagex/Fuzzbury/issues/21)), but nobody has measured its speed or its heat, or tried a cheap phone. The app has run on none.
 - Long or looping music, which love.js's readme calls "dodgy" in the build without threads. Only a short chirp was tried.
 - love.js was last changed in May 2024. If a browser breaks it, repairing it is up to us.
 
