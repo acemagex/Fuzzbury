@@ -4,7 +4,7 @@
 //   node tests/game/iphone/measure.js "iPhone 16e" 18.5 [minutes] [part ...]    on a Mac with Xcode
 //   node tests/game/iphone/measure.js stand-in [minutes] [part ...]             here, in a hidden Edge
 //
-// GitHub's Mac runs it: .github/workflows/iphone.yml. A minute there is dear, so it stops by itself after
+// GitHub's Mac runs it: .github/workflows/iphone.yml. So that a run never hangs, it stops by itself after
 // `minutes` (14), one part that fails doesn't keep the others from running, and everything it saw lands
 // in build/iphone/: result.txt, notes.json with all that the page reported, the logs and the pictures.
 //

@@ -5,8 +5,7 @@ name: iphone-app
 #   gh workflow run iphone-app.yml -f phones=both
 #   gh workflow run iphone-app.yml -f phones=newest -f devices=iPhone -f parts="adopt turn"
 #
-# A minute on a Mac counts as ten of the free ones, which the checks for merging share. So a Mac does only what it
-# has to. The program lies in GitHub's store for 90 days, under a name with a checksum of all that went into it
+# A Mac does only what no other machine can, which keeps a run short. The program lies in GitHub's store for 90 days, under a name with a checksum of all that went into it
 # (tools/iphone/build.js); only when it isn't there does a Mac make it. The game goes in on Linux, each time.
 # How many minutes it takes, and what was tried: knowledge/technical/iphone-app.md. Signs and publishes nothing.
 on:

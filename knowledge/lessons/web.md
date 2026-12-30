@@ -55,4 +55,6 @@ covers:
 - Before the first run on the Mac, play the whole script in Edge (`measure.js stand-in`). Its own mistakes showed there for free; the two real faults of Safari showed only on the Mac. (2026-12-30)
 - When a part fails, the next ones can fail because of it. Take the numbers they count with from the page again, and give each part an address of its own. (2026-12-30)
 - No single machine of GitHub's has the oldest and the newest iPhone system, so the workflow uses two. (2026-12-30)
+- `xcodebuild` can hang right after its first lines and say nothing more. The test starts it once again after 150 seconds. (2026-12-30)
+- A crash report of our app with `SIGTERM_TIMEOUT` is no crash: the simulator was shut down while a slow Mac was still drawing a picture. The test now prints the reason. (2026-12-30)
 - A workflow that isn't on `main` yet can be started by hand on its branch once a push has run it there. (2026-12-30)

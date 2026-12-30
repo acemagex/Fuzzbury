@@ -83,13 +83,19 @@ module.exports = async (name, system, folder, say) => {
     await run(400, 'xcodebuild', 'build-for-testing', ...xcode, '-destination', 'generic/platform=iOS Simulator', 'CODE_SIGNING_ALLOWED=NO', 'ARCHS=arm64', 'COMPILER_INDEX_STORE_ENABLE=NO');
     say('the hand is built');
   }
-  async function startHand() {
+  async function startHand(again = 1) {
     for (const f of ['order.txt', 'answer.txt']) fs.rmSync(path.join(folder, f), { force: true });
     const out = fs.openSync(log, 'a');
     hand = spawn('xcodebuild', ['test-without-building', ...xcode, '-destination', 'platform=iOS Simulator,id=' + id, '-destination-timeout', '120', '-parallel-testing-enabled', 'NO', '-resultBundlePath', path.join(folder, `hand-${Date.now()}.xcresult`)], { stdio: ['ignore', out, out] });
     const mine = hand;
     hand.on('exit', () => { if (hand === mine) hand = null; });
-    await answered(0, 300);
+    // xcodebuild sometimes hangs right after its first lines, without a word (run 52835339374). A slow Mac takes 55 seconds.
+    try { await answered(0, 150); } catch (e) {
+      if (!again) throw e;
+      say('the hand is started again:', e.message.slice(0, 300));
+      mine.kill('SIGKILL');
+      return startHand(again - 1);
+    }
     say('the hand is ready');
   }
   async function answered(n, seconds) {

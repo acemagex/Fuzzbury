@@ -19,6 +19,7 @@ status: stable
 
 # Waiting for the author
 
+- [Which licence](https://github.com/acemagex/Fuzzbury/issues/78) the now public repository gets
 - [Six choices about accounts](https://github.com/acemagex/Fuzzbury/issues/43); nothing of them is built before
 - Trying the real game on their phone: [the web page](https://github.com/acemagex/Fuzzbury/issues/21) or [the Android app](https://github.com/acemagex/Fuzzbury/issues/2), and whether test apps get a lasting key
 - [Unlocking, pet slots and how much content](https://github.com/acemagex/Fuzzbury/issues/6)
