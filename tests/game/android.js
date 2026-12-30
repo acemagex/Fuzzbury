@@ -344,6 +344,19 @@ function turn() {
   return { seen };
 }
 
+// While the game is away, the phone gets another look: dark mode, larger letters, another colour. Android then
+// opens the window of every app anew that doesn't say it can do without, and LÖVE's program ends itself over that.
+const COLOUR = '{"android.theme.customization.color_source":"preset","android.theme.customization.system_palette":"FFB3261E"}';
+function newLook(since) {
+  shell('cmd uimode night yes');
+  shell('settings put system font_scale 1.15');
+  if (result.device.api < 31) return; // the phone's colours came with Android 12
+  shell(`settings put secure theme_customization_overlay_packages '${COLOUR}'`);
+  const told = () => heard().slice(since).some((l) => l.includes(`ApplicationInfo updating for ${app.app}`));
+  for (let i = 0; i < PATIENCE && !told(); i++) sleep(1);
+  must(told(), 'Android did not change its colour, so nothing was tried');
+}
+
 function leave() {
   home();
   const mark = now();
@@ -359,7 +372,9 @@ function leave() {
   shell('input keyevent BACK');
   for (let i = 0; i < 15 && inFront().includes(app.app); i++) sleep(1);
   must(!inFront().includes(app.app), 'the back button did not leave the game');
-  shell('cmd uimode night yes'); // the evening's dark mode must not start the game anew
+  const since = heard().length;
+  const rebuilt = () => heard().slice(since).some((l) => / SDL +: onDestroy\(\)/.test(l));
+  newLook(since);
   sleep(4);
   picture('5-left');
   const left = players();
@@ -369,9 +384,12 @@ function leave() {
   waitForFront();
   sleep(2);
   const again = players();
-  must(!printed(mark).some((l) => l.includes('[ready]')), 'it started anew');
+  must(!rebuilt() && !printed(mark).some((l) => l.includes('[ready]')), 'it started anew');
   must(again.includes('started'), 'the radio did not come back: ' + again);
+  shell('settings put system font_scale 1.0'); // and once in front of the player's eyes
+  sleep(3);
   tap('radio_\\d+');
+  must(!rebuilt(), 'it started anew when the letters changed');
   return { tune, playing, left, again };
 }
 
