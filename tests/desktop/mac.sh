@@ -27,7 +27,7 @@ codesign -dv "$app" 2>&1 | grep -E 'Identifier|Signature|flags'
 
 # A click at a place of the window, which counts 960x640 points without its title.
 click() {
-  osascript -l JavaScript - "$1" "$2" << 'END'
+  perl -e 'alarm 15; exec @ARGV' osascript -l JavaScript - "$1" "$2" << 'END' # a Mac's question would wait forever
 function run([x, y]) {
   ObjC.import('CoreGraphics');
   const window = Application('System Events').processes.byName('Fuzzbury').windows[0];
@@ -47,7 +47,7 @@ play() { # play <name> <x,y of each click>...
   local name=$1 at
   shift
   echo "--- $name start"
-  open -n -W --stdout "$out/$name.txt" --stderr "$out/$name.txt" "$app" --args --mute --seconds 14 --picture &
+  open -n -W --stdout "$out/$name.txt" --stderr "$out/$name.txt" "$app" --args --mute --seconds 20 --picture &
   for _ in $(seq 40); do grep -q '^\[ready\]' "$out/$name.txt" 2> /dev/null && break; sleep 0.5; done
   sleep 2
   for at in "$@"; do click "${at%,*}" "${at#*,}" || problem "no click"; sleep 1; done

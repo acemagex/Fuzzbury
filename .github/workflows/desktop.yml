@@ -32,7 +32,7 @@ jobs:
       - run: node tools/desktop.js linux --address http://127.0.0.1:8000/pi
       - run: shellcheck --severity=warning build/desktop/linux/install.sh tools/desktop/fuzzbury.sh tests/desktop/pi.sh
       - run: sudo bash tests/desktop/pi.sh ${{ inputs.what == 'pi-before' && 'bookworm' || 'trixie' }} build/desktop/linux/install.sh build/desktop/tried
-      - if: inputs.what == 'pi-before'
+      - if: inputs.what == 'pi-before' && !cancelled()
         run: bash tests/desktop/older.sh build/desktop/linux/install.sh build/desktop/older
       - uses: actions/upload-artifact@v7
         if: always()
@@ -45,7 +45,7 @@ jobs:
   mac:
     if: inputs.what == 'mac'
     runs-on: macos-15
-    timeout-minutes: 8
+    timeout-minutes: 5
     env:
       LOVE: https://github.com/love2d/love
     steps:

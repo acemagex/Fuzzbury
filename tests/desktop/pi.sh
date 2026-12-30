@@ -49,7 +49,9 @@ mount -t tmpfs tmpfs "$pi/run"
 mount -t tmpfs -o mode=1777 tmpfs "$pi/tmp"
 cp --remove-destination "$(realpath /etc/resolv.conf)" "$pi/etc/resolv.conf"
 echo "127.0.1.1 $(hostname)" >> "$pi/etc/hosts"
-rm -f "$pi/etc/xdg/autostart/piwiz.desktop" # the questions of the very first start, answered below
+# What the very first start does: it gives the computer a number, and asks for a user.
+chroot "$pi" systemd-machine-id-setup
+rm -f "$pi/etc/xdg/autostart/piwiz.desktop"
 # A number that nobody has out here: newcomer.py ends all programs of this user, and GitHub's own has 1001.
 chroot "$pi" useradd --uid 4747 --create-home --shell /bin/bash --groups sudo,video,audio,input,render,users friend
 echo friend:secret | chroot "$pi" chpasswd
