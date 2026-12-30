@@ -55,9 +55,12 @@ function stand_ins.graphics()
       if not what then error("nothing to draw") end
       seen.pictures = seen.pictures + 1
     end,
-    rectangle = function(_, x, y, w, h)
+    rectangle = function(how, x, y, w, h)
       if w < 0 or h < 0 or x ~= x or y ~= y then error("an area that is none") end
       seen.areas = seen.areas + 1
+      for _, one in ipairs(how == "fill" and seen.texts or {}) do
+        if x < one.x + #one.text * 5 and one.x < x + w and y < one.y + 8 and one.y < y + h then one.covered = true end
+      end
     end,
     setScissor = function(x, y, w, h) if x and (w < 0 or h < 0) then error("a window that is none") end end,
     push = function() seen.deep = seen.deep + 1 end,

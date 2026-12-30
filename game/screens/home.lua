@@ -46,7 +46,7 @@ return function(app)
       add("poop " .. i, px - 12, py - 18, 24, 24, app.clean_up)
     end
     if core.pet.can_turn_young(app.pet) then
-      add("young", view.stage.x + 30, view.stage.y + 18, view.stage.w - 60, 20, app.turn_young)
+      add("young", view.stage.x + 30, view.stage.y + 60, view.stage.w - 60, 20, app.turn_young)
     end
 
     local news = view.news

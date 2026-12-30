@@ -1,0 +1,392 @@
+// Plays the web page in a hidden, muted Edge shaped like a phone, and prints what it finds.
+//
+//   node tools/game.js web && node tests/game/web.js [compat|release] [case ...]
+//
+// play    adopts, feeds and strokes with a finger while listening inside the page; then the browser is killed
+//         the way a phone ends an app, and a new one has to know the pet, also 12 hours later
+// music   turns the radio on and listens to two whole rounds of the tune, the second with a busy processor
+// parts   the first visit without the parts that come later: the game runs, and takes them once they come
+// tabs    the same home in two tabs
+// 4g      a phone on ordinary mobile data: 9 Mbit/s, 165 ms, a processor slowed down 4 times; then a second visit
+// slow    a cheap phone on bad mobile data: 1.6 Mbit/s, 300 ms, slowed down 6 times; then a second visit
+// sizes   turns the running page from upright to wide, to 480x320 and to a desktop's size
+//
+// It ends with 1 if something is not as it has to be. Pictures land in build/web-pictures/. A real phone can
+// still differ: the slowing-down is Edge's own, on a desktop's processor and graphics.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const zlib = require('zlib');
+const { spawn } = require('child_process');
+
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find((f) => fs.existsSync(f));
+const args = process.argv.slice(2);
+const which = ['compat', 'release'].includes(args[0]) ? args.shift() : 'compat';
+const root = path.join(__dirname, '..', '..');
+const site = path.join(root, 'build', which === 'compat' ? 'web' : 'web-' + which);
+const pictures = path.join(root, 'build', 'web-pictures');
+const temp = path.join(root, 'local', 'temp'); // ours, not the PC's
+const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
+// Where things are on that phone, in art pixels: it shows 168x362 of them, 7 times as large (game/layout.lua).
+const PLACES = { feed: [24, 338], play: [64, 338], nap: [104, 338], wash: [144, 338], adopt: [144, 338], other: [24, 338], pet: [84, 215], radio: [117, 129], settings: [155, 12], done: [122, 229] };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Like a plain web host: files packed with gzip, kept by the browser for ten minutes.
+const packed = {};
+const server = http.createServer((ask, answer) => {
+  const name = ask.url.split('?')[0].slice(1) || 'index.html';
+  const file = path.join(site, name);
+  if (!file.startsWith(site) || !fs.existsSync(file)) { answer.writeHead(404); return answer.end(); }
+  packed[name] = packed[name] || zlib.gzipSync(fs.readFileSync(file));
+  answer.writeHead(200, {
+    'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'content-encoding': 'gzip',
+    'content-length': packed[name].length, 'cache-control': 'max-age=600',
+    // The two headers that the release build can't start without.
+    ...(which === 'release' ? { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' } : {}),
+  });
+  answer.end(packed[name]);
+});
+
+// Runs in the page before anything else. Notes when each line was printed, and listens to what goes to
+// the speakers (muting happens after that). The ear sits in the browser's sound thread, so it misses nothing
+// while the page is busy: for every 1/40 s it gives the loudest value and how much of it was pure silence.
+const EAR = `registerProcessor('ear', class extends AudioWorkletProcessor {
+  constructor() { super(); this.n = 0; this.peak = 0; this.quiet = 0; this.silent = 0; }
+  process([[left]]) {
+    const some = Math.round(sampleRate * 0.003); // less than 3 ms on end is no silence
+    for (let i = 0; i < 128; i++) {
+      const v = left ? Math.abs(left[i]) : 0;
+      if (v > this.peak) this.peak = v;
+      this.quiet = v < 1e-5 ? this.quiet + 1 : 0;
+      if (this.quiet === some) this.silent += some; else if (this.quiet > some) this.silent++;
+    }
+    if (++this.n === 9) {
+      this.port.postMessage([currentTime * 1000, this.peak, this.silent / sampleRate * 1000]);
+      this.n = this.peak = this.silent = 0;
+    }
+    return true;
+  }
+});`;
+const LISTEN = `(() => {
+  const t = window.test = { lines: [], heard: [], ahead: Infinity };
+  const log = console.log;
+  console.log = (...a) => { t.lines.push([performance.now(), a.join(' ')]); log(...a); };
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...more) {
+    if (to instanceof AudioDestinationNode && !t.context) {
+      const context = t.context = this.context;
+      context.audioWorklet.addModule(URL.createObjectURL(new Blob([${JSON.stringify(EAR)}], { type: 'text/javascript' }))).then(() => {
+        const ear = new AudioWorkletNode(context, 'ear');
+        ear.port.onmessage = ({ data }) => {
+          t.ahead = Math.min(t.ahead, performance.now() - data[0]); // the page's clock against the sound's
+          t.heard.push(data);
+        };
+        connect.call(this, ear);
+        connect.call(ear, context.destination);
+      });
+    }
+    return connect.call(this, to, ...more);
+  };
+  // The longest piece of sound that was started, and how much silence it has of its own, in ms, played round and round.
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...when) {
+    if (this.buffer && (!t.tune || this.buffer.length > t.tune.length)) t.tune = this.buffer;
+    return start.apply(this, when);
+  };
+  t.rests = () => {
+    const data = t.tune.getChannelData(0), some = Math.round(t.tune.sampleRate * 0.003);
+    let quiet = 0, silent = 0;
+    for (const count of [false, true]) for (const v of data) {
+      quiet = Math.abs(v) < 1e-5 ? quiet + 1 : 0;
+      if (count) silent += quiet === some ? some : quiet > some ? 1 : 0;
+    }
+    return silent / t.tune.sampleRate * 1000;
+  };
+  // What was heard since a moment of the page's clock: [when, peak, silence].
+  t.since = (at) => t.heard.map(([when, ...rest]) => [when + t.ahead, ...rest]).filter((h) => h[0] > at);
+})();`;
+
+let wrong = 0;
+const running = new Set();
+const s = (ms) => (ms / 1000).toFixed(2) + ' s';
+const say = (...a) => console.log(' ', ...a);
+const must = (fine, what) => { if (!fine) wrong++; say(fine ? 'ok   ' : 'WRONG', what); };
+
+async function browser(profile) {
+  const own = path.join(profile, 'temp'); // Edge leaves things in it, and they go with the profile
+  fs.mkdirSync(own, { recursive: true });
+  fs.rmSync(path.join(profile, 'DevToolsActivePort'), { force: true });
+  const child = spawn(EDGE, ['--headless=new', '--mute-audio', '--disable-sync', '--disable-extensions', '--no-first-run', '--no-default-browser-check',
+    '--autoplay-policy=document-user-activation-required', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore', windowsHide: true, env: { ...process.env, TEMP: own, TMP: own } });
+  running.add(child);
+  const over = new Promise((r) => child.on('exit', () => { running.delete(child); r(); }));
+  let port, pages;
+  for (let i = 0; i < 60 && !(pages && pages.length); i++) {
+    await wait(250);
+    const open = path.join(profile, 'DevToolsActivePort');
+    if (!fs.existsSync(open)) continue;
+    port = fs.readFileSync(open, 'utf8').split('\n')[0];
+    pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.filter((t) => t.type === 'page'), () => null);
+  }
+  if (!pages || !pages.length) { child.kill(); throw new Error('Edge did not open'); }
+  const kill = async () => { child.kill(); await over; };
+  const first = await tab(pages[0]);
+  first.kill = kill;
+  first.another = async () => tab(await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json()));
+  return first;
+}
+
+async function tab(page) {
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r) => { ws.onopen = r; });
+  let id = 0;
+  const waiting = {}, errors = [];
+  const b = { errors, bytes: 0 };
+  ws.onmessage = (m) => {
+    const got = JSON.parse(m.data), p = got.params;
+    if (got.id) waiting[got.id](got);
+    else if (got.method === 'Runtime.exceptionThrown') errors.push(p.exceptionDetails.exception ? p.exceptionDetails.exception.description : p.exceptionDetails.text);
+    else if (got.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(p.type)) errors.push(p.type + ': ' + p.args.map((a) => a.value || a.description).join(' '));
+    else if (got.method === 'Log.entryAdded' && p.entry.level !== 'info') errors.push(`${p.entry.level}: ${p.entry.text} ${p.entry.url || ''}`);
+    else if (got.method === 'Network.loadingFinished') b.bytes += p.encodedDataLength;
+  };
+  // Edge never answers some questions about a tab that lies behind another one, hence the deadline.
+  const send = b.send = (method, params = {}) => new Promise((r, no) => {
+    const late = setTimeout(() => no(new Error(method + ' got no answer')), 60000);
+    waiting[++id] = (got) => { clearTimeout(late); r(got); };
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  b.front = () => send('Page.bringToFront');
+  b.run = async (js) => {
+    const { result, error } = await send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true });
+    if (error) throw new Error(error.message);
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception.description);
+    return result.result.value;
+  };
+  b.shape = (size) => send('Emulation.setDeviceMetricsOverride', size);
+  b.picture = async (name) => {
+    fs.mkdirSync(pictures, { recursive: true });
+    fs.writeFileSync(path.join(pictures, name + '.png'), Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
+  };
+  b.now = () => b.run('return performance.now()');
+  b.lines = async (since = 0) => ((await b.run('return window.test ? test.lines : []')) || []).filter((l) => l[0] > since);
+  b.until = async (start, seconds, since = 0) => {
+    for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(50)) {
+      const line = (await b.lines(since)).find((l) => l[1].startsWith(start));
+      if (line) return line;
+    }
+    await b.picture('stuck');
+    throw new Error(`no "${start}" within ${seconds} s. Errors: ${errors.join(' | ') || 'none'}. Printed: ${(await b.lines()).slice(-8).map((l) => l[1]).join(' | ')}`);
+  };
+  b.visit = async (seconds, query = '') => {
+    b.bytes = 0;
+    await send('Page.navigate', { url: `http://localhost:${server.address().port}/${query}` });
+    return b.until('[ready]', seconds);
+  };
+  b.touch = async (x, y) => {
+    const at = await b.now();
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await wait(80);
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    return at;
+  };
+  b.tap = (place) => b.touch((PLACES[place][0] * 7 - 3) / 3, (PLACES[place][1] * 7 - 1) / 3);
+  // Taps, and gives what was printed and heard within `ms` after it.
+  b.listen = async (place, ms) => {
+    const at = await b.tap(place);
+    await wait(ms);
+    const loud = (await b.run(`return test.since(${at})`)).filter((h) => h[1] > 0.01);
+    return {
+      lines: (await b.lines(at)).map((l) => l[1]), first: loud.length ? Math.round(loud[0][0] - at) : null,
+      peak: loud.length ? Math.max(...loud.map((h) => h[1])) : 0,
+      deed: Math.round((((await b.lines(at)).find((l) => l[1].startsWith('[deed]')) || [])[0] || NaN) - at),
+    };
+  };
+  // The browser always warns that sound waits for the first tap. That is how it should be.
+  const real = () => errors.filter((e) => !e.includes('AudioContext was not allowed to start'));
+  b.no_errors = () => must(!real().length, ['no errors', ...real()].join('\n        '));
+  for (const domain of ['Runtime', 'Page', 'Network', 'Log']) await send(domain + '.enable');
+  await b.shape(PHONE);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: LISTEN });
+  return b;
+}
+
+const jobs = {
+  async play(profile) {
+    let b = await browser(profile);
+    say('ready after', s((await b.visit(30))[0]), '-', Math.round(b.bytes / 1024), 'KB over the line');
+    await b.until('[part] species/snail', 10);
+    say('the other species after', s((await b.until('[part] species/cat', 10))[0]), 'and', s((await b.until('[part] species/snail', 1))[0]));
+    await b.picture('1-adopt');
+    await wait(500);
+    must(await b.run('return !test.context || test.context.state === "suspended"'), 'no sound before the first tap');
+    for (const [place, deed] of [['adopt', 'adopt'], ['pet', 'stroke'], ['feed', 'feed']]) {
+      const got = await b.listen(place, 1200);
+      must(got.lines.some((l) => l.startsWith('[deed] ' + deed)) && got.first !== null,
+        `${place}: answered after ${got.deed} ms, heard after ${got.first} ms, peak ${got.peak.toFixed(2)}`);
+      if (place === 'adopt') await b.picture('2-moved-in');
+    }
+    await b.picture('3-home');
+    const saves = (await b.lines()).filter((l) => l[1].startsWith('[save]')).length;
+    must(saves === 3, `${saves} saves for 3 deeds`);
+    await b.tap('play');
+    await b.until('[save] 4', 3);
+    await wait(400); // into the browser's storage
+    b.no_errors();
+    await b.kill();
+
+    b = await browser(profile);
+    say('second visit: ready after', s((await b.visit(30))[0]));
+    must((await b.lines()).some((l) => l[1].startsWith('[home] fine')), 'the browser was killed, and the home is there');
+    await b.visit(30, '?later=12');
+    await b.until('[home] fine', 1);
+    await wait(500);
+    await b.picture('4-12-hours-later');
+    const got = await b.listen('feed', 800);
+    must(got.lines.some((l) => l.startsWith('[deed] feed')), '12 hours later it eats again');
+    b.no_errors();
+    await b.kill();
+  },
+
+  async music(profile) {
+    const b = await browser(profile);
+    await b.visit(30);
+    await b.listen('adopt', 1500);
+    const at = await b.tap('radio');
+    const ready = await b.until('[music]', 20, at);
+    const length = Number(/([\d.]+) s/.exec(ready[1])[1]);
+    say(`the tune plays ${Math.round(ready[0] - at)} ms after the tap and lasts ${length} s`);
+    for (const rate of [1, 4]) {
+      await b.send('Emulation.setCPUThrottlingRate', { rate });
+      const from = await b.now();
+      await wait(length * 1000 + 4000); // a busy page hears of the last pieces late
+      // One whole round, wherever it starts: the seam is in it, and every rest of the tune once.
+      const heard = await b.run(`const h = test.since(${from}); return h.filter((x) => x[0] <= h[0][0] + ${length * 1000})`);
+      const [silent, rests] = [heard.reduce((n, h) => n + h[2], 0), await b.run('return test.rests()')];
+      const whole = heard[heard.length - 1][0] - heard[0][0];
+      must(Math.abs(whole - length * 1000) < 100 && heard.length > length * 38 && Math.max(...heard.map((h) => h[1])) > 0.05 && Math.abs(silent - rests) < 30,
+        `processor ${rate} times slower: ${Math.round(silent)} ms of silence in ${s(whole)} and ${heard.length} pieces, and the tune itself has ${Math.round(rests)} ms of rests`);
+    }
+    await b.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await b.picture('5-radio');
+    await b.tap('radio');
+    await wait(1200);
+    const after = await b.now();
+    await wait(1000);
+    must((await b.run(`return test.since(${after})`)).every((h) => h[1] < 0.01), 'another tap turns it off');
+    b.no_errors();
+    await b.kill();
+  },
+
+  async parts(profile) {
+    const b = await browser(profile);
+    await b.send('Network.setBlockedURLs', { urls: ['*/parts/*'] });
+    say('ready after', s((await b.visit(30))[0]));
+    await b.tap('other');
+    await wait(600);
+    await b.picture('6-on-its-way');
+    must(!(await b.lines()).some((l) => l[1].startsWith('[part]')), 'the game runs without the parts');
+    await b.send('Network.setBlockedURLs', { urls: [] });
+    const at = await b.now();
+    must(await b.until('[part] species/cat', 40), `they came ${s((await b.until('[part] species/snail', 40))[0] - at)} after the connection was back`);
+    await wait(500);
+    await b.picture('7-arrived');
+    const got = await b.listen('adopt', 1000);
+    must(got.lines.some((l) => l.startsWith('[deed] adopt')), 'and it can be adopted');
+    const errors = b.errors.filter((e) => !/AudioContext was not|a part is missing|ERR_BLOCKED_BY_CLIENT|Failed to fetch/.test(e));
+    must(!errors.length, 'no other errors ' + errors.join(' | '));
+    await b.kill();
+  },
+
+  async tabs(profile) {
+    const one = await browser(profile);
+    await one.visit(30);
+    await one.listen('adopt', 800);
+    await one.listen('feed', 1000);
+    const two = await one.another();
+    await two.front();
+    await two.visit(30);
+    must((await two.lines()).some((l) => l[1].startsWith('[home] fine')), 'the second tab knows the home');
+    const note = () => one.run('return document.getElementById("note").hidden ? "" : document.getElementById("note").textContent');
+    must(/another tab/.test(await note()), 'the first tab says: ' + await note());
+    await two.listen('play', 1000);
+    await one.front();
+    await one.picture('8-other-tab');
+    await one.touch(200, 400);
+    await wait(1000);
+    await one.until('[ready]', 30);
+    const lines = (await one.lines()).map((l) => l[1]);
+    must(lines.includes('[home] fine ') && !/another tab/.test(await note()), 'after a tap the first one goes on');
+    await one.listen('nap', 800);
+    // Four deeds in all: adopt, feed, play, nap. The third tab counts the saves the others made.
+    must((await one.lines()).some((l) => l[1] === '[save] 4'), 'nobody\'s deeds got lost: ' + (await one.lines()).map((l) => l[1]).filter((l) => l.startsWith('[save')).join(', '));
+    must(/another tab/.test(await two.run('return document.getElementById("note").textContent')), 'now the second one rests');
+    one.no_errors();
+    two.no_errors();
+    await one.kill();
+  },
+
+  '4g': (profile) => slowed(profile, 9, 165, 4),
+  slow: (profile) => slowed(profile, 1.6, 300, 6),
+
+  async sizes(profile) {
+    const b = await browser(profile);
+    await b.visit(30);
+    await b.tap('nap'); // on the first screen it says "name"
+    await wait(400);
+    await b.picture('8-name');
+    await b.tap('done');
+    await b.listen('adopt', 800);
+    await b.tap('settings');
+    await wait(400);
+    await b.picture('8-settings');
+    await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    for (const [name, width, height, deviceScaleFactor] of [['upright', 390, 844, 3], ['wide', 844, 390, 3], ['pi-screen', 480, 320, 1], ['small', 320, 568, 2], ['desktop', 1920, 1080, 1]]) {
+      await b.shape({ width, height, deviceScaleFactor, mobile: name !== 'desktop' });
+      await wait(700);
+      await b.picture('9-' + name);
+      const got = await b.run(`const c = document.getElementById('canvas'), r = c.getBoundingClientRect();
+        return { page: innerWidth + 'x' + innerHeight, canvas: r.width + 'x' + r.height, pixels: c.width + 'x' + c.height, scrolls: document.documentElement.scrollHeight > innerHeight }`);
+      must(got.page === got.canvas && got.pixels === `${width * deviceScaleFactor}x${height * deviceScaleFactor}` && !got.scrolls, `${name}: ${JSON.stringify(got)}`);
+    }
+    b.no_errors();
+    await b.kill();
+  },
+};
+
+async function slowed(profile, mbit, latency, rate) {
+  const b = await browser(profile);
+  await b.send('Emulation.setCPUThrottlingRate', { rate });
+  await b.send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: mbit * 1e6 / 8, uploadThroughput: 1e6 / 8 });
+  say(`${mbit} Mbit/s, ${latency} ms, processor ${rate} times slower: ready after`, s((await b.visit(90))[0]), '-', Math.round(b.bytes / 1024), 'KB');
+  say('files:', (await b.run(`return performance.getEntriesByType('resource').map((e) => e.name.split('/').pop() + ' ' + (e.startTime / 1000).toFixed(1) + '-' + (e.responseEnd / 1000).toFixed(1) + ' s')`)).join(', '));
+  say('the other species after', s((await b.until('[part] species/snail', 30))[0]));
+  const got = await b.listen('adopt', 2000);
+  must(got.first !== null, `adopt: answered after ${got.deed} ms, heard after ${got.first} ms`);
+  await wait(1000);
+  say('second visit: ready after', s((await b.visit(90))[0]));
+  b.no_errors();
+  await b.kill();
+}
+
+(async () => {
+  if (!EDGE) throw new Error('Edge is not here');
+  if (!fs.existsSync(site)) throw new Error('build it first: node tools/game.js web ' + which);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  for (const name of args.length ? args : Object.keys(jobs)) {
+    if (!jobs[name]) throw new Error('no case ' + name);
+    console.log(`${which}, ${name}`);
+    fs.mkdirSync(temp, { recursive: true });
+    const profile = fs.mkdtempSync(path.join(temp, 'edge-'));
+    try { await jobs[name](profile); } catch (e) { must(false, e.message); } finally {
+      running.forEach((child) => child.kill()); // only the browser started here
+      await wait(1000);
+      try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { say('left behind:', profile, e.code); }
+    }
+  }
+  process.exit(wrong ? 1 : 0);
+})().catch((e) => { console.error(e.message); process.exit(1); });

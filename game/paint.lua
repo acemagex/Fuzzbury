@@ -211,7 +211,7 @@ return function(art, signs)
   function paint.news(text)
     local stage = view.stage
     local lines = paint.lines(text, stage.w - 20)
-    paint.plate(lines, stage.x + math.floor(stage.w / 2), stage.y + 22, "center")
+    paint.plate(lines, stage.x + math.floor(stage.w / 2), stage.y + 32, "center") -- below the name of the pet
   end
 
   -- ---- Letters ----

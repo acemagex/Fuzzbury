@@ -223,7 +223,7 @@ return function(world)
     if app.looks and not app.actor.drawing then
       app.actor.wear(app.art.species(app.looks.species, app.looks.age), app.actor.gait)
     end
-    if app.news then
+    if app.news and not app.screen.below then -- it lies under a card, and waits for it to close
       app.news.left = app.news.left - dt
       if app.news.left <= 0 then app.news, app.fresh = nil, true end
     end
@@ -275,9 +275,9 @@ return function(world)
     local function draw(screen)
       if screen.below then draw(screen.below) end
       screen.draw(paint)
+      if app.news and not screen.below then paint.news(app.news.text) end
     end
     draw(app.screen)
-    if app.news then paint.news(app.news.text) end
     paint.finish()
   end
 

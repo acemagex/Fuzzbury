@@ -337,7 +337,8 @@ return function(t)
               end
             end
           end
-          game.draw()
+          game.app.tell(game.app.words("save_older")) -- the longest there is
+          for _, one in ipairs(game.draw().texts) do yes(not one.covered, "'" .. one.text .. "' is not painted over on " .. name) end
           game.app.card("name", "Bo", function() end)
           for _, spot in ipairs(game.app.screen.spots()) do inside(spot, spot.id) end
           game.draw()
@@ -391,7 +392,14 @@ return function(t)
     same(app.screen.name, "name", "the screen")
     for _ = 1, 12 do app.key("backspace") end
     app.text("Zo")
+    -- The space bar presses the key that the arrows are on, and then types nothing by itself.
+    go("key w")
+    app.key("space")
+    app.text(" ")
+    yes(has_text(game.draw(), "zow"), "one letter more")
+    app.key("backspace")
     app.text("ë")
+    go("done")
     app.key("return")
     go("adopt")
     app.key("return")
@@ -404,12 +412,51 @@ return function(t)
       same(app.actor.act.name, what, "what the pet shows")
     end
     go("settings")
+    app.tell("something new")
     app.key("return")
     same(app.screen.name, "settings", "the screen")
+    game.pass(20, 400)
+    for _, one in ipairs(game.draw().texts) do
+      if one.text == "settings" or one.text == "sounds" then yes(not one.covered, "no message lies on the card") end
+    end
+    yes(app.news, "it waits until the card is closed")
     app.key("escape")
     same(app.screen.name, "home", "the screen after escape")
     app.key("escape")
     same(app.screen.name, "home", "the screen after another escape")
+  end)
+
+  test("the arrow keys get everywhere, on every screen", function()
+    local game = adopt()
+    local app = game.app
+    app.pet.poops = 3
+    local function all(where)
+      local spots = app.screen.spots()
+      local reached, way = { [spots[1].id] = true }, { spots[1].id }
+      for _, id in ipairs(way) do -- grows while it runs
+        for _, key in ipairs({ "up", "down", "left", "right" }) do
+          app.touch.focus = id
+          app.touch.key(key)
+          if not reached[app.touch.focus] then
+            reached[app.touch.focus] = true
+            way[#way + 1] = app.touch.focus
+          end
+        end
+      end
+      for _, spot in ipairs(spots) do yes(reached[spot.id], "the arrow keys reach " .. spot.id .. " " .. where) end
+      app.touch.focus = nil
+    end
+    for _, size in ipairs(SCREENS) do
+      local name = "on " .. size[1] .. "x" .. size[2]
+      app.resize(size[1], size[2])
+      all(name)
+      app.card("name", "Bo", function() end)
+      all(name .. ", typing")
+      app.close_card()
+      app.card("settings")
+      all(name .. ", settings")
+      app.close_card()
+    end
   end)
 
   test("a new name", function()

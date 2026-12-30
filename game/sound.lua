@@ -1,7 +1,8 @@
 -- Plays the sounds and the radio's tune, each with a volume of its own.
 --
 -- Everything is whole in memory ("static"). Then a loop is the sound system's own business, and it stays
--- even when the game is busy; love.js without threads can't promise that for music that is read bit by bit.
+-- even when the game is busy. For real music, minutes long, that is too much memory: about 10 MB a minute.
+-- It can be read bit by bit ("stream"), which kept up on the web page as well (knowledge/technical/game.md).
 
 local SLICE = 0.004 -- seconds of work on the tune in one step
 
@@ -49,7 +50,7 @@ return function(synth, sounds, music, clock, say)
         work, tune = nil, love.audio.newSource(data, "static")
         tune:setLooping(true)
         sound.volume("music", volumes.music)
-        say("[music] %.1f s, looping", data:getDuration())
+        say("[music] %.2f s, looping", data:getDuration())
       end
     else
       for _, recipe in pairs(sounds) do

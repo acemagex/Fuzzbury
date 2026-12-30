@@ -58,7 +58,8 @@ return function(app, name, done)
 
   function screen.text(typed)
     for letter in string.gmatch(typed, LETTER) do
-      if string.byte(letter) >= 32 then type_in(letter) end
+      -- With the arrows on a key, the space bar presses that key instead (game/touch.lua).
+      if string.byte(letter) >= 32 and not (letter == " " and app.touch.focus) then type_in(letter) end
     end
   end
 

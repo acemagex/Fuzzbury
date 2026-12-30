@@ -76,14 +76,19 @@ return function(get_spots)
       touch.focus = spots[1].id
       return true
     end
+    -- The nearest one past the edge of this one. Past its middle isn't enough: from the wide space bar "right"
+    -- would go up to a letter, and never to its neighbour. That only counts when nothing lies past the edge,
+    -- as for a poop in front of the pet.
     local best, least
     for _, spot in ipairs(spots) do
       local dx = (spot.x + spot.w / 2) - (from.x + from.w / 2)
       local dy = (spot.y + spot.h / 2) - (from.y + from.h / 2)
       local ahead = dx * way[1] + dy * way[2]
       local aside = math.abs(dx * way[2]) + math.abs(dy * way[1])
-      if spot.id ~= from.id and ahead > 0 and (not best or ahead + 2 * aside < least) then
-        best, least = spot, ahead + 2 * aside
+      local past = ahead - math.abs((spot.w + from.w) / 2 * way[1] + (spot.h + from.h) / 2 * way[2]) >= -2
+      local far = ahead + 2 * aside + (past and 0 or 10000)
+      if spot.id ~= from.id and ahead > 0 and (past or ahead > aside) and (not best or far < least) then
+        best, least = spot, far
       end
     end
     if best then touch.focus = best.id end
