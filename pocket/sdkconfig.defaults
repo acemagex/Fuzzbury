@@ -11,7 +11,6 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 
 # Lua runs the game on this stack. The tests need 5 KB of it.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
-CONFIG_LUA_USE_PSRAM=y
 
 # The tests keep the chip busy for minutes, and that is fine.
 CONFIG_ESP_TASK_WDT_INIT=n

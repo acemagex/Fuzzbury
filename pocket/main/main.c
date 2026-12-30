@@ -15,14 +15,15 @@
 #include "tests.h"
 #endif
 
-static lua_State *L; // the game's own table is always the first thing on its stack
-
 static void memory(const char *when)
 {
     printf("MEMORY %s: %u inside, %u outside free\n", when,
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
+
+#ifndef TESTS
+static lua_State *L; // the game's own table is always the first thing on its stack
 
 static void tell_place(const char *what, int x, int y)
 {
@@ -93,6 +94,7 @@ static void play(void)
         vTaskDelay(1); // 10 ms at most, and the chip rests
     }
 }
+#endif
 
 void app_main(void)
 {

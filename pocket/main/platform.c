@@ -1,4 +1,5 @@
 #include "platform.h"
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -198,9 +199,17 @@ void platform_push(lua_State *L)
     lua_setfield(L, -2, "can");
 }
 
+// All of Lua's memory lies outside, so that the fast one stays free for painting, sound and Wi-Fi. The setting
+// CONFIG_LUA_USE_PSRAM would only put pieces of 4 KB and more there, and nearly everything is smaller.
+static void *outside(void *unused, void *old, size_t old_size, size_t size)
+{
+    return heap_caps_realloc(old, size, MALLOC_CAP_SPIRAM); // with a size of 0 it lets go
+}
+
 lua_State *platform_open(void)
 {
-    lua_State *L = luaL_newstate();
+    lua_State *L = lua_newstate(outside, NULL, esp_random());
+    assert(L);
     luaL_openlibs(L);
     lua_gc(L, LUA_GCPARAM, LUA_GCPPAUSE, PAUSE);
     lua_pushcfunction(L, platform_load); // core/ puts itself together with it

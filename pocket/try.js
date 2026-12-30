@@ -18,7 +18,7 @@ const { album } = require('./picture.js');
 
 const OUT = path.join(build, 'pocket');
 const FLASH = 16 * 1024 * 1024;
-const CUTS = 12;
+const CUTS = 24;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const BROKEN = /^(LUA STOPPED|board\.c has no|DISK .*can't be read|abort\(\)|assert failed|Guru Meditation|Rebooting)/;
 
@@ -164,11 +164,16 @@ async function player(name, say) {
     await board.hear(/^\[save\] 2$/, 20);
     await look();
 
-    // The power goes at the worst moment: each deed is said right before it is saved. How far the save has got then is
-    // different each time. Afterwards the home has this deed or lacks it, and lacks no other.
+    // The power goes at the worst moment: each deed is said right before it is saved. The cuts are spread from there to a
+    // little after the save. Afterwards the home has this deed or lacks it, and lacks no other.
+    let saving = 0; // milliseconds that it took the last time
     const deed = async () => {
       await tap('pet');
-      return Number(/^\[save\] (\d+)$/.exec(await board.hear(/^\[save\] /, 20))[1]);
+      await board.hear(/^\[deed\] /, 20);
+      const from = Date.now();
+      const count = Number(/^\[save\] (\d+)$/.exec(await board.hear(/^\[save\] /, 20))[1]);
+      saving = Date.now() - from;
+      return count;
     };
     const cuts = { early: 0, late: 0 };
     for (let i = 0; i < CUTS; i++) {
@@ -177,14 +182,15 @@ async function player(name, say) {
       const count = await deed();
       await tap('pet');
       await board.hear(/^\[deed\] /, 20);
-      if (i % 4) await wait(i % 4 * 2);
+      await wait((saving * 1.5 + 20) * i / CUTS);
       await board.cutPower();
       await start('fine');
       const then = await deed();
       if (then !== count + 1 && then !== count + 2) throw new Error(`after a power cut the home has ${then - 1} deeds, and had ${count}`);
       cuts[then === count + 1 ? 'early' : 'late']++;
     }
-    say(`the power went ${CUTS} times right after a deed. ${cuts.early} times the deed wasn't saved yet, ${cuts.late} times it was. No home was damaged`);
+    say(`the power went ${CUTS} times while a deed was being saved, which takes ${saving} ms here: ${cuts.early} times the home didn't have it afterwards, ${cuts.late} times it did. None was damaged`);
+    if (!cuts.early || !cuts.late) throw new Error('no cut came in the middle of saving');
 
     await board.cutPower();
     await start('fine');
