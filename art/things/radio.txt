@@ -1,0 +1,20 @@
+size 24x20
+letters m=mint* w=snow+ r=rose- y=butter+
+part antenna outline=no
+  line smoke* 18,5 22,0
+part body
+  box mint 1,5 22,14 r=2
+  on oval mint- 7.5,12 4.4,4.4
+  on box butter+ 14,8 7,3
+part knobs outline=no
+  stamp 5,10
+  | m.m.m
+  | .m.m.
+  | m.m.m
+  | .m.m.
+  | m.m.m
+  stamp 14,8
+  | yyryyyy
+  stamp 14,13
+  | rr..rr
+  | rr..rr

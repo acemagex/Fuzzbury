@@ -1,0 +1,4 @@
+# What a pocket board of 368x448 shows, at its real double size.
+size 184x224
+make png scale=2
+view pictures/home 0,0 28,48 184x224

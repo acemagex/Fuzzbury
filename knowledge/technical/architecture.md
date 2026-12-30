@@ -20,7 +20,7 @@ A proposal. The [engine](../decisions/0002-engine.md) isn't settled, and none of
 | `content/` | species, decor, outfits and minigames, as tables of data |
 | `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE |
 | `pocket/` | the small player for pocket boards, in C |
-| `art/`, `sound/` | the sources that images and sounds are made from |
+| `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md) |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |
 
 ## Saves and accounts

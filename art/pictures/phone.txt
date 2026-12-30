@@ -1,0 +1,4 @@
+# The room as an upright phone shows it.
+size 180x320
+make png scale=6
+view pictures/home 0,0 30,0 180x320

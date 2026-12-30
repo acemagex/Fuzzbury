@@ -1,0 +1,4 @@
+# What a 480x320 touch display shows, at its real double size.
+size 240x160
+make png scale=2
+view pictures/home 0,0 0,80 240x160

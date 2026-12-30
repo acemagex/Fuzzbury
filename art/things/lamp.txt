@@ -1,0 +1,10 @@
+# A standing lamp.
+size 28x78
+part pole
+  box cocoa 13,24 2,50
+part foot
+  oval cocoa 14,75 8,2.6
+part shade
+  poly butter 8,2 20,2 26,25 2,25
+  on poly butter+ 10,2 13,2 10,25 6,25
+  on box peach 0,21 28,2

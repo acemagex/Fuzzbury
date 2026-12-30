@@ -1,0 +1,29 @@
+# All first species at every age. They idle, each in its own time.
+size 180x178
+part ground outline=no shade=no
+  box cream+ -2,-2 190,190
+part cards outline=no shade=no
+  box sky+ 2,1 176,57 r=5
+  box rose+ 2,61 176,57 r=5
+  box mint+ 2,121 176,57 r=5
+  oval sky 26,53 16,3
+  oval sky 82,53 21,3
+  oval sky 146,53 22,3
+  oval rose 26,113 16,3
+  oval rose 82,113 21,3
+  oval rose 145,113 23,3
+  oval mint 25,173 18,3
+  oval mint 83,173 28,3
+  oval mint 145,173 30,3
+text "dog" 8,5 sky*
+text "cat" 8,65 rose*
+text "snail" 8,125 mint*
+pet dog baby 26,54 seed=3
+pet dog adult 82,54 seed=5
+pet dog elder 145,54 seed=8
+pet cat baby 26,114 seed=6
+pet cat adult 82,114 seed=7
+pet cat elder 145,114 seed=11
+pet snail baby 25,174 seed=12
+pet snail adult 83,174 seed=13
+pet snail elder 145,174 seed=14

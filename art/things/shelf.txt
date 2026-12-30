@@ -1,0 +1,31 @@
+# A wall shelf with books and ivy.
+size 58x40
+letters l=leaf m=leaf- h=leaf+ k=leaf*
+part books
+  box sky 6,10 5,17
+  box butter 11,13 4,14
+  box rose 15,9 5,18
+  on box sky- 6,13 5,2
+  on box rose+ 15,12 5,1
+  on box butter- 11,22 4,1
+part book-lean
+  poly lilac 21,27 25,27 30,12 26,11
+part board
+  box honey 1,27 56,4 r=1
+part feet
+  both box cocoa 9,31 3,3
+part ivy
+  oval leaf 41,16 3.4,3
+  oval leaf 47,14.6 3.4,3
+  oval leaf 44,12.6 3,2.6
+  on oval leaf+ 43,12 1.4,1
+  on oval leaf- 44,17 2,1
+part ivy-pot
+  poly snow 38,18 50,18 48,27 40,27
+part ivy-tail
+  rope leaf- 50,17 53,20 53,28 52,34 w=1
+  oval leaf 52,20 2,2
+  oval leaf 54.6,24 2,2
+  oval leaf 52,28 2,2
+  oval leaf 54,32 2,2
+  oval leaf 52,36 1.7,2

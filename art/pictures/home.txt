@@ -1,0 +1,8 @@
+# The room with three pets in it. The other pictures look into this one.
+size 240x320
+view pictures/room 0,0 0,0 240x320
+pet cat adult 66,186 seed=4
+shade oval 116,223 21,4
+pet dog adult 116,224 seed=2
+shade oval 176,223 29,3
+pet snail adult 176,224 seed=9

@@ -1,0 +1,114 @@
+# The first furnished room. 240 wide and 320 tall, so that every screen cuts its own window out of it:
+# an upright phone, a wide screen and a pocket board all keep the same middle square, 40,80 to 200,240.
+size 240x320
+letters a=mint+ b=mint c=cream d=cream- e=cream+ f=snow g=snow-
+
+# wall
+tile 0,0 240x140
+| aaaaaaaaaaaabbbb
+tile 0,0 240x140
+| ................
+| ................
+| .....b..........
+| ....bbb.........
+| .....b..........
+| ................
+| ................
+| ................
+| ................
+| ................
+| ................
+| ................
+| ................
+| ................
+| ................
+| ................
+# floor boards, 16 apart: things stand on the same grid
+tile 0,146 240x174
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccceeeeeeeeeccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccceeeeeeeeeecccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| ccccccccccccccccccccccccccccccccccccccccccccccccdccccccccccccccc
+| dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdcccccccccccccccccccccccccccccceeeeeeeeccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccceeeeeeeeeccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| ccccccccccccccccdccccccccccccccccccccccccccccccccccccccccccccccc
+| dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+part skirting soft=yes
+  box snow -4,137 250,8
+
+# a string of flags
+part string outline=no
+  line cocoa- 0,14 20,20 40,22 60,20 80,14 100,20 120,22 140,20 160,14 180,20 200,22 220,20 239,14
+part flags
+  poly rose 5,16 15,19 8,28
+  poly butter 25,21 35,22 29,32
+  poly sky 45,22 55,21 51,32
+  poly lilac 65,19 75,16 72,27
+  poly peach 85,16 95,19 88,28
+  poly rose 105,21 115,22 109,32
+  poly butter 125,22 135,21 131,32
+  poly sky 145,19 155,16 152,27
+  poly lilac 165,16 175,19 168,28
+  poly peach 185,21 195,22 189,32
+  poly rose 205,22 215,21 211,32
+  poly butter 225,19 235,16 232,27
+
+put things/window 92,116
+put things/picture 142,72
+put things/shelf 180,100
+shade oval 46,160 10,3
+put things/lamp 46,162
+shade oval 164,161 34,4
+put things/cabinet 164,162
+put things/radio 153,129
+put things/cactus 181,129
+shade oval 208,181 13,4
+put things/plant 208,182
+
+part rug soft=yes
+  oval lilac 120,212 66,27 n=2.3
+  on oval lilac+ 120,212 60,23 n=2.3
+  on oval lilac 120,212 56,20.4 n=2.3
+  on oval lilac- 120,212 45,14.6
+  on oval lilac 120,212 43.4,13.4
+
+# sun through the two halves of the window
+lit poly 82,146 98,146 132,204 112,204
+lit poly 103,146 119,146 158,204 138,204
+
+shade oval 64,191 29,5
+put things/cushion 66,194
+shade oval 71,276 15,3
+put things/bowl 70,276 coat=food
+shade oval 101,276 15,3
+put things/bowl 100,276 coat=water
+shade oval 146,262 8,2.4
+put things/ball 146,262
+shade oval 182,303 25,4
+put things/box 182,304
+shade oval 128,297 10,2.4
+put things/yarn 132,298

@@ -1,0 +1,16 @@
+# A full bowl with a bone on it. The water bowl is the same drawing in another coat.
+size 26x16
+coat food   bowl=rose food=cocoa
+coat water  bowl=mint food=sky
+letters w=snow+
+part inside
+  oval bowl- 13,6 11.6,4
+  on oval food 13,6.4 9.6,3
+  on oval food+ 10,5.4 3,1
+part bowl
+  curve bowl 1.6,7 7,9.4 19,9.4 24.4,7 23,14 19,15.4 7,15.4 3,14
+part mark outline=no
+  stamp 10,11
+  | w....w
+  | wwwwww
+  | w....w
