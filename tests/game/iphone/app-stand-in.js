@@ -1,5 +1,5 @@
 // A stand-in for the iPhone, for rehearsing app.js on any PC that has LÖVE: the real game, its main.lua too, which is
-// told that it runs on an iPhone. It draws nothing, and nothing of Apple's is in it. stand_in.lua is its other half.
+// told that it runs on an iPhone. It draws nothing, and nothing of Apple's is in it. app-stand-in.lua is its other half.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -20,7 +20,7 @@ module.exports = (kind, folder, follow) => {
       const packed = spawnSync(process.execPath, [path.join(root, 'tools', 'art.js'), 'pack'], { cwd: root, encoding: 'utf8' });
       if (packed.status !== 0) throw new Error(packed.stderr);
       stage(program, undefined, [
-        ['main.lua', path.join(__dirname, 'stand_in.lua')], ['game/main.lua', path.join(root, 'game', 'main.lua')],
+        ['main.lua', path.join(__dirname, 'app-stand-in.lua')], ['game/main.lua', path.join(root, 'game', 'main.lua')],
         ['conf.lua', path.join(root, 'tests', 'game', 'conf.lua')], ['tests/stand_ins.lua', path.join(root, 'tests', 'game', 'stand_ins.lua')],
       ]);
     },
@@ -37,7 +37,6 @@ module.exports = (kind, folder, follow) => {
     pid: async () => child.pid,
     async end() { child.kill(); },
     tap: (x, y) => order('tap', x, y),
-    async twice(x, y) { await order('tap', x, y); await order('tap', x, y); },
     turn: (side) => { held = side; return order('turn', side); },
     home: () => order('away'),
     open_icon: () => order('here'),

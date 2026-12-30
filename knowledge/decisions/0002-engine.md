@@ -105,4 +105,4 @@ How the app is made, and what Google Play still wants: [Platforms](../technical/
 
 **To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window. On Android and the iPhone the real game has taken this test's place ([Android](../technical/platforms.md#android), [iPhone](../technical/web-page.md#the-iphone)).
 
-**An app for the iPhone** wasn't built. From [LÖVE's own pages](https://github.com/love2d/love) it needs a Mac with Xcode (GitHub's would do), LÖVE's source with its ready-made libraries for Apple, and our game packed into the app. Bringing it to players needs [Apple's paid membership](https://developer.apple.com/support/compare-memberships/); without one, an app runs only on own devices, for seven days at a time.
+**An app for the iPhone** came later, and runs in Apple's simulator: [The iPhone app](../technical/iphone-app.md). Bringing it to players needs [Apple's paid membership](https://developer.apple.com/support/compare-memberships/); without one, an app runs only on own devices, for seven days at a time.

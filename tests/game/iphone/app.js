@@ -4,7 +4,7 @@
 //   node tests/game/iphone/app.js stand-in                                                   a rehearsal, here
 //
 // GitHub's Mac runs it, .github/workflows/iphone-app.yml, with the app of tools/iphone/build.js. A minute there is dear:
-// rehearse first. The stand-in is the real game without a phone (stand_in.js), so it tries this test and what
+// rehearse first. The stand-in is the real game without a phone (app-stand-in.js), so it tries this test and what
 // game/main.lua does on an iPhone, but nothing of Apple's.
 //
 // adopt     the first start: a name typed on our own keys, an adoption
@@ -133,11 +133,11 @@ const ways = {
   down: [flat, (x, y) => [glass.w - x, glass.h - y]],
 };
 let way;
-async function tap(id, how = 'tap') {
+async function tap(id) {
   const spot = spots().find((s) => s.id === id);
   must(spot, `there is nothing to tap called ${id} on "${screen()}": ${spots().map((s) => s.id).join(' ')}`);
   const v = view(), sharp = Math.min(v.w, v.h) / Math.min(glass.w, glass.h), mark = heard.length;
-  await phone[how](...way[side](spot.x / sharp, spot.y / sharp).map((n) => n.toFixed(1)));
+  await phone.tap(...way[side](spot.x / sharp, spot.y / sharp).map((n) => n.toFixed(1)));
   return mark;
 }
 async function open(id, name) {
@@ -213,7 +213,7 @@ const parts = {
     await wait(1500);
     await picture('1-first-start');
     await open('name', 'name');
-    for (let i = 0; i < 5; i++) await tap('delete', 'twice'); // the suggested name has at most 8 letters
+    for (let i = 0; i < 8; i++) await tap('delete'); // the longest suggested name has 8 letters
     for (const letter of NAME.toLowerCase()) await tap('key_' + letter);
     await wait(500);
     await picture('2-name');
@@ -357,7 +357,7 @@ const parts = {
 async function play(what) {
   kind = what;
   [heard, running, side, way] = [[], null, 'up', { up: flat }];
-  if (rehearsal) phone = require('./stand_in.js')(kind, folder, follow);
+  if (rehearsal) phone = require('./app-stand-in.js')(kind, folder, follow);
   else phone = withApp(await require('./simulator.js')(NAMES[system][kind], system, folder, say));
   let played = 0;
   try {

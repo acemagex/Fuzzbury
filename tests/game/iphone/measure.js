@@ -246,7 +246,8 @@ const parts = {
     await picture('1-first-start');
     await tap('name');
     await wait(500);
-    for (let i = 0; i < 5; i++) await tap('delete', 'twice'); // the suggested name has at most 8 letters
+    await tap('nothing', 'twice'); // must not zoom the page. For a letter it won't do: Safari sometimes loses the second tap
+    for (let i = 0; i < 8; i++) await tap('delete'); // the longest suggested name has 8 letters
     for (const letter of 'quap') await tap('key ' + letter);
     await wait(300);
     await picture('2-name');

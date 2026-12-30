@@ -1,4 +1,4 @@
--- The game as on an iPhone, but without one: stand_in.js starts it in the place of main.lua. Everything that LÖVE would
+-- The game as on an iPhone, but without one: app-stand-in.js starts it in the place of main.lua. Everything that LÖVE would
 -- know from the phone comes from here, in the way that LÖVE 11.5 tells it on iOS. Then the real game/main.lua runs.
 
 local stand_ins = require("tests.stand_ins")

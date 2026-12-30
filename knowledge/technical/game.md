@@ -106,6 +106,7 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 | `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, going back, a wrong clock and a full storage. With `?cloud` in its address the page says what it could send to a cloud |
 | `gh workflow run android.yml` | plays the [Android app](platforms.md#android) in the emulator, on GitHub's machine |
 | `gh workflow run iphone.yml -f phones=both` | plays the web page in the iPhone's Safari and from its home screen, in Apple's simulator on GitHub's Mac. It costs free minutes, so try a change with `node tests/game/iphone/measure.js stand-in` first: the same play in Edge |
+| `gh workflow run iphone-app.yml` | plays the [iPhone app](iphone-app.md) |
 
 **A test from outside finds the buttons by itself:** the game prints `[spots] home feed=75,1129 ...`, in the screen's own pixels, whenever a screen opens or changes its size.
 
