@@ -7,6 +7,7 @@ coat ink    fur=ink   mark=ink   soft=snow   iris=butter pink=rose
 letters o=ink* w=snow+ g=iris e=iris+ n=pink- p=pink l=fur-
 
 age baby 40x32
+shade oval 20,31 16,3
 part tail
   rope fur 27,29 32,27 34,21 w=3.5,3
   on box mark- 32,22 4,1.4
@@ -68,6 +69,7 @@ moment sway 12
   0-5 tail=up
 
 age adult 48x50
+shade oval 24,49 21,3
 part tail
   rope fur 33,46 40,46.4 43,41 40,35 43,29 w=4,4,4,3.5,3
   on box mark- 41,29.6 4,1.6
@@ -138,6 +140,7 @@ moment sway 16
   0-7 tail=up
 
 age elder 54x36
+shade oval 27,35 23,3
 part tail
   rope fur 38,33 46,33 50,28 w=5,5,4
   on box mark- 47,28 5,1.6

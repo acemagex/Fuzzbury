@@ -1,0 +1,9 @@
+# A round rug.
+size 132x54
+place flat
+part rug soft=yes
+  oval lilac 66,27 66,27 n=2.3
+  on oval lilac+ 66,27 60,23 n=2.3
+  on oval lilac 66,27 56,20.4 n=2.3
+  on oval lilac- 66,27 45,14.6
+  on oval lilac 66,27 43.4,13.4
