@@ -70,7 +70,7 @@ The program is `tests/engine/`, the same for every device. All runs were on 2026
 - **It turns** while it runs, and a tap still finds the pet.
 - **It comes back as it was** after the home button and a change to dark mode.
 - **The pats are still there** after Android ended it and it was started again.
-- **Speed:** nothing learned. The emulator draws without a graphics chip, at 13 pictures a second.
+- **Speed:** nothing learned. The emulator draws without a graphics chip, and we hold it at 20 pictures a second.
 
 How the app is made, and what Google Play still wants: [Platforms](../technical/platforms.md).
 
