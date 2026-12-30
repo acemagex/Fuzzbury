@@ -25,6 +25,7 @@ local function start(on)
   end
   local function read_table(path)
     if on.missing and on.missing[path] then return nil end
+    if on.tables and on.tables[path] then return on.tables[path] end
     if love.filesystem.getInfo(path) then return love.filesystem.load(path)() end
   end
   game.wants = {}

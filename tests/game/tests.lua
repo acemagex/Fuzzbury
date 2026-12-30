@@ -550,6 +550,7 @@ return function(t)
     for _, name in ipairs(app.art.index.species) do drawn[name] = true end
     for _, species in ipairs(app.species) do
       yes(drawn[species.name], species.name .. " has drawings")
+      yes(require("content.words.en").species[species.name], species.name .. " has its word")
       drawn[species.name] = nil
       for _, age in ipairs({ "baby", "adult", "elder" }) do
         local drawing = app.art.species(species.name, age)
@@ -571,6 +572,21 @@ return function(t)
       yes(place[1] >= middle.x and place[1] <= middle.x + middle.w and place[2] >= middle.y and place[2] <= middle.y + middle.h,
         "the place " .. place[1] .. "," .. place[2] .. " can be seen on every screen")
     end
+  end)
+
+  test("a new species is a file and a drawing, and no code", function()
+    local on = {
+      more = { ["content/species"] = { "hamster.lua" } },
+      load = { ["content.species.hamster"] = { order = 0, gait = "steps", voice = { { "sine", 900, 1200, 0.1, 0.3 } } } },
+      tables = { ["art/species/hamster.lua"] = love.filesystem.load("art/species/cat.lua")() },
+    }
+    local game = start(on)
+    yes(has_text(game.draw(), "hamster"), "it stands first, as its order says, even without a word of its own")
+    game.tap("adopt")
+    same(game.app.pet.species, "hamster", "the pet's species")
+    game.pass(12 * HOUR)
+    for _, what in ipairs({ "feed", "pet" }) do game.tap(what) end
+    same(start(on).app.pet.species, "hamster", "the species after a restart")
   end)
 
   test("every word comes from content/words/, and what a translation lacks is English", function()
