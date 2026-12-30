@@ -49,6 +49,11 @@ function love.load(args)
   if options.size then
     local w, h = string.match(options.size, "^(%d+)x(%d+)$")
     love.window.updateMode(tonumber(w), tonumber(h))
+  elseif not on_the_web then
+    -- On a small screen, such as a Raspberry Pi's of 800x480, the window would reach over the edge.
+    local w, h, about = love.window.getMode()
+    local screen_w, screen_h = love.window.getDesktopDimensions(about.display)
+    if w > screen_w or h > screen_h then love.window.maximize() end
   end
   if options.mute then love.audio.setVolume(0) end
 

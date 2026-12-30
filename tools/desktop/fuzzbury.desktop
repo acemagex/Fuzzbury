@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Fuzzbury
+Comment=A cozy home for a pet
+Exec=/usr/local/bin/fuzzbury
+Icon=/usr/local/lib/fuzzbury/icon.png
+Terminal=false
+Categories=Game;
+StartupWMClass=fuzzbury

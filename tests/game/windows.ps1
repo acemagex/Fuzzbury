@@ -1,23 +1,30 @@
 # Plays the game on Windows without anybody seeing or hearing it:
 #
 #   node tools/game.js build
-#   powershell -ExecutionPolicy Bypass -File tests/game/windows.ps1 -Out <folder> [-Seconds 12]
+#   powershell -ExecutionPolicy Bypass -File tests/game/windows.ps1 -Out <folder> [-Seconds 12] [-Program <Fuzzbury.exe>]
+#
+# With -Program it plays a finished program of tools/desktop.js instead of build/game/.
 #
 # LÖVE runs twice on a desktop of its own, which is never shown and can't take the focus. Real window
 # messages press the mouse.
 #   first run    adopts, feeds, strokes, turns the radio on; the sound goes into sound.wav, not to the speakers
 #   second run   12 hours later, on the real sound device with LÖVE's volume at zero; the pet has to be there
 # <Out> gets what each run printed, the save folder, a picture of each run and the sound.
-param([Parameter(Mandatory)] [string] $Out, [int] $Seconds = 12)
+param([Parameter(Mandatory)] [string] $Out, [int] $Seconds = 12, [string] $Program)
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot)
-$game = Join-Path $root 'build/game'
-if (-not (Test-Path "$game/main.lua")) { throw 'build it first: node tools/game.js build' }
-$common = git -C $root rev-parse --path-format=absolute --git-common-dir
-$love = Join-Path (Split-Path $common) 'local/tools/love-11.5/love-11.5-win64/lovec.exe'
-if (-not (Test-Path $love)) { throw "lovec.exe is not there: $love" }
+if ($Program) { $start = '"' + (Resolve-Path -LiteralPath $Program).Path + '"' }
+else {
+  $game = Join-Path $root 'build/game'
+  if (-not (Test-Path "$game/main.lua")) { throw 'build it first: node tools/game.js build' }
+  $common = git -C $root rev-parse --path-format=absolute --git-common-dir
+  $love = Join-Path (Split-Path $common) 'local/tools/love-11.5/love-11.5-win64/lovec.exe'
+  if (-not (Test-Path $love)) { throw "lovec.exe is not there: $love" }
+  $start = "`"$love`" `"$game`""
+}
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
+$hidden = "FuzzburyTest$PID" # each run has a desktop of its own, so two at the same time don't press each other's mouse
 
 Add-Type -TypeDefinition @'
 using System;
@@ -70,8 +77,9 @@ $config = Join-Path $Out 'to-file.ini'
 function Invoke-Run([string] $name, [string[]] $taps, [string] $extra) {
   $log = Join-Path $Out "$name.txt"
   $clock = [Diagnostics.Stopwatch]::StartNew()
-  $line = "cmd /s /c `"`"$love`" `"$game`" --seconds $Seconds --picture $extra > `"$log`" 2>&1`""
-  $id = [Hidden]::Run($line, 'FuzzburyTest')
+  # A program without a console is one that cmd doesn't wait for by itself.
+  $line = "cmd /s /c `"start `"`" /b /wait $start --seconds $Seconds --picture $extra > `"$log`" 2>&1`""
+  $id = [Hidden]::Run($line, $hidden)
   try {
     while (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern '^\[ready\]' -Quiet))) {
       if ($clock.Elapsed.TotalSeconds -gt 20) { Get-Content $log; throw "$name never got ready" }
@@ -101,10 +109,15 @@ function Invoke-Run([string] $name, [string[]] $taps, [string] $extra) {
   if ($picture) { Move-Item -Force $picture.FullName (Join-Path $Out "$name.png") }
 }
 
-[Hidden]::Open('FuzzburyTest')
+[Hidden]::Open($hidden)
 try {
   $env:ALSOFT_CONF = $config
   Invoke-Run 'first' @('adopt', 'pet', 'feed', 'radio', 'pet') ''
   Remove-Item Env:ALSOFT_CONF
   Invoke-Run 'second' @('feed', 'pet') '--mute --later 12'
+  # The count of deeds goes on where the first run stopped, so it was the same home.
+  $deeds = @('first', 'second' | ForEach-Object { ,@(Select-String -Path (Join-Path $Out "$_.txt") -Pattern '^\[save\] (\d+)' | ForEach-Object { [int]$_.Matches[0].Groups[1].Value }) })
+  if (-not $deeds[0] -or $deeds[1][0] -ne $deeds[0][-1] + 1) { throw "the second run did not go on where the first one stopped: $($deeds[0]) and $($deeds[1])" }
+  "deeds: $($deeds[0]), then $($deeds[1])"
+  "saved in: " + (Get-ChildItem $Out -Recurse -Filter 'home-a.txt').DirectoryName.Substring($Out.Length)
 } finally { [Hidden]::Close() }

@@ -1,7 +1,8 @@
 function love.conf(t)
   t.identity = "fuzzbury" -- the name of the folder with the save. Never change it: every pet lives there
-  t.version = "11.5"
+  t.version = "11.4" -- the oldest it runs on: some Raspberry Pis have it, and LÖVE would complain there
   t.window.title = "Fuzzbury"
+  if love.filesystem.getInfo("icon.png") then t.window.icon = "icon.png" end -- only Linux needs it (tools/desktop.js)
   t.window.width = 960
   t.window.height = 640
   t.window.minwidth = 240
