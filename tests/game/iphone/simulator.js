@@ -1,4 +1,4 @@
-// An iPhone in Apple's simulator, for measure.js. Needs a Mac with Xcode; made for GitHub's.
+// An iPhone in Apple's simulator, for measure.js (the web page) and app.js (the app). Needs a Mac with Xcode; made for GitHub's.
 //
 // Touches, turning, the home button and Safari's menus come from Hand.swift, a test for Apple's own XCUITest, which this
 // file builds and starts. Everything else is Apple's `simctl`. Each thing it calls has a time limit,
@@ -23,7 +23,7 @@ function writeProject(folder) {
   const id = (n) => 'F0220000000000000000' + String(n).padStart(4, '0');
   const [project, target, swift, product, group, sources, file, lists, configs] = [1, 2, 3, 4, 5, 6, 7, 8, 10].map((n) => (n < 8 ? id(n) : [id(n), id(n + 1)]));
   const settings = {
-    SDKROOT: 'iphoneos', SUPPORTED_PLATFORMS: 'iphoneos iphonesimulator', IPHONEOS_DEPLOYMENT_TARGET: '18.0', TARGETED_DEVICE_FAMILY: '1',
+    SDKROOT: 'iphoneos', SUPPORTED_PLATFORMS: 'iphoneos iphonesimulator', IPHONEOS_DEPLOYMENT_TARGET: '18.0', TARGETED_DEVICE_FAMILY: '1,2',
     PRODUCT_NAME: '$(TARGET_NAME)', PRODUCT_BUNDLE_IDENTIFIER: 'fuzzbury.test.hand', GENERATE_INFOPLIST_FILE: 'YES', USES_XCTRUNNER: 'YES',
     SWIFT_VERSION: '5.0', SWIFT_OPTIMIZATION_LEVEL: '-Onone', CLANG_ENABLE_MODULES: 'YES', ENABLE_TESTING_SEARCH_PATHS: 'YES', DEBUG_INFORMATION_FORMAT: 'dwarf',
     LD_RUNPATH_SEARCH_PATHS: ['$(inherited)', '@executable_path/Frameworks', '@loader_path/Frameworks'],
@@ -78,6 +78,7 @@ module.exports = async (name, system, folder, say) => {
     say(`${name}, iOS ${system}: booted`);
   }
   async function build() {
+    if (fs.existsSync(path.join(built, 'Build', 'Products'))) return; // for the device before this one
     writeProject(folder);
     await run(400, 'xcodebuild', 'build-for-testing', ...xcode, '-destination', 'generic/platform=iOS Simulator', 'CODE_SIGNING_ALLOWED=NO', 'ARCHS=arm64', 'COMPILER_INDEX_STORE_ENABLE=NO');
     say('the hand is built');
@@ -120,6 +121,8 @@ module.exports = async (name, system, folder, say) => {
   let glass; // the screen's size
   const phone = {
     name: `${name}, iOS ${system}`,
+    get id() { return id; },
+    simctl, run,
     async start() {
       await Promise.all([boot(), build()]);
       await startHand();
@@ -131,7 +134,8 @@ module.exports = async (name, system, folder, say) => {
       }
     },
     alone: false, // whether the page runs by itself, from the home screen
-    front: async () => { const [w, h] = (await order('front')).split(' ').map(Number); return glass = { w, h }; },
+    // Safari comes to the front; "board" only means the glass itself, whatever it shows.
+    front: async (what = 'front') => { const [w, h] = (await order(what)).split(' ').map(Number); return glass = { w, h }; },
     tap: (x, y) => order('tap', x, y),
     twice: (x, y) => order('twice', x, y),
     stroke: (...from) => order('stroke', ...from),
@@ -142,7 +146,7 @@ module.exports = async (name, system, folder, say) => {
       await simctl(60, 'io', id, 'screenshot', '--mask=black', file);
       // Turned the way the player holds the phone. Xcode 27 does that itself, 16 gives the upright phone's.
       const head = fs.readFileSync(file), wide = head.readUInt32BE(16) > head.readUInt32BE(20);
-      if (turned !== 'up' && !wide) await run(60, 'sips', '--rotate', turned === 'left' ? '270' : '90', file);
+      if ((turned === 'left' || turned === 'right') && !wide) await run(60, 'sips', '--rotate', turned === 'left' ? '270' : '90', file);
     },
     // Puts the page that Safari shows on the home screen, through Safari's own menus. They differ from
     // system to system, so it tries several names and leaves what the screen held at each step.

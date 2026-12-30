@@ -1,0 +1,142 @@
+name: iphone-app
+
+# The game as an app for iPhone and iPad, played in Apple's simulator. Started by hand only:
+#
+#   gh workflow run iphone-app.yml -f phones=both
+#   gh workflow run iphone-app.yml -f phones=newest -f devices=iPhone -f parts="adopt turn"
+#
+# A minute on a Mac counts as ten of the free ones, which the checks for merging share. So a Mac does only what it
+# has to. The program lies in GitHub's store for 90 days, under a name with a checksum of all that went into it
+# (tools/iphone/build.js); only when it isn't there does a Mac make it. The game goes in on Linux, each time.
+# How many minutes it takes, and what was tried: knowledge/technical/iphone-app.md. Signs and publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      phones:
+        description: Which system; none only builds the app
+        type: choice
+        options: [both, oldest, newest, none]
+      devices:
+        description: iPhone, iPad or both
+        default: iPhone iPad
+      parts:
+        description: Which parts of tests/game/iphone/app.js; empty for all
+        default: ''
+  push: # only while issue 61 is open: GitHub starts a new workflow by hand only after it has run once
+    branches: [task/61-the-iphone-app-in-apple-s-simulator]
+    paths: [.github/workflows/iphone-app.yml]
+
+permissions:
+  contents: read
+  actions: read # to look for a program that an earlier run has left
+
+concurrency: iphone-app
+
+jobs:
+  look:
+    name: is there a program?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.look.outputs.name }}
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(node tools/iphone/build.js name)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
+          echo "$name: ${run:-has to be made}"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  program:
+    name: the program, on a Mac
+    needs: look
+    if: needs.look.outputs.run == ''
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      # Built with iOS 27's tools, SDL 2 wouldn't start any more (knowledge/technical/iphone-app.md).
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache/restore@v6
+        with:
+          path: build/iphone-engine
+          key: iphone-engine-${{ hashFiles('tools/iphone/engine.sh') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: bash tools/iphone/engine.sh build/iphone-engine
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: build/iphone-engine
+          key: iphone-engine-${{ hashFiles('tools/iphone/engine.sh') }}
+      - run: node tools/iphone/build.js pictures
+      - run: bash tools/iphone/program.sh build/iphone-engine build/iphone-app/Pictures.xcassets build/iphone-program
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.look.outputs.name }}
+          retention-days: 90
+          path: build/iphone-program
+
+  app:
+    name: the app
+    needs: [look, program]
+    if: ${{ !cancelled() && needs.look.result == 'success' && (needs.program.result == 'success' || needs.program.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.look.outputs.name }}
+          path: build/iphone-program
+          run-id: ${{ needs.look.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: node tools/art.js pack
+      - run: node tools/iphone/build.js app build/iphone-program
+      - run: tar -czf app.tar.gz -C build/iphone-app Fuzzbury.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iphone-app
+          retention-days: 5
+          path: app.tar.gz
+
+  play:
+    name: ${{ matrix.phone }}
+    needs: app
+    if: ${{ !cancelled() && needs.app.result == 'success' && inputs.phones && inputs.phones != 'none' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: ${{ fromJSON(inputs.phones == 'both' && '["oldest", "newest"]' || format('["{0}"]', inputs.phones || 'none')) }}
+    # The oldest and the newest system that GitHub has are on two different machines.
+    runs-on: ${{ matrix.phone == 'newest' && 'xcode-27' || 'macos-15' }}
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.phone == 'newest' && '27.2' || '16.4' }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: iphone-app
+      - run: mkdir -p build/iphone-app && tar -xzf app.tar.gz -C build/iphone-app
+      - run: node tests/game/iphone/app.js ${{ matrix.phone == 'newest' && '27.2' || '18.5' }} 20
+        env:
+          DEVICES: ${{ inputs.devices }}
+          PARTS: ${{ inputs.parts }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-app-${{ matrix.phone }}
+          retention-days: 5
+          path: |
+            build/iphone/*.png
+            build/iphone/*.txt
+            build/iphone/*.json
+            build/iphone/*.log
+            build/iphone/*.ips
