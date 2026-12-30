@@ -94,7 +94,7 @@ function base(ours) {
 
   const classes = path.join(work, 'classes'), jar = path.join(work, 'classes.jar');
   const java = [path.join(engine, 'java'), path.join(__dirname, 'java'), made].flatMap((from) => filesIn(from).filter((f) => f.endsWith('.java')).map((f) => path.join(from, f)));
-  run('javac', ['-source', '8', '-target', '8', '-Xlint:-options', '-nowarn', '-encoding', 'UTF-8', '-bootclasspath', platform, '-d', classes, ...java]);
+  run('javac', ['-source', '8', '-target', '8', '-Xlint:-options', '-nowarn', '-encoding', 'UTF-8', '-bootclasspath', platform + ':' + tool('core-lambda-stubs.jar'), '-d', classes, ...java]);
   run('jar', ['cf', jar, '-C', classes, '.']);
   const to = path.join(work, 'base');
   fs.mkdirSync(path.join(to, 'dex'), { recursive: true });
