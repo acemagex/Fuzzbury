@@ -7,7 +7,7 @@ updated: 2026-12-30
 covers:
   - .github/workflows/android.yml
   - tools/android/
-  - tests/engine/android/
+  - tests/game/android.js
 ---
 
 # Android lessons

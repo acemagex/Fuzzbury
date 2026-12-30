@@ -10,13 +10,15 @@
   <uses-feature android:glEsVersion="0x00020000" android:required="true" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-  <!-- No backup by Android: it would bring a device's own label (architecture.md, "hand") to a second
-       device, and then two devices would count as one when saves are merged. -->
+  <!-- Android may back up the save, but not the device's own label: res/xml/backup.xml says what goes along,
+       and backup_before_12.xml says it to Android 11 and older. -->
   <application
       android:label="@@name@@"
-      android:icon="@drawable/love"
+      android:icon="@mipmap/icon"
       android:appCategory="game"
-      android:allowBackup="false">
+      android:allowBackup="true"
+      android:dataExtractionRules="@xml/backup"
+      android:fullBackupContent="@xml/backup_before_12">
     <activity
         android:name="org.love2d.android.GameActivity"
         android:exported="true"
