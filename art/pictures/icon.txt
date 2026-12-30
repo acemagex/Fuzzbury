@@ -1,0 +1,9 @@
+# The program's icon on every device. tools/icon.js makes all sizes from it, down to 16 pixels, so it has to stay simple.
+size 48x48
+make png scale=8
+part ground outline=no shade=no
+  box mint- 0,0 48,48 r=10
+  box mint+ 1.5,1.5 45,45 r=8.5
+  oval mint 24,44 19,7
+  box mint- 5,46.5 38,1.5 r=0.7
+pet dog baby 24,43

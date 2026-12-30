@@ -1,0 +1,44 @@
+name: desktop
+
+# Makes the builds for a Raspberry Pi or a Mac and tries them, where this PC can't. Started by hand only:
+#
+#   gh workflow run desktop.yml -f what=pi              the line for the Raspberry Pi, on its system of today
+#   gh workflow run desktop.yml -f what=pi-before       the same on the system before that
+#   gh workflow run desktop.yml -f what=mac             the app for the Mac. A minute there counts ten times
+#
+# Pictures, notes and what was made are the run's artifact. Nothing is published.
+# The build for Windows is made and tried on a PC: node tools/desktop.js windows, then tests/game/windows.ps1.
+on:
+  push: # only until GitHub knows this workflow
+    branches: ['task/47-*']
+    paths: [.github/workflows/desktop.yml]
+  workflow_dispatch:
+    inputs:
+      what:
+        type: choice
+        options: [pi, pi-before, mac]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}-${{ inputs.what }}
+  cancel-in-progress: true
+
+jobs:
+  pi:
+    if: inputs.what != 'mac'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tools/desktop.js linux --address http://127.0.0.1:8000/pi
+      - run: shellcheck --severity=warning build/desktop/linux/install.sh tools/desktop/fuzzbury.sh tests/desktop/pi.sh
+      - run: sudo bash tests/desktop/pi.sh ${{ inputs.what == 'pi-before' && 'bookworm' || 'trixie' }} build/desktop/linux/install.sh build/desktop/tried
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ inputs.what || 'pi' }}
+          path: build/desktop/
+          if-no-files-found: ignore
+          retention-days: 14

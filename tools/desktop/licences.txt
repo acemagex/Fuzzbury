@@ -1,0 +1,87 @@
+Fuzzbury runs on LÖVE 11.5, https://love2d.org/. It is free, and so are the libraries inside it.
+Fuzzbury changes nothing in them. The addresses below lead to their sources.
+
+LÖVE's own list of licences follows after this first part. These libraries are in it too, but that list
+doesn't name them:
+
+ - SDL
+	Website: https://libsdl.org/
+	License: zlib
+	Copyright (C) 1997-2023 Sam Lantinga <slouken@libsdl.org>
+
+ - zlib
+	Website: https://zlib.net/
+	License: zlib
+	Copyright (C) 1995-2022 Jean-loup Gailly and Mark Adler
+
+ - PhysicsFS
+	Website: https://icculus.org/physfs/
+	License: zlib
+	Copyright (c) 2001-2019 Ryan C. Gordon and others
+
+ - Box2D
+	Website: https://box2d.org/
+	License: zlib
+	Copyright (c) 2006-2009 Erin Catto http://www.box2d.org
+
+ - ddsparse
+	Website: https://github.com/slime73/ddsparse
+	License: zlib
+	Copyright (c) 2013-2023 Sasha Szpakowski
+
+ - libogg, libvorbis, libtheora
+	Website: https://xiph.org/
+	License: 3-Clause BSD
+	Copyright (c) 2002-2009 Xiph.org Foundation
+
+ - libmodplug
+	Website: https://github.com/Konstanty/libmodplug
+	License: public domain
+
+ - simplexnoise1234
+	License: public domain
+	Written by Stefan Gustavson
+
+On Windows, msvcp120.dll and msvcr120.dll come along. They are Microsoft's, which lets programs built with
+its Visual C++ 2013 pass them on.
+
+The list below names two licences without their words. Here they are; for each library, the copyright
+holders are those named with it.
+
+3-Clause BSD
+------------
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+2-Clause BSD
+------------
+
+The same without its third condition.
+
+===============================================================================
+
