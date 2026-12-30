@@ -9,6 +9,7 @@
 //
 // Everything that a board says is in build/pocket/<board>-*.log.
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -22,9 +23,10 @@ const CUTS = 24;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const BROKEN = /^(LUA STOPPED|board\.c has no|DISK .*can't be read|abort\(\)|assert failed|Guru Meditation|Rebooting)/;
 
-// Writes a program into the storage from address 0 on, as one does with a real board. Nothing behind its end changes.
+// Writes a program into the storage from address 0 on, as one does with a real board. Nothing behind its end changes. A
+// new board isn't empty: its maker's program was there before, so the storage is full of noise.
 function install(program, flash) {
-  if (!fs.existsSync(flash)) fs.writeFileSync(flash, Buffer.alloc(FLASH, 0xff));
+  if (!fs.existsSync(flash)) fs.writeFileSync(flash, crypto.randomBytes(FLASH));
   const file = fs.openSync(flash, 'r+');
   fs.writeSync(file, fs.readFileSync(path.join(OUT, program)), 0, undefined, 0);
   fs.closeSync(file);
@@ -107,9 +109,9 @@ async function tests(name, wanted, say) {
   }
   const told = board.lines.filter((l) => l.startsWith('story: ')).map((l) => l.slice(7));
   const at = wanted.findIndex((line, i) => line !== told[i]);
-  if (at >= 0 || told.length !== wanted.length) throw new Error(`the day goes another way than on a PC:\n    ${wanted[at] || '(no more)'}\n    ${told[at] || '(no more)'}`);
+  if (at >= 0 || told.length > wanted.length) throw new Error(`it goes another way than on a PC:\n    ${wanted[at] || '(no more)'}\n    ${told[at] || told[wanted.length] || '(no more)'}`);
   if (!told.length) throw new Error('nobody told of the day');
-  say(`the day has the same ${told.length} lines as on a PC`);
+  say(`the same ${told.length} lines as on a PC`);
 }
 
 // ---- 2. The player, by finger ----
@@ -218,9 +220,11 @@ async function player(name, say) {
   if (problems.length) throw new Error(problems.join('\n'));
   let failed = 0;
   await Promise.all(names.map(async (name) => {
-    const screen = { '1.8': 'board, ', '1.75': 'round, ' }[name];
+    // The lives of tests/core/story.lua, which only the first board plays, and the day on a screen of its size.
+    const lives = name === '1.8' ? stories[0] : [];
+    const day = stories[1].filter((l) => l.startsWith({ '1.8': 'board, ', '1.75': 'round, ' }[name]));
     for (const [what, run] of [
-      ['tests', (say) => tests(name, stories[1].filter((l) => l.startsWith(screen)), say)],
+      ['tests', (say) => tests(name, [...lives, ...day], say)],
       ['player', (say) => player(name, say)],
     ]) {
       const said = [], began = Date.now();

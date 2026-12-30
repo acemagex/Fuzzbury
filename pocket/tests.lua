@@ -79,9 +79,9 @@ return function(platform, lab)
     scene = function(screen, name)
       local title = screen .. ", " .. name
       print("story: " .. lines.scene(title))
-      lab.memory(title)
       lab.picture(title)
     end,
   }, SCREENS[lab.board])
   done("the day, %d scenes", #lines)
+  lab.memory("after all of it")
 end
