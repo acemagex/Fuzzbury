@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LÖVE's window asks for this: the game is inside the app, so it looks for none elsewhere on the device. -->
+<resources>
+  <bool name="embed">true</bool>
+</resources>
