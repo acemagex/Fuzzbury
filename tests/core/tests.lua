@@ -1,7 +1,7 @@
 -- What core/ promises. Each test's name is the promise.
 
 return function(T)
-  local test, note = T.test, T.note
+  local test, note, chance = T.test, T.note, T.chance
   local core = T.load_core()
   local numbers, pet, household, save = core.numbers, core.pet, core.household, core.save
 
@@ -20,15 +20,6 @@ return function(T)
   local function near(got, wanted, what)
     if math.abs(got - wanted) > 0.001 then
       error((what or "value") .. " is " .. tostring(got) .. ", not about " .. tostring(wanted), 2)
-    end
-  end
-
-  -- The same row of numbers in every Lua.
-  local function chance(seed)
-    local state = seed or 1
-    return function()
-      state = state * 16807 % 2147483647
-      return state / 2147483647
     end
   end
 
@@ -654,12 +645,30 @@ return function(T)
     same(T.load_plain("return math.floor(1.5)", "a try")(), 1, "what is allowed")
   end)
 
+  test("the same chance gives the same whole number on every device", function()
+    -- Checked with whole numbers alone, since broken ones would round here too.
+    for _, span in ipairs({ 1, 7, 32, 71, 100, 241, 32401 }) do
+      for at = 0, 32767 do
+        local number = T.plain.between(function() return at / 32768 end, 5, 4 + span) - 5
+        yes(number * 32768 <= at * span and at * span < (number + 1) * 32768,
+          "chance " .. at .. " of 32768 gives " .. number .. " of " .. span)
+      end
+    end
+    local function between(number, low, high)
+      return T.plain.between(function() return number end, low, high)
+    end
+    same(between(0, 3, 9), 3, "the lowest")
+    same(between(1, 3, 9), 9, "a chance of 1, which a careless device may give")
+    same(between(0.5, 0, 2147483646), 1073741823, "half of all there is")
+    same(between(0.5, 1, 2000001), 1000001, "half of two million")
+  end)
+
   test("a step makes nothing new in memory", function()
     local _, p, random = begin()
     if jit then jit.off() jit.flush() end -- its machine code counts as memory too
     pet.step(p, START + 1, random)
     collectgarbage()
-    collectgarbage("stop")
+    pcall(collectgarbage, "stop") -- Luau's can't be stopped
     local before = collectgarbage("count")
     for second = 2, 100000 do
       pet.step(p, START + second, random)
@@ -668,7 +677,7 @@ return function(T)
       pet.level(p, "food")
     end
     local after = collectgarbage("count")
-    collectgarbage("restart")
+    pcall(collectgarbage, "restart")
     if jit then jit.on() end
     yes(after - before < 0.01, "100000 steps made " .. (after - before) .. " KB")
   end)

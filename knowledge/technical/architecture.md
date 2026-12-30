@@ -3,11 +3,12 @@ title: Architecture
 summary: The parts of the game, the one rule between them, and how to use the rules in core/.
 kind: spec
 status: draft
-updated: 2026-12-29
+updated: 2026-12-30
 covers:
   - core/
   - tests/core/
   - tools/test-core.js
+  - tools/get-luas.sh
 ---
 
 # Architecture
@@ -53,9 +54,9 @@ local text = core.save.write(h)
 - `random`: gives 0 up to, but not, 1. It has to start differently on each device, like `love.math.random` and unlike LuaJIT's `math.random`: the labels of pets and devices are made with it.
 - `hand`: this device's own label, made once with `core.household.new_hand(random)`. It says which device did something, and nothing about the player. It is kept beside the save, not in it, and no visitor gets to see it.
 
-**Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
+**Writing in core/:** `tests/core/run.lua` lets it reach only what every platform has. Beyond that: write numbers into a save with `plain.digits`, keep them whole and below 2^31, take every chance through `plain.between` (a pocket board rounds the product of a broken number, so the same chance could end differently there), make no table in `pet.step`, don't name anything `global`, and don't change the variable of a loop (both forbidden in Lua 5.5).
 
-**Tests:** `node tools/check.js` runs them, and says which Lua was missing. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
+**Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
 
 ## Saves and accounts
 
