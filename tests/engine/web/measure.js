@@ -12,7 +12,6 @@
 // the slowing-down is Edge's own, on a desktop's processor and graphics.
 'use strict';
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const http = require('http');
 const zlib = require('zlib');
@@ -23,6 +22,7 @@ const which = process.argv[2] || 'compat';
 const cases = process.argv.length > 3 ? process.argv.slice(3) : ['tap', '4g', 'slow', 'sizes'];
 const site = path.join(__dirname, '..', '..', '..', 'build', 'web-' + which);
 const pictures = site + '-pictures';
+const temp = path.join(__dirname, '..', '..', '..', 'local', 'temp'); // ours, not the PC's
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -69,8 +69,10 @@ const LISTEN = `(() => {
 })();`;
 
 async function browser(profile) {
+  const own = path.join(profile, 'temp'); // Edge leaves things in it, and they go with the profile
+  fs.mkdirSync(own, { recursive: true });
   const child = spawn(EDGE, ['--headless=new', '--mute-audio', '--disable-sync', '--disable-extensions', '--no-first-run', '--no-default-browser-check',
-    '--autoplay-policy=document-user-activation-required', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+    '--autoplay-policy=document-user-activation-required', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore', windowsHide: true, env: { ...process.env, TEMP: own, TMP: own } });
   const over = new Promise((r) => child.on('exit', r));
   const open = path.join(profile, 'DevToolsActivePort');
   let page;
@@ -212,7 +214,8 @@ async function slowed(profile, mbit, latency, rate) {
   for (const name of cases) {
     if (!jobs[name]) throw new Error('no case ' + name);
     console.log(`${which}, ${name}`);
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-test-'));
+    fs.mkdirSync(temp, { recursive: true });
+    const profile = fs.mkdtempSync(path.join(temp, 'edge-'));
     try { await jobs[name](profile); } finally {
       await wait(1000);
       try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { say('left behind:', profile, e.code); }

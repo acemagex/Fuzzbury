@@ -21,6 +21,8 @@ covers:
 
 Work you find along the way becomes a new issue. It doesn't slip into this one.
 
+**Temporary files** go into `local/temp/` of the folder you work in, never into the PC's shared Temp. Git ignores it, and in a task's folder it goes with the folder. Give each run its own subfolder with a short name, and remove it afterwards. A repository inside `local/temp/` still lies inside ours: a test that must be outside of any sets `GIT_CEILING_DIRECTORIES`, as `tools/test-secret-scan.ps1` does.
+
 **Before heavy work** (an export, an Android build, a speed test, anything that keeps the PC busy) run `node D:/Programming/Workshop/tools/ws.js pc`, and book a turn if it says so. The author's other projects use the same PC.
 
 ## A good issue
