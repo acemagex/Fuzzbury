@@ -70,7 +70,7 @@ async function row(how, n, cuts) {
       before = await saved();
       saving = Date.now() - from;
       await tap('pet');
-      await wait((saving * 1.3 + 5) * (i % 25) / 25);
+      await wait(saving * (0.4 + 0.7 * (i % 25) / 25));
       await cut();
       const all = fs.openSync(flash, 'r'), storage = Buffer.alloc(0x40000);
       fs.readSync(all, storage, 0, storage.length, SAVES);

@@ -73,24 +73,24 @@ A board tells the game its size, how many of its pixels 9 mm are, and the radius
 
 The 9 mm are calculated from the screens' sizes. The radius of the 1.8, 4.9 mm, is measured in the picture with the sizes on [Waveshare's page](https://www.waveshare.com/esp32-s3-touch-amoled-1.8.htm).
 
-**Another way to the needs:** all four buttons on the home, in two rows. That saves a tap and covers a third of the room.
+**Another way to the needs:** all four buttons on the home, in two rows. That saves a tap, but covers a third of the room.
 
 ## Where homes are kept
 
-- **At the very end of the storage,** 256 KB called `saves` in `pocket/partitions.csv`. A program is installed from address 0 on and writes over everything up to its own end, so an update never reaches them. **This area must never move, shrink or get another name.**
+- **At the very end of the storage,** 256 KB called `saves` in `pocket/partitions.csv`. A program is installed from address 0 on, so an update never reaches them. **This area must never move, shrink or get another name.**
 - **Nobody can have an older home:** the player before this one kept nothing when it was switched off.
-- **The power may go at any time.** The new home is written beside the old one before that goes. What can't be read is never written over.
+- **The power may go at any time.** Every text lies there twice, and a new one goes over the older. Espressif's store alone [can lose one](https://github.com/espressif/esp-idf/issues/19212). What can't be read is never written over.
 - **Another program can wipe them:** Waveshare's own, or a button that erases the whole board.
 - **Life stands still while the board is off,** since nobody sets its clock yet. That comes with the Wi-Fi.
 
 ## How it is tried
 
-The workflow `pocket` builds the player and tries it on both emulated boards, on GitHub's machine, whenever a pull request changes `pocket/`, or by hand: `gh workflow run pocket.yml --ref <branch>`. It takes about 8 minutes and keeps everything for 14 days.
+The workflow `pocket` builds the player and tries it on both emulated boards, on GitHub, whenever a pull request changes `pocket/`, or by hand: `gh workflow run pocket.yml --ref <branch>`. It takes about 8 minutes.
 
 - **[The small test](one-game.md#how-we-know-that-it-holds) of a platform's part** passes, and the tests of `core/`.
 - **All 21 sounds** reach the speaker sample for sample as `tools/sounds.js` made them.
 - **The day of `tests/game/day.lua`** tells the same lines as on a PC, on both screens.
-- **By finger alone:** a pet is adopted and fed, the power goes 24 times while its home is saved, the program is installed again, and the pet is there each time.
+- **By finger alone:** a pet is adopted and fed, the power goes 24 times while its home is saved, and once at the worst moment (`pocket/halfway.js`), the program is installed again, and the pet is there each time.
 - **Its 98 pictures are LÖVE's, pixel by pixel,** in the colours that a board has (5, 6 and 5 bits). By hand: `node tests/game/pictures.js compare build/day-windows <the run's day/> --board`.
 
 ## What the emulator showed
@@ -125,7 +125,7 @@ The drivers of the real parts take a little more. Lua needs 5 KB of stack; the p
 
 So about 28 pictures a second are possible on the 1.8 and 24 on the 1.75. One in which Lua tidies up takes up to 40% more.
 
-**How it is calculated:** an emulator counts the processor's steps and what the chip's caches would miss (`pocket/trial/look.sh` in commit `79674c4`). The prices are others': [1.4 cycles](https://github.com/samoylenkodmitry/Cranpose/pull/1797) for a step, and 39 to 84 MB/s from the memory outside, which we only know from a web search. If a step took twice as long, the home would need 29 ms.
+**How it is calculated:** an emulator counts the processor's steps and what the chip's caches would miss (`pocket/trial/look.sh` in commit `79674c4`). Others measured [1.4 cycles](https://github.com/samoylenkodmitry/Cranpose/pull/1797) for a step; the 39 to 84 MB/s from the memory outside are only from a web search. If a step took twice as long, the home would need 29 ms.
 
 **If a real board is slower:** paint the room only when it changes, read the storage over four wires, or keep Lua's memory inside.
 
@@ -145,6 +145,6 @@ So about 28 pictures a second are possible on the 1.8 and 24 on the 1.75. One in
 
 ## Open questions
 
-- **On a real board:** are the picture's place and colours right, on both versions of the 1.8? Does a finger land where it should, are the buttons large enough, is anything cut off at the corners? How loud is it, and does it crackle while a home is saved? (Writing the storage stops both cores for a moment.) How long does one picture of the home take? Then come the battery and the Wi-Fi.
+- **On a real board:** are the picture's place and colours right, on both versions of the 1.8? Does a finger land where it should, is a button too small or cut off? How loud is it, and does it crackle while a home is saved? (Writing the storage stops both cores for a moment.) How long does one picture of the home take? Then come the battery and the Wi-Fi.
 - Can one program find out by itself which of the five boards it runs on? The shared wires make it likely.
 - Who has which model, and can try it?

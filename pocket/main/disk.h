@@ -5,6 +5,5 @@
 #include <stddef.h>
 
 void disk_open(void);
-// The size of a text, with the zero behind it, or 0 when there is none. Then `to` gets it, unless it is NULL.
-size_t disk_read(const char *name, char *to, size_t room);
+char *disk_read(const char *name, size_t *length); // to free() afterwards; NULL when there is none
 const char *disk_write(const char *name, const char *text, size_t length); // NULL, or why not

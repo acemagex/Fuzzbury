@@ -77,12 +77,11 @@ static int on_say(lua_State *L)
 static int on_read(lua_State *L)
 {
     const char *name = luaL_checkstring(L, 1);
-    size_t size = disk_read(name, NULL, 0);
-    if (!size) return 0;
-    luaL_Buffer text;
-    size = disk_read(name, luaL_buffinitsize(L, &text, size), size);
-    if (!size) return 0;
-    luaL_pushresultsize(&text, size - 1);
+    size_t length;
+    char *text = disk_read(name, &length);
+    if (!text) return 0;
+    lua_pushlstring(L, text, length);
+    free(text);
     return 1;
 }
 

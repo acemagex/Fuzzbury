@@ -51,6 +51,8 @@ jobs:
           ~/emulator/bin/qemu-system-xtensa --version
       - name: Try it on emulated boards
         run: QEMU=~/emulator/bin/qemu-system-xtensa FUZZBURY_LUA55=~/luas/lua55 node pocket/try.js 1.8 1.75
+      - name: ONLY FOR A WHILE, many power cuts
+        run: QEMU=~/emulator/bin/qemu-system-xtensa node pocket/cuts.js 250
       - name: Keep what came out
         if: always()
         uses: actions/upload-artifact@v7
@@ -62,6 +64,7 @@ jobs:
             build/pocket/*.log
             build/pocket/day/
             build/pocket/player/
+            build/pocket/cuts/
             build/pocket/sdkconfig
             pocket/dependencies.lock
           retention-days: 14
