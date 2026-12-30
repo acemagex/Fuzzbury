@@ -27,4 +27,6 @@ covers:
 - It reads a new file on the desktop at once. Write it elsewhere and move it there, or the icon keeps the file's name. (2026-12-30)
 - The Pi's menu doesn't watch `/usr/local/share/applications` if that folder wasn't there when the desktop started. Touching `/usr/share/applications` makes it look again. (2026-12-30)
 - A system from a card image has no number in `/etc/machine-id` before its first start, and older programs with a window crash without one. `systemd-machine-id-setup` makes it. (2026-12-30)
+- LÖVE 11.3 from Ubuntu 22.04 crashed with our game on ARM within a second ("Segmentation fault", cause unknown), 11.4 and 11.5 run. Ask `apt-cache policy love` for the version before installing. (2026-12-30)
+- Ubuntu's small container image leaves out manual pages, and LÖVE's package fails to install without its own: remove `/etc/dpkg/dpkg.cfg.d/excludes` first. (2026-12-30)
 - A script that comes in through `curl … | bash` is read from where a program usually listens. A question has to read from `/dev/tty`, and everything stands in functions that the last line calls, so that half a download does nothing. (2026-12-30)

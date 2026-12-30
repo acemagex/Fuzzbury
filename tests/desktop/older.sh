@@ -15,7 +15,7 @@ bash < /pi
 love --version
 xvfb-run -a -s '-screen 0 1280x720x24' fuzzbury --mute --seconds 20 --picture 2>&1 | grep -v ALSA | tee /out/older.txt
 grep -q '^\[ready\]' /out/older.txt
-cp ~/.local/share/fuzzbury/picture.png /out/older.png
+install -m 644 ~/.local/share/fuzzbury/picture.png /out/older.png
 fuzzbury remove
 test ! -e /usr/local/bin/fuzzbury
 test -d ~/.local/share/fuzzbury

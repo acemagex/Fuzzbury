@@ -72,9 +72,11 @@ The same line again fetches a newer version, or takes everything away after the 
 - `tools/desktop/install.sh` is the line's text, with the game packed into it as letters, so one address is enough. `tools/desktop/fuzzbury.sh` starts the game, and knows `icon`, `autostart` and `remove`.
 - A window larger than the screen gets the whole screen (`game/main.lua`): on 800x480 and 480x320 everything can be reached.
 
-**Tried** on GitHub's ARM machine, in the very system people write onto their card (Raspberry Pi OS, 64 bit, of 2026-12-24), with its own desktop on a screen nobody sees. `tests/desktop/newcomer.py` pastes the line, answers, adopts and feeds, pulls the plug, finds the pet after the next start, uses the icon and the menu, plays on small screens, removes everything and comes back.
+**Tried** on GitHub's ARM machine, in the very systems people write onto their card (Raspberry Pi OS, 64 bit, of 2026-12-24, and the one before it, Debian 12), with their own desktop on a screen nobody sees. `tests/desktop/newcomer.py` pastes the line, answers, adopts and feeds, pulls the plug, finds the pet after the next start, uses the icon and the menu, plays on small screens, removes everything and comes back. `tests/desktop/older.sh` does it without a desktop and with nobody to answer.
 
-**Only a real Pi can show:** how fast it is on its graphics chip, sound from its sockets, a touch screen, the start after switching on, and how it goes on a Zero 2 W. Also untried: the 32-bit system, and other desktops than the Pi's. Without a desktop (the "Lite" system) it installs, and `fuzzbury` should start it; that isn't tried either.
+It needs LÖVE 11.4 or 11.5, which both systems have. With 11.3 (Ubuntu 22.04) the game crashed right after its start, cause unknown; there the line says so and installs nothing.
+
+**Only a real Pi can show:** how fast it is on its graphics chip, sound from its sockets, a touch screen, the start after switching on, and how it goes on a Zero 2 W. Also untried: the 32-bit system, other desktops than the Pi's, and the "Lite" system without a desktop, where `fuzzbury` should start it on the Pi's own screen.
 
 ## Mac
 
