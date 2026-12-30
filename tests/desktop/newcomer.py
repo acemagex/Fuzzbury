@@ -4,7 +4,7 @@
 #
 # The desktop runs without a screen, and wayvnc, the Pi's own remote control, holds the mouse and the keyboard.
 # What it finds out comes from pictures of the screen and from the files on the disk, never from the game itself.
-import os, pty, pwd, re, select, signal, socket, struct, subprocess, sys, time
+import contextlib, os, pty, pwd, re, select, signal, socket, struct, subprocess, sys, time
 
 SYSTEM, LINE = sys.argv[1:3]
 OUT = "/test/out"
@@ -17,6 +17,7 @@ AS_FRIEND = dict(user=FRIEND.pw_uid, group=FRIEND.pw_gid, extra_groups=GROUPS, c
 BASE = dict(HOME=HOME, USER="friend", LOGNAME="friend", SHELL="/bin/bash", PATH="/usr/local/bin:/usr/bin:/bin:/usr/games",
             LANG="en_GB.UTF-8", TERM="xterm", XDG_RUNTIME_DIR=RUNTIME)
 began = time.time()
+problems = []
 desktop = None  # what a program that is started from the desktop finds around it
 
 
@@ -32,6 +33,18 @@ def wait(what, look, seconds=40):
             return found
         time.sleep(0.25)
     raise AssertionError(f"waited {seconds} s in vain: {what}")
+
+
+@contextlib.contextmanager
+def part(what):
+    """A part that fails doesn't keep the ones after it from being tried."""
+    say("---", what)
+    try:
+        yield
+    except Exception as problem:
+        problems.append(what)
+        say("PROBLEM:", repr(problem))
+        picture(f"problem-{len(problems)}")
 
 
 def ask(*command, env=None):
@@ -266,114 +279,109 @@ def main():
     switch_on()
     picture("1-before")
 
-    say("--- the line, for the first time")
-    text = paste("line-1-first", {SUDO_ASKS: "secret", AUTOSTART: "y"}, desktop)
-    assert "Done!" in text
-    wait("the game opens by itself", window)
-    time.sleep(3)
-    say("window", window(), "engine", ask("love", "--version"))
-    picture("2-first-start")
-    print("\n".join("    | " + t for t in traces()))
-
-    say("--- a pet")
-    tap(880, 552)  # "adopt": where it is in a window of 960x640 (tests/game/windows.ps1)
-    tap(480, 500)
-    tap(880, 84)
-    had = wait("three deeds on the disk", lambda: deeds() >= 3 and deeds())
-    say("deeds on the disk:", had, sorted(os.listdir(PETS)))
-    picture("3-pet")
-
-    say("--- the menu, right after installing")
-    close_the_game()
-    remote.key(0xffeb)  # the key with the picture, which opens the Pi's menu
-    time.sleep(2)
-    picture("4-menu")
-    remote.key(*"fuzz")
-    time.sleep(1.5)
-    picture("5-menu-search")
-    remote.key(0xff0d)
-    wait("the menu starts it", window)
-
-    say("--- pull the plug, switch on again")
-    pull_the_plug()
-    switch_on()
-    wait("the game starts with the desktop", window, 60)
-    time.sleep(3)
-    tap(480, 500)
-    now = wait("the same home goes on", lambda: deeds() > had and deeds())
-    assert now == had + 1, f"{had} deeds became {now}"
-    picture("6-after-the-plug")
-
-    say("--- the icon on the desktop")
-    close_the_game()
-    time.sleep(1)
-    picture("7-desktop")
-    spot = our_icon()
-    say("our icon is at", spot)
-    assert spot, "no icon of ours on the desktop"
-    remote.click(*spot, times=2)
-    wait("a double click starts it, without a question", window)
-    time.sleep(2)
-    picture("8-from-the-icon")
-
-    say("--- small screens")
-    close_the_game()
-    name = re.search(r"^(\S+)", ask("wlr-randr"), re.M).group(1)
-    for size in ("800x480", "480x320"):
-        ask("wlr-randr", "--output", name, "--custom-mode", size)
-        time.sleep(2)
-        start(["/usr/local/bin/fuzzbury", "--seconds", "6"], "small.txt", desktop)
-        w = wait("a window", window)
+    with part("the line, for the first time"):
+        text = paste("line-1-first", {SUDO_ASKS: "secret", AUTOSTART: "y"}, desktop)
+        assert "Done!" in text
+        wait("the game opens by itself", window)
         time.sleep(3)
-        say(size, window())
-        picture("9-" + size)
-        w = window()
-        wide, high = map(int, size.split("x"))
-        assert w["X"] >= 0 and w["Y"] >= 0 and w["X"] + w["WIDTH"] <= wide and w["Y"] + w["HEIGHT"] <= high, f"it reaches over the edge: {w}"
-        wait("it ends", lambda: not list(processes("love")))
-    print(open(f"{OUT}/small.txt").read())
-    ask("wlr-randr", "--output", name, "--custom-mode", "1280x720")
+        say("window", window(), "engine", ask("love", "--version"))
+        picture("2-first-start")
+        print("\n".join("    | " + t for t in traces()))
 
-    say("--- the line again: remove")
-    had = deeds()
-    paste("line-2-remove", {AGAIN: "remove", SUDO_ASKS: "secret"}, desktop)
-    left = traces()
-    say("left:", left)
-    assert all(t.startswith(PETS) for t in left), "something stayed behind"
-    assert deeds() == had, "the pets are not as they were"
-    time.sleep(2)
-    picture("10-removed")
+    with part("a pet"):
+        tap(880, 552)  # "adopt": where it is in a window of 960x640 (tests/game/windows.ps1)
+        tap(480, 500)
+        tap(880, 84)
+        had = wait("three deeds on the disk", lambda: deeds() >= 3 and deeds())
+        say("deeds on the disk:", had, sorted(os.listdir(PETS)))
+        picture("3-pet")
 
-    say("--- the line from another computer, without a screen")
-    text = paste("line-3-from-afar", {SUDO_ASKS: "secret", AUTOSTART: "n"}, BASE)
-    assert "own screen" in text and not window()
-    assert not os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
-    start(["/usr/local/bin/fuzzbury"], "back.txt", desktop)
-    wait("a window", window)
-    time.sleep(2)
-    tap(480, 500)
-    assert wait("the pet is back", lambda: deeds() > had and deeds()) == had + 1
-    picture("11-back")
+    with part("the menu, right after installing"):
+        close_the_game()
+        remote.click(25, 18)  # the raspberry
+        time.sleep(2)
+        picture("4-menu")
+        remote.key(*"fuzz")
+        time.sleep(1.5)
+        picture("5-menu-search")
+        remote.key(0xff0d)
+        wait("the menu starts it", window)
 
-    say("--- the line once more: a newer version, and autostart after all")
-    paste("line-4-newer", {AGAIN: "", SUDO_ASKS: "secret", AUTOSTART: "y"}, desktop)
-    assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
-    paste("line-5-keep", {AGAIN: "", SUDO_ASKS: "secret", KEEP: ""}, desktop)
-    assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop"), "Enter alone must not change it"
-    say("all well")
+    with part("pull the plug, switch on again"):
+        pull_the_plug()
+        switch_on()
+        wait("the game starts with the desktop", window, 60)
+        time.sleep(3)
+        tap(480, 500)
+        now = wait("the same home goes on", lambda: deeds() > had and deeds())
+        assert now == had + 1, f"{had} deeds became {now}"
+        picture("6-after-the-plug")
+
+    with part("the icon on the desktop"):
+        close_the_game()
+        time.sleep(1)
+        picture("7-desktop")
+        spot = our_icon()
+        say("our icon is at", spot)
+        assert spot, "no icon of ours on the desktop"
+        remote.click(*spot, times=2)
+        wait("a double click starts it, without a question", window)
+        time.sleep(2)
+        picture("8-from-the-icon")
+
+    with part("small screens"):
+        close_the_game()
+        name = re.search(r"^(\S+)", ask("wlr-randr"), re.M).group(1)
+        for size in ("800x480", "480x320"):
+            ask("wlr-randr", "--output", name, "--custom-mode", size)
+            time.sleep(2)
+            start(["/usr/local/bin/fuzzbury", "--seconds", "6"], "small.txt", desktop)
+            w = wait("a window", window)
+            time.sleep(3)
+            say(size, window())
+            picture("9-" + size)
+            w = window()
+            wide, high = map(int, size.split("x"))
+            assert w["X"] >= 0 and w["Y"] >= 0 and w["X"] + w["WIDTH"] <= wide and w["Y"] + w["HEIGHT"] <= high, f"it reaches over the edge: {w}"
+            wait("it ends", lambda: not list(processes("love")))
+        print(open(f"{OUT}/small.txt").read())
+
+    with part("the line again: remove"):
+        ask("wlr-randr", "--output", re.search(r"^(\S+)", ask("wlr-randr"), re.M).group(1), "--custom-mode", "1280x720")
+        had = deeds()
+        paste("line-2-remove", {AGAIN: "remove", SUDO_ASKS: "secret"}, desktop)
+        left = traces()
+        say("left:", left)
+        assert all(t.startswith(PETS) for t in left), "something stayed behind"
+        assert deeds() == had, "the pets are not as they were"
+        time.sleep(2)
+        picture("10-removed")
+
+    with part("the line from another computer, without a screen"):
+        text = paste("line-3-from-afar", {SUDO_ASKS: "secret", AUTOSTART: "n"}, BASE)
+        assert "own screen" in text and not window()
+        assert not os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
+        start(["/usr/local/bin/fuzzbury"], "back.txt", desktop)
+        wait("a window", window)
+        time.sleep(2)
+        tap(480, 500)
+        assert wait("the pet is back", lambda: deeds() > had and deeds()) == had + 1
+        picture("11-back")
+
+    with part("the line once more: a newer version, and autostart after all"):
+        paste("line-4-newer", {AGAIN: "", SUDO_ASKS: "secret", AUTOSTART: "y"}, desktop)
+        assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
+        paste("line-5-keep", {AGAIN: "", SUDO_ASKS: "secret", KEEP: ""}, desktop)
+        assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop"), "Enter alone must not change it"
+    say("all well" if not problems else f"PROBLEMS with: {problems}")
 
 
 try:
     main()
-except Exception as problem:
-    say("PROBLEM:", repr(problem))
-    try:
-        picture("problem")
+    if problems:
         print(ask("ps", "-u", "friend", "-o", "pid,stat,etimes,args"))
         print("the game says:", ask("timeout", "20", "/usr/local/bin/fuzzbury", "--mute", "--seconds", "5"))
         print(open(f"{OUT}/session.txt").read()[-3000:])
-    except Exception as more:
-        say(repr(more))
-    raise
+        sys.exit(1)
 finally:
     pull_the_plug()
