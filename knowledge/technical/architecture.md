@@ -90,4 +90,4 @@ local text = core.save.write(h)
 ## Open questions
 
 - Where the account server runs: [a draft](../decisions/0003-account-server.md) proposes Cloudflare and waits for the author.
-- How the web page starts sooner on a slow line. What the game adds comes bit by bit already; the engine's file alone takes 9 of the 11 seconds ([measured](game.md#the-web-page)).
+- How the web page starts sooner on a slow line. What the game adds comes bit by bit already; the engine's file alone takes 9 of the 11 seconds ([measured](web-page.md#start-times)).

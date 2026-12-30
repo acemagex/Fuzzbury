@@ -11,7 +11,8 @@ updated: 2026-12-30
 | Page | Read it when you |
 |---|---|
 | [Architecture](architecture.md) | write code, or decide where something belongs |
-| [The game program](game.md) | work on screens, saving, sound or the web page, or add a species or a language |
+| [The game program](game.md) | work on screens, saving or sound, or add a species or a language |
+| [The web page](web-page.md) | work on the page, its saves, or anything for the iPhone's Safari |
 | [Accounts](accounts.md) | work on the account server, joining, the parent's lock, or what is stored about a player |
 | [Device label](device-label.md) | touch `hand` in `core/`, or write the privacy page |
 | [Names and friends](names-and-friends.md) | work on the name filter, friend codes, requests or visits |
