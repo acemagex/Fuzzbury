@@ -20,7 +20,7 @@ status: stable
 # Waiting for the author
 
 - [Six choices about accounts](https://github.com/acemagex/Fuzzbury/issues/43); nothing of them is built before
-- Trying the [real game on their phone](https://github.com/acemagex/Fuzzbury/issues/21)
+- Trying the real game on their phone: [the web page](https://github.com/acemagex/Fuzzbury/issues/21) or [the Android app](https://github.com/acemagex/Fuzzbury/issues/2), and whether test apps get a lasting key
 - [Unlocking, pet slots and how much content](https://github.com/acemagex/Fuzzbury/issues/6)
 - [Buying fuzzbury.com and fuzzbury.app](https://github.com/acemagex/Fuzzbury/issues/8)
 - [Which small Raspberry Pi](https://github.com/acemagex/Fuzzbury/issues/3) may be used for tests
