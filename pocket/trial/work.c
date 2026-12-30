@@ -130,6 +130,12 @@ static void write_functions(uint64_t times)
 
 static void marked(int value)
 {
+    static int paused;
+    if (value == 4 || value == 5) { // stop counting for a while, go on
+        if (value == 4) paused = slot;
+        slot = value == 5 ? paused : 0;
+        return;
+    }
     if (slot && value == 0) {
         sums[slot].times++;
         uint64_t took = sums[slot].steps - steps_before;

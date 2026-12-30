@@ -65,3 +65,39 @@ jobs:
             build/pocket/sdkconfig
             pocket/dependencies.lock
           retention-days: 14
+
+  # ONLY FOR A WHILE, never on main: pocket/trial/look.sh
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # espressif/idf:v6.1.1
+      IMAGE: espressif/idf@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/luas
+          key: luas-ubuntu-24.04-${{ hashFiles('tools/get-luas.sh') }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/emulator
+          key: emulator-with-plugins-${{ hashFiles('pocket/trial/get-emulator.sh') }}
+          fail-on-cache-miss: true
+      - run: sudo apt-get update -y -q > /dev/null && sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libslirp0 libglib2.0-dev > /dev/null
+      - run: |
+          bash pocket/trial/look.sh prepare
+          node tools/art.js pack
+          FUZZBURY_LUA55=~/luas/lua55 node pocket/files.js tests
+      - run: docker pull -q "$IMAGE"
+      - run: docker run --rm -v "$PWD:/fuzzbury" -w /fuzzbury "$IMAGE" bash pocket/trial/look.sh build
+      - run: bash pocket/trial/look.sh run ~/emulator
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: look
+          path: |
+            build/look/*.log
+            build/look/*.txt
+          retention-days: 14
