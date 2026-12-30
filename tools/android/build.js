@@ -156,7 +156,7 @@ async function main() {
   const lies = (file) => run(tool('zipalign'), ['-c', '-v', '-P', '16', '4', file]).split('\n').filter((l) => /\blib\/.*\.so\b/.test(l)).map((l) => l.trim());
   const files = [app, ...fs.readdirSync(store).map((f) => path.join(store, f))];
   for (const file of files) {
-    run(tool('apksigner'), ['verify', '--min-sdk-version', String(about_engine.oldest), file]);
+    run(tool('apksigner'), ['verify', '--min-sdk-version', String(file === app ? about_engine.oldest : PHONE.sdkVersion), file]);
     console.log(path.relative(out, file), fs.statSync(file).size, 'bytes', lies(file));
   }
 
