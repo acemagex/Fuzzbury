@@ -1,12 +1,12 @@
--- A card to type a name on. Its keys are our own, so it works alike where there is no keyboard: on a phone's
--- web page, on a Raspberry Pi with nothing but a touch screen, with a mouse alone. A real keyboard works too.
+-- A card to type a name on. Its keys are our own, so it works alike where there is no keyboard: on a phone, on a
+-- touch screen alone, with nothing but a mouse. A real keyboard works too. Where nobody can type, it only suggests names.
 
 -- A name is one word with at most three digits (knowledge/technical/names-and-friends.md).
 local LONGEST, MOST_DIGITS = 12, 3
 local LETTER = "[\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
 
 return function(app, name, done)
-  local screen = {}
+  local screen, typing = {}, app.world.can.type
   local letters, asked = {}, app.names
 
   local rows, on_keys = {}, {}
@@ -55,7 +55,7 @@ return function(app, name, done)
     local function add(id, x, y, w, h, act, label)
       spots[#spots + 1] = { id = id, x = stage.x + x, y = stage.y + y, w = w, h = h, act = act, label = label }
     end
-    for r, keys in ipairs(rows) do
+    for r, keys in ipairs(typing and rows or {}) do
       local wide = math.min(15, math.floor(150 / #keys))
       local left = math.floor((160 - wide * #keys) / 2)
       for i, letter in ipairs(keys) do
@@ -63,28 +63,28 @@ return function(app, name, done)
       end
     end
     local low = 42 + #rows * 20
-    add("delete", 114, low, 40, 19, delete, "<")
+    if typing then add("delete", 114, low, 40, 19, delete, "<") end
     add("another", 6, low + 26, 72, 24, another, app.words("adopt_other"))
     add("done", 82, low + 26, 72, 24, finish, app.words("name_done"))
     return spots
   end
 
-  screen.text = type_all
+  if typing then screen.text = type_all end
 
   -- Real keys type; only the arrows move between the keys on the card.
   function screen.key(key)
-    if key == "backspace" then delete() return true end
+    if typing and key == "backspace" then delete() return true end
     if (key == "return" or key == "kpenter") and not app.touch.focus then finish() return true end
   end
 
-  function screen.draw(paint)
+  function screen.draw(look)
     local stage = app.view.stage
     local middle = stage.x + 80
-    paint.card(stage)
-    paint.text(app.words("name_title"), middle, stage.y + 7, "ink", "center")
-    paint.fill("snow+", stage.x + 20, stage.y + 19, 120, 16)
-    paint.text(table.concat(letters) .. "_", middle, stage.y + 23, "ink-", "center")
-    for _, spot in ipairs(screen.spots()) do paint.button(spot, spot.label) end
+    look.card(stage)
+    look.text(app.words("name_title"), middle, stage.y + 7, "ink", "center")
+    look.fill("snow+", stage.x + 20, stage.y + 19, 120, 16)
+    look.text(table.concat(letters) .. "_", middle, stage.y + 23, "ink-", "center")
+    for _, spot in ipairs(screen.spots()) do look.button(spot, spot.label) end
   end
 
   return screen

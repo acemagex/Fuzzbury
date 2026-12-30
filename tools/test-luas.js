@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const { program: gameFiles } = require('./game.js');
 
 const root = path.dirname(__dirname);
 const onGitHub = process.env.GITHUB_ACTIONS === 'true';
@@ -34,25 +35,24 @@ function love() {
   return path.join(first ? first[1].trim() : root, 'local', 'tools', 'love-11.5', 'love-11.5-win64', 'lovec.exe');
 }
 
+const inFolder = (folder) => fs.readdirSync(path.join(root, folder)).sort().map((f) => [`${folder}/${f}`, path.join(root, folder, f)]);
 const PARTS = [
-  { name: 'core/', run: 'tests/core/run.lua', alike: 'the same lives', files: [['core'], ['tests/core'], ['tests/core/saves']] },
+  { name: 'core/', run: 'tests/core/run.lua', alike: 'the same lives', files: () => ['core', 'tests/core', 'tests/core/saves'].flatMap(inFolder) },
   {
-    name: 'game/ and content/', run: 'tests/game/run.lua', alike: 'the same day',
-    files: [['core'], ['tests/core'], ['content'], ['game'], ['tests/game', /game\/(?!(run|day|note)\.lua$)/], ['build/pack/love', null, 'art']],
+    name: 'game/ and content/', run: 'tests/game/run.lua', alike: 'the same day', // without LÖVE's own part, love2d/
+    files: () => [...gameFiles().filter(([name]) => /^(core|game|content|art)\//.test(name)), ...inFolder('tests/core'),
+      ...inFolder('tests/game').filter(([name]) => /\/(run|day|note)\.lua$/.test(name))],
   },
 ];
 
 // One file with everything in it, since Luau's program can't read files.
 function pack(file, part, scene) {
   const texts = [];
-  for (const [folder, without, as] of part.files) {
-    for (const name of fs.readdirSync(path.join(root, folder), { recursive: part.name !== 'core/' }).map((n) => n.replace(/\\/g, '/')).sort()) {
-      const full = `${folder}/${name}`;
-      if (!/\.(lua|txt)$/.test(name) || (without && without.test(full))) continue;
-      const text = [...fs.readFileSync(path.join(root, full))]
-        .map((b) => (b >= 32 && b < 127 && b !== 34 && b !== 92 ? String.fromCharCode(b) : '\\' + String(b).padStart(3, '0'))).join('');
-      texts.push(`["${as || folder}/${name}"] = "${text}",\n`);
-    }
+  for (const [name, from] of part.files()) {
+    if (!/\.(lua|txt)$/.test(name)) continue;
+    const text = [...fs.readFileSync(from)]
+      .map((b) => (b >= 32 && b < 127 && b !== 34 && b !== 92 ? String.fromCharCode(b) : '\\' + String(b).padStart(3, '0'))).join('');
+    texts.push(`["${name}"] = "${text}",\n`);
   }
   fs.writeFileSync(file, `FUZZBURY_FILES = {\n${texts.join('')}}
 FUZZBURY_SCENE = ${scene ? JSON.stringify(scene) : 'nil'}

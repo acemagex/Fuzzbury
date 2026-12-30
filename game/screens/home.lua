@@ -67,7 +67,7 @@ return function(app)
 
   function screen.lively() return #floats > 0 end
 
-  function screen.draw(paint)
+  function screen.draw(look)
     local view, pet, words = app.view, app.pet, app.words
     local pose = app.actor.pose()
     local looks = app.looks
@@ -75,44 +75,44 @@ return function(app)
 
     local standing = {}
     for i = 1, pet.poops do
-      standing[i] = { y = app.home.poops[i][2], draw = function(x, y) paint.sign("poop", x, y, "stand") end, x = app.home.poops[i][1] }
+      standing[i] = { y = app.home.poops[i][2], draw = function(x, y) look.sign("poop", x, y, "stand") end, x = app.home.poops[i][1] }
     end
     standing[#standing + 1] = {
       x = pose.x, y = pose.ground,
-      draw = function(x, y) paint.pet(looks, pose, x, y + pose.y - pose.ground) end,
+      draw = function(x, y) look.pet(looks, pose, x, y + pose.y - pose.ground) end,
     }
-    paint.room(app.home.room, standing)
+    look.room(app.home.room, standing)
     for _, float in ipairs(floats) do
       local x, y = place(float.x, float.y)
-      paint.text(float.text, x + 14, y - 40 - math.floor(float.at * 12), "ink-", "center", "snow+")
+      look.text(float.text, x + 14, y - 40 - math.floor(float.at * 12), "ink-", "center", "snow+")
     end
 
-    paint.bars()
+    look.bars()
     local mood = words("mood", core.pet.mood(pet))
     local age = words("age", core.pet.age(pet))
     local coins = tostring(core.household.coins(app.household))
     local news = view.news
     if view.wide then
-      paint.sign("coin", news.x + math.floor(news.w / 2), news.y + 16, "stand")
-      paint.text(coins, news.x + math.floor(news.w / 2), news.y + 19, "ink-", "center")
-      paint.plate({ pet.name, age .. ", " .. mood }, view.window.x + 3, view.window.y + 3)
+      look.sign("coin", news.x + math.floor(news.w / 2), news.y + 16, "stand")
+      look.text(coins, news.x + math.floor(news.w / 2), news.y + 19, "ink-", "center")
+      look.plate({ pet.name, age .. ", " .. mood }, view.window.x + 3, view.window.y + 3)
     else
       local base = news.y + news.h - 22
-      paint.text(pet.name, 5, base, "ink-")
-      paint.text(age .. ", " .. mood, 5, base + 10, "ink")
-      paint.text(coins, news.w - 28, base + 5, "ink-", "right")
-      paint.sign("coin", news.w - 32 - paint.width(coins), base + 13, "stand")
+      look.text(pet.name, 5, base, "ink-")
+      look.text(age .. ", " .. mood, 5, base + 10, "ink")
+      look.text(coins, news.w - 28, base + 5, "ink-", "right")
+      look.sign("coin", news.w - 32 - look.width(coins), base + 13, "stand")
     end
 
     for _, spot in ipairs(screen.spots()) do
       if needs[spot.id] then
-        paint.button(spot, words(spot.id), core.pet.level(pet, needs[spot.id]), core.numbers.mood.low / 100)
+        look.button(spot, words(spot.id), core.pet.level(pet, needs[spot.id]), core.numbers.mood.low / 100)
       elseif spot.id == "settings" then
-        paint.button(spot, nil, nil, nil, "gear")
+        look.button(spot, nil, nil, nil, "gear")
       elseif spot.id == "young" then
-        paint.button(spot, words("young"))
+        look.button(spot, words("young"))
       else
-        paint.focus(spot)
+        look.focus(spot)
       end
     end
   end

@@ -1,20 +1,20 @@
--- Takes the place of love2d/paint.lua and writes down what it is told to draw. It knows only what paint.lua knows, and
--- a place between two pixels is an error.
+-- Takes the place of what a platform draws with, and writes down what it is told: `draw` in game/platform.lua. What no
+-- platform could draw is an error: a place between two pixels, a colour, a frame, a coat or a sign that doesn't exist.
 
-return function(art, digits, write)
-  local paint = {}
+return function(load, digits, write)
+  local art, signs = load("game.pack")(load), load("content.signs")
+  local draw, open, cut = {}, false, false
 
-  local function whole(number)
-    if type(number) ~= "number" or number ~= math.floor(number) then
-      error("not a whole pixel: " .. tostring(number), 3)
-    end
-    return digits(number)
-  end
   local function note(what, ...)
+    if not open then error(what .. " outside of a picture", 3) end
     local words = { what }
     for i = 1, select("#", ...) do
       local one = select(i, ...)
-      words[i + 1] = type(one) == "number" and whole(one) or tostring(one)
+      if type(one) == "number" then
+        if one ~= math.floor(one) then error("not a whole number: " .. tostring(one), 3) end
+        one = digits(one)
+      end
+      words[i + 1] = one
     end
     write(table.concat(words, " "))
   end
@@ -23,57 +23,39 @@ return function(art, digits, write)
     return name
   end
 
-  function paint.width(text) return 5 * #string.gsub(text, "[\128-\191]", "") end
-  function paint.lines(text, most)
-    local lines, line = {}, nil
-    for word in string.gmatch(text, "[^ ]+") do
-      local longer = line and line .. " " .. word or word
-      if line and paint.width(longer) > most then
-        lines[#lines + 1], line = line, word
-      else
-        line = longer
-      end
-    end
-    lines[#lines + 1] = line
-    return lines
+  function draw.begin(name, left, top, scale)
+    if open then error("the last picture wasn't finished", 2) end
+    open = true
+    note("begin", colour(name), left, top, scale)
+  end
+  function draw.finish()
+    if cut then error("the window is still there", 2) end
+    note("finish")
+    open = false
+  end
+  function draw.window(x, y, w, h)
+    cut = x ~= nil
+    if cut then note("window", x, y, w, h) else note("no window") end
+  end
+  function draw.frame(path, age, number, coat, x, y)
+    local drawing = art.at(path)
+    if not drawing.ages[age].frames[number] then error(path .. " has no frame " .. tostring(number), 2) end
+    if not drawing.coats[coat] then error(path .. " has no coat " .. tostring(coat), 2) end
+    note("frame", path, age, number, coat, x, y)
+  end
+  function draw.fill(name, x, y, w, h)
+    if w < 0 or h < 0 then error("an area smaller than nothing", 2) end
+    note("fill", colour(name), x, y, w, h)
+  end
+  function draw.text(name, text, x, y)
+    if text ~= string.lower(text) then error("capitals in " .. text, 2) end
+    note("text", colour(name), text, x, y)
+  end
+  function draw.width(text) return 5 * #string.gsub(text, "[\128-\191]", "") end
+  function draw.sign(name, x, y)
+    if not signs[name] then error("no sign " .. tostring(name), 2) end
+    note("sign", name, x, y)
   end
 
-  function paint.begin(view, pressed, focused)
-    paint.focused = focused
-    note("begin", view.scale, view.left, view.top, view.w, view.h, pressed or "-", focused or "-")
-  end
-  function paint.finish() note("finish") end
-
-  function paint.pet(looks, pose, x, y)
-    local age = art.species(looks.species, looks.age)
-    if not age then return note("no pet yet") end
-    local held = pose.hold and art.moment(age, pose.hold)
-    local move = pose.drawing == age and pose.move or nil
-    note("pet", looks.species, looks.age, looks.coat, art.frame(age, pose.tick, held or move, not held and pose.move_tick or nil),
-      x, y, pose.ground, pose.sign or "-", pose.sign and math.floor(math.min(pose.sign_at, 1) * 4) or 0)
-  end
-  function paint.room(name, standing)
-    note("room", name)
-    for _, one in ipairs(standing) do
-      note("in it", one.x, one.y)
-      one.draw(one.x, one.y)
-    end
-  end
-  function paint.bars() note("bars") end
-  function paint.card(stage) note("card", stage.x, stage.y, stage.w, stage.h) end
-  function paint.plate(lines, x, y, align) note("plate", table.concat(lines, "/"), x, y, align or "left") end
-  function paint.news(text) note("news", text) end
-  function paint.sign(name, x, y, stand) note("sign", name, x, y, stand or "-") end
-  function paint.fill(name, x, y, w, h) note("fill", colour(name), x, y, w, h) end
-  function paint.focus(spot) if spot.id == paint.focused then note("focus", spot.id) end end
-  function paint.button(spot, label, level, low, sign)
-    note("button", spot.id, spot.x, spot.y, spot.w, spot.h, label or "-", sign or "-",
-      level and math.floor((spot.w - 8) * level + 0.5) or "-", level and tostring(level < low) or "-")
-    paint.focus(spot)
-  end
-  function paint.text(text, x, y, name, align, edge)
-    note("text", text, x, y, colour(name), align or "left", edge and colour(edge) or "-")
-  end
-
-  return paint
+  return draw
 end

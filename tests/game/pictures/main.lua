@@ -57,12 +57,10 @@ function love.load()
   io.stdout:setvbuf("no")
   day = coroutine.create(function()
     require("tests.day")({
-      load = load, list = love.filesystem.getDirectoryItems, chance = cage.chance,
-      read_table = function(path) return there(path) and love.filesystem.load(path)() or nil end,
-      paint = function(art) return load("love2d.paint")(art, load("content.signs")) end,
-      draw = function() end, tell = function() end,
-      scene = function(screen, name, app, paint, w, h)
-        scene = { name = screen .. ", " .. name, w = w, h = h, draw = function() app.draw(paint) end }
+      load = load, chance = cage.chance, draw = function(load_here) return load("love2d.draw")(load_here) end,
+      picture = function() end, tell = function() end,
+      scene = function(screen, name, app, w, h)
+        scene = { name = screen .. ", " .. name, w = w, h = h, draw = app.draw }
         coroutine.yield()
       end,
     })

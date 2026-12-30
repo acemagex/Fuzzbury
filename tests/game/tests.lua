@@ -1399,7 +1399,7 @@ return function(t)
       yes(peak > 0.03 and peak < 0.95, "the peak of " .. name .. " is " .. peak)
     end
     for name, recipe in pairs(require("content.sounds")) do try(name, recipe) end
-    for _, species in ipairs(start().app.species) do try(species.name, species.voice) end
+    for _, species in ipairs(require("content.list").species) do try(species, require("content.species." .. species).voice) end
   end)
 
   -- ---- Content ----
@@ -1408,14 +1408,18 @@ return function(t)
     local game = start()
     local app, drawn = game.app, {}
     for _, name in ipairs(app.art.index.species) do drawn[name] = true end
+    local order = -1
     for _, species in ipairs(app.species) do
-      yes(drawn[species.name], species.name .. " has drawings")
-      yes(require("content.words.en").species[species.name], species.name .. " has its word")
-      drawn[species.name] = nil
+      local about = require("content.species." .. species)
+      yes(about.order > order, species .. " stands where its order says")
+      order = about.order
+      yes(drawn[species], species .. " has drawings")
+      yes(require("content.words.en").species[species], species .. " has its word")
+      drawn[species] = nil
       for _, age in ipairs({ "baby", "adult", "elder" }) do
-        local drawing = app.art.species(species.name, age)
-        yes(drawing, species.name .. " is drawn as " .. age)
-        yes(app.art.moment(drawing, "blink"), species.name .. " can shut its eyes as " .. age)
+        local drawing = app.art.species(species, age)
+        yes(drawing, species .. " is drawn as " .. age)
+        yes(app.art.moment(drawing, "blink"), species .. " can shut its eyes as " .. age)
       end
     end
     same(next(drawn), nil, "a drawn species without a file in content/species/")
@@ -1436,12 +1440,14 @@ return function(t)
 
   test("a new species is a file and a drawing, and no code", function()
     local on = {
-      more = { ["content/species"] = { "hamster.lua" } },
-      load = { ["content.species.hamster"] = { order = 0, gait = "steps", voice = { { "sine", 900, 1200, 0.1, 0.3 } } } },
-      tables = { ["art/species/hamster.lua"] = love.filesystem.load("art/species/cat.lua")() },
+      load = {
+        ["content.list"] = { species = { "hamster", "dog" }, languages = { "en" } },
+        ["content.species.hamster"] = { order = 0, gait = "steps", voice = { { "sine", 900, 1200, 0.1, 0.3 } } },
+        ["art.species.hamster"] = require("art.species.cat"),
+      },
     }
     local game = start(on)
-    yes(has_text(game.draw(), "hamster"), "it stands first, as its order says, even without a word of its own")
+    yes(has_text(game.draw(), "hamster"), "it is shown, even without a word of its own")
     game.tap("adopt")
     same(game.app.pet.species, "hamster", "the pet's species")
     game.pass(12 * HOUR)
@@ -1460,7 +1466,9 @@ return function(t)
     made_up.nap = nil
     local names = {}
     for _, name in ipairs(require("content.names")) do names[name:lower()] = true end
-    local game = start({ load = { ["content.words.zz"] = made_up }, more = { ["content/words"] = { "zz.lua" } } })
+    local game = start({ load = {
+      ["content.words.zz"] = made_up, ["content.list"] = { species = { "dog", "cat" }, languages = { "en", "zz" } },
+    } })
     local app = game.app
     app.card("settings")
     game.tap("language")
@@ -1498,26 +1506,26 @@ return function(t)
   test("a species that is still on its way", function()
     local missing = {}
     local game = start({ missing = missing })
-    missing["art/species/cat.lua"], missing["art/species/snail.lua"] = true, true
+    missing["art.species.cat"], missing["art.species.snail"] = true, true
     game = start({ missing = missing })
-    yes(game.wants["species/cat"] and game.wants["species/snail"], "it asks for what is missing")
+    yes(game.wants["art.species.cat"] and game.wants["art.species.snail"], "it asks for what is missing")
     game.tap("other")
     game.draw()
     game.tap("coat")
     game.tap("adopt")
     same(game.app.screen.name, "adopt", "nobody can adopt what isn't there")
-    missing["art/species/cat.lua"] = nil
+    missing["art.species.cat"] = nil
     game.pass(1, 5)
     game.draw()
     game.tap("adopt")
     same(game.app.pet.species, "cat", "the species, once it is there")
 
     -- The pet itself is missing at the next start: the home runs without it until it comes.
-    missing["art/species/cat.lua"] = true
+    missing["art.species.cat"] = true
     local again = start({ missing = missing, clock = game.clock + 9 * HOUR })
     again.draw()
     again.tap("feed")
-    missing["art/species/cat.lua"] = nil
+    missing["art.species.cat"] = nil
     again.pass(1, 5)
     yes(again.app.actor.drawing, "it is there")
     again.draw()

@@ -97,6 +97,7 @@ end
 function stand_ins.disk()
   local disk = { files = {}, writes = 0, fails = nil, refuses = nil }
   function disk.read(name) return disk.files[name] end
+  function disk.kept() return true end
   function disk.write(name, text)
     if disk.fails == "full" then return nil, "no space left" end
     if disk.refuses and name:find(disk.refuses, 1, true) then

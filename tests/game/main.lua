@@ -9,7 +9,7 @@ local function start(on)
   local game = { said = {}, clock = on.clock or 40000000, disk = on.disk }
   game.disk = on.disk or {
     read = function(name) return love.filesystem.getInfo(name, "file") and love.filesystem.read(name) or nil end,
-    write = love.filesystem.write,
+    write = love.filesystem.write, kept = function() return true end,
   }
   local seen, sources
   love.graphics, seen = stand_ins.graphics()
@@ -17,30 +17,23 @@ local function start(on)
   game.seen, game.sources = seen, sources
 
   local function say(format, ...) game.said[#game.said + 1] = string.format(format, ...) end
-  local function load(module)
-    if on.load and on.load[module] then return on.load[module] end
-    local path = string.gsub(module, "%.", "/")
-    if not love.filesystem.getInfo(path .. ".lua") and not love.filesystem.getInfo(path .. "/init.lua") then return nil end
-    return require(module)
-  end
-  local function read_table(path)
-    if on.missing and on.missing[path] then return nil end
-    if on.tables and on.tables[path] then return on.tables[path] end
-    if love.filesystem.getInfo(path) then return love.filesystem.load(path)() end
-  end
   game.wants = {}
-  local art = load("game.pack")(read_table, function(part) game.wants[part] = true end)
-  local sound = load("love2d.sound")(load("love2d.synth"), load("content.sounds"), load("content.music"), love.timer.getTime, say)
-  game.paint = load("love2d.paint")(art, load("content.signs"))
+  local function soon(name) -- says whether it is still on its way
+    if not (on.missing and on.missing[name]) then return false end
+    game.wants[name] = true
+    return true
+  end
+  local function load(name)
+    if soon(name) then return nil end
+    if on.load and on.load[name] then return on.load[name] end
+    local path = string.gsub(name, "%.", "/")
+    if love.filesystem.getInfo(path .. ".lua") or love.filesystem.getInfo(path .. "/init.lua") then return require(name) end
+  end
+  local sound = load("love2d.sound")(load, love.timer.getTime, say)
   game.app = load("game.app")({
-    load = load,
-    list = function(folder)
-      local names = love.filesystem.getDirectoryItems(folder)
-      for _, name in ipairs(on.more and on.more[folder] or {}) do names[#names + 1] = name end
-      return names
-    end,
-    disk = game.disk, now = function() return game.clock end, random = love.math.random,
-    sound = sound, art = art, say = say,
+    load = load, soon = soon, now = function() return math.floor(game.clock) end,
+    random = love.math.random, say = say,
+    can = on.can or { type = true }, disk = game.disk, sound = sound, draw = load("love2d.draw")(load),
   })
   game.app.resize(960, 640)
 
@@ -54,7 +47,7 @@ local function start(on)
   end
   function game.draw()
     seen.texts, seen.pictures = {}, 0
-    game.app.draw(game.paint)
+    game.app.draw()
     if seen.deep ~= 0 then error("a push without a pop") end
     return seen
   end
