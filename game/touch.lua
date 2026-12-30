@@ -76,8 +76,8 @@ return function(get_spots)
       touch.focus = spots[1].id
       return true
     end
-    -- The nearest one past the edge of this one. Past its middle isn't enough: from the wide space bar "right"
-    -- would go up to a letter, and never to its neighbour. That only counts when nothing lies past the edge,
+    -- The nearest one past the edge of this one. Past its middle isn't enough: from a wide button "right"
+    -- would go up to a small one above it, and never to its neighbour. That only counts when nothing lies past the edge,
     -- as for a poop in front of the pet.
     local best, least
     for _, spot in ipairs(spots) do

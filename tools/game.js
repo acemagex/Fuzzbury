@@ -105,16 +105,36 @@ function firstSpecies() {
   }).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1))[0][1];
 }
 
-// What the page says itself, in every language: the words that begin with "web_" in content/words/.
+// What the page says itself, in every language: "save_failed" and the words that begin with "web_".
 function pageWords() {
   const folder = path.join(root, 'content', 'words'), words = {};
   for (const f of fs.readdirSync(folder)) {
-    const found = [...fs.readFileSync(path.join(folder, f), 'utf8').matchAll(/^\s*(web_\w+) = ("(?:[^"\\]|\\["\\n])*"),?\s*$/gm)];
+    const found = [...fs.readFileSync(path.join(folder, f), 'utf8').matchAll(/^\s*(web_\w+|save_failed) = ("(?:[^"\\]|\\["\\n])*"),?\s*(?:--.*)?$/gm)];
     words[f.slice(0, -4)] = Object.fromEntries(found.map(([, key, text]) => [key, JSON.parse(text)]));
   }
-  if (!words.en.web_tab || !words.en.web_failed) throw new Error('content/words/en.lua lacks what the web page says');
+  if (!words.en.web_tab || !words.en.web_failed || !words.en.save_failed) throw new Error('content/words/en.lua lacks what the web page says');
   return words;
 }
+
+// love.js copies the saves into the browser's storage only while the page closes, and makes the storage look
+// just like the page's own files. Several ways lead from there to an empty storage. So our copy of it
+const KEEPING = [
+  // copies whenever the page asks (Module.keepFiles), and on a new connection after a failure: phones cut old ones;
+  // while closing it asks the page first, which says no in an older tab, or before its files have arrived
+  ['window.addEventListener("beforeunload",function(event){FS.syncfs(false,',
+    'Module["keepFiles"]=function(done){FS.syncfs(false,function(problem){if(problem)IDBFS.dbs={};done(problem)})};'
+    + 'window.addEventListener("beforeunload",function(event){if(!Module["mayKeep"]())return;FS.syncfs(false,'],
+  // copies every file whose time differs, not only a later one: a clock that was once ahead stopped all later saves
+  ['if(!e2||e["timestamp"]>e2["timestamp"])', 'if(!e2||+e["timestamp"]!==+e2["timestamp"])'],
+  // never deletes anything in the storage: the game never deletes a file
+  ['if(!e2){remove.push(key);total++}', 'if(!e2&&dst.type==="local"){remove.push(key);total++}'],
+  // hears it when the browser refuses a file, or takes everything back because there is no room
+  ['var req=store.put(entry,path);', 'try{var req=store.put(entry,path)}catch(e){return callback(e)}'],
+  ['transaction.oncomplete=function(e){if(!errored){callback(null)}};create',
+    'transaction.onabort=function(e){done(this.error||"the browser took it back")};transaction.oncomplete=function(e){if(!errored){callback(null)}};create'],
+  // tells the page when the saves can't be read at the start, instead of waiting for ever
+  ['FS.syncfs(true,function(err){if(err){Module["printErr"](err)}', 'FS.syncfs(true,function(err){if(err){Module["onAbort"](err)}'],
+];
 
 function web(which, art) {
   const engine = tool('love.js', 'src', which);
@@ -135,12 +155,13 @@ function web(which, art) {
   fs.writeFileSync(path.join(out, 'index.html'), page.join(JSON.stringify(pageWords())));
   for (const f of ['love.wasm', 'love.worker.js']) if (fs.existsSync(path.join(engine, f))) fs.copyFileSync(path.join(engine, f), path.join(out, f));
 
-  // love.js copies the saves into the browser's storage only while the page closes, and offers no way to
-  // ask for it. Our copy gets one: Module.keepFiles().
-  const closing = 'window.addEventListener("beforeunload",function(event){FS.syncfs(false,';
-  const pieces = fs.readFileSync(path.join(engine, 'love.js'), 'utf8').split(closing);
-  if (pieces.length !== 2) throw new Error('love.js has changed where it saves: look at that place again');
-  fs.writeFileSync(path.join(out, 'love.js'), pieces.join('Module["keepFiles"]=function(done){FS.syncfs(false,done)};' + closing));
+  let love = fs.readFileSync(path.join(engine, 'love.js'), 'utf8');
+  for (const [was, is] of KEEPING) {
+    const pieces = love.split(was);
+    if (pieces.length !== 2) throw new Error('love.js has changed how it saves: look again at ' + was);
+    love = pieces.join(is);
+  }
+  fs.writeFileSync(path.join(out, 'love.js'), love);
 
   const KB = (n) => (n / 1024).toFixed(1).padStart(8);
   const total = [0, 0, 0];

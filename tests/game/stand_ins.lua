@@ -92,14 +92,20 @@ function stand_ins.audio()
   }), sources
 end
 
--- A disk in memory that can be made to fail.
+-- A disk in memory that can be made to fail: "full", "half" (it stops halfway and says nothing), "arrives" (it
+-- reports an error for what it has written). `refuses`: no room for new files with this in their name.
 function stand_ins.disk()
-  local disk = { files = {}, writes = 0, fails = nil }
+  local disk = { files = {}, writes = 0, fails = nil, refuses = nil }
   function disk.read(name) return disk.files[name] end
   function disk.write(name, text)
     if disk.fails == "full" then return nil, "no space left" end
+    if disk.refuses and name:find(disk.refuses, 1, true) then
+      disk.files[name] = ""
+      return nil, "no space left"
+    end
     disk.writes = disk.writes + 1
     disk.files[name] = disk.fails == "half" and text:sub(1, math.floor(#text / 2)) or text
+    if disk.fails == "arrives" then return nil, "error while closing" end
     return true
   end
   return disk

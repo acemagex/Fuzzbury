@@ -57,10 +57,13 @@ No word stands anywhere but in `content/words/`; a test looks for strays. The we
 
 Each deed is on the disk before the next picture.
 
-- **Two files in turn,** so the newest good copy is never written over, and a third from an earlier day. What was written is read back.
-- **A damaged copy** gives way to the one before, with a word to the player and a new hand. The broken text is kept in `home-broken.txt`.
-- **A newer game's save** is shown a notice, and nothing is written.
+- **Two files in turn,** so the newest good copy is never written over, and a third that is renewed once a day. What was written is read back.
+- **A damaged copy** gives way to the one before, with a word to the player and a new hand. If no copy is left, they are all kept in `home-broken.txt` before anything is written over them, and no later loss takes that place.
+- **A save that isn't ours to change** gets a notice, and nothing is written. That is a newer game's, or one that isn't damaged and still can't be read: a mistake of ours, which an update can put right. So that there is never such a one, a home is only written if `core.save.read` can read it.
+- **A failed write** is told to the player, and the next deed brings everything.
 - **Two windows with the same home:** the later one notices that the save has moved on, and opens it before it writes.
+
+A finished program (`.exe`) keeps its saves in another folder than a `.love` file: `%APPDATA%/fuzzbury` and `%APPDATA%/LOVE/fuzzbury`. So players only ever get one of the two.
 
 **For whoever builds accounts:**
 
@@ -73,7 +76,7 @@ Each deed is on the disk before the next picture.
 
 The middle 160x160 of the room can always be seen whole. Upright, the news is above and the buttons below; wide, they are at the sides. Everything is enlarged by the largest whole number that fits, and a notch only ever covers a bar. A card has the size of the middle, so it fits everywhere.
 
-A name is typed on keys of our own, since a phone's keyboard can't be opened from love.js. A real keyboard works too, and arrows, Enter and Escape are enough for everything.
+A name is typed on keys of our own, since a phone's keyboard can't be opened from love.js. A real keyboard works too, and arrows, Enter and Escape are enough for everything. A name is one word of at most 12 letters, 3 of them digits ([why](names-and-friends.md#which-names-pass)); the letters are A to Z, also with accents, and those on the language's own keys.
 
 ## Sound
 
@@ -85,7 +88,9 @@ Effects and music have a volume of their own. Music is off until the player turn
 
 `tools/game.js web` puts what the first picture needs into `first.love` (60 KB), and each other species into a part of its own (about 4 KB). The game prints `[want] species/cat`, the page fetches the part and lays it down, and `game/parts.lua` takes it in. Until then the pet's place is empty, and the game goes on. The page remembers what was wanted and fetches it at once at the next visit. All things and rooms are still in the first file; when they get many, `partOf` in `tools/game.js` has to split them as well.
 
-The page also keeps saves after each deed, asks the browser not to throw them away, wakes the sound at the first tap, is silent while hidden, and leaves the home to one tab at a time.
+The page also wakes the sound at the first tap and is silent while hidden.
+
+**Saves on the web:** love.js has the files in memory. The page has them copied into the browser's storage after each deed, and asks the browser not to throw them away. If the browser refuses, a message stays until a later try succeeds, every 5 seconds or with the next deed. The newest tab has the home. An older one rests: it says so, hears no keys and copies nothing, not even while it closes. What love.js did wrong by itself, and what our copy does instead, stands with `KEEPING` in `tools/game.js`.
 
 What the iPhone's Safari needs beyond that is taken over from the engine test: letters with four bytes a point, and the engine fetched by the page's own script ([web lessons](../lessons/web.md)). The game itself hasn't run in Apple's simulator yet.
 
@@ -105,6 +110,6 @@ On the slow line the engine's file alone takes 9.3 of the 11 seconds. Our own pa
 |---|---|
 | `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
 | `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file |
-| `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines and with a killed browser |
+| `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, a wrong clock and a full storage |
 
 The first can't tell whether a shader compiles or a picture looks right. After changing `paint.lua`, run one of the others and look at its pictures.

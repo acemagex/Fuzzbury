@@ -25,6 +25,24 @@ return function(t)
     if number(disk.read(SLOTS[1])) > number(disk.read(SLOTS[2])) then return SLOTS[1], SLOTS[2] end
     return SLOTS[2], SLOTS[1]
   end
+  -- A copy with other content, and with sums that are right, as another version of the game would write it.
+  local function first_line(count, when) return string.format("copy %d %d %d\n", count, when, (count * 31 + when) % 9973) end
+  local function rewrite(text, change, count)
+    local old, when, body = text:match("^copy (%d+) (%d+)[^\n]*\n(.*)sum [^\n]*\n$")
+    body = change(body)
+    local a, b = 1, 0
+    for i = 1, #body do
+      a = (a + body:byte(i)) % 65521
+      b = (b + a) % 65521
+    end
+    return first_line(count or tonumber(old), tonumber(when)) .. body .. string.format("sum %d %d\n", a, b)
+  end
+  local function files_of(disk)
+    local files = {}
+    for name, text in pairs(disk.files) do files[name] = text end
+    return files
+  end
+  local ALL = { SLOTS[1], SLOTS[2], "home-day.txt" }
   local function has_text(seen, text)
     for _, one in ipairs(seen.texts) do if one.text:find(text, 1, true) then return true end end
     return false
@@ -210,11 +228,8 @@ return function(t)
     local disk = t.stand_ins.disk()
     local clock = 40000000
     adopt({ disk = disk, clock = clock + 900 * DAY })
-    start({ disk = disk, clock = clock + 900 * DAY }) -- lays down the copy, from a day that is far away
-    local game = start({ disk = disk, clock = clock })
-    game.tap("pet")
-    local before = disk.files["home-day.txt"]
-    start({ disk = disk, clock = clock + HOUR })
+    local before = disk.files["home-day.txt"] -- from a day that is far away
+    start({ disk = disk, clock = clock }).tap("pet")
     yes(disk.files["home-day.txt"] ~= before, "it is renewed")
     before = disk.files["home-day.txt"]
     start({ disk = disk, clock = clock + 2 * HOUR }).tap("pet")
@@ -235,31 +250,139 @@ return function(t)
     yes(start({ disk = disk }).has_said("[home] fine"), "the next start is a usual one")
   end)
 
-  test("a save from a newer game is left alone", function()
+  -- A newer game's save, and one that this version can't make sense of though nothing in it is damaged:
+  -- a mistake of ours, which an update can put right.
+  local FOREIGN = {
+    newer = function(body) return (body:gsub("^fuzzbury %d+", "fuzzbury " .. core.save.version + 1)) end,
+    unknown = function(body) return body .. "toy all ball 1\n" end,
+  }
+  for what, change in pairs(FOREIGN) do
+    test("a save that is " .. what .. " to this version is left alone", function()
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      game.tap("pet")
+      start({ disk = disk, clock = game.clock })
+      for _, name in ipairs(ALL) do disk.files[name] = rewrite(disk.files[name], change) end
+      local before = files_of(disk)
+
+      local again = start({ disk = disk, clock = game.clock })
+      yes(again.has_said("[home] " .. what), "it says so: " .. again.has_said("[home]"))
+      same(again.app.screen.name, "notice", "the screen")
+      yes(has_text(again.draw(), "update"), "the player hears what to do")
+      again.pass(DAY, 10)
+      again.app.press(400, 300)
+      again.app.release(400, 300)
+      again.app.key("return")
+      again.app.back_in_front()
+      for name, text in pairs(disk.files) do same(text, before[name], name) end
+    end)
+
+    test("a game that is " .. what .. " takes over while this one runs", function()
+      local disk = t.stand_ins.disk()
+      local saving = require("game.saving")(core, disk, love.math.random)
+      local home = saving.open(40000000)
+      core.household.adopt(home, { species = "dog", coat = "honey", personality = "calm", name = "Bo" }, 40000000, love.math.random)
+      yes(saving.write(home, 40000000), "it saves")
+      disk.files[SLOTS[2]] = rewrite(disk.files[SLOTS[1]], change, 9)
+      local before = files_of(disk)
+      yes(not saving.write(home, 40000000), "it doesn't save any more")
+      local _, state = saving.open(40000000)
+      same(state, what, "how the save was opened")
+      same(saving.sendable(40000000), nil, "what may be sent then")
+      for name, text in pairs(disk.files) do same(text, before[name], name) end
+    end)
+  end
+
+  test("a home that the rules couldn't read again is not written", function()
     local disk = t.stand_ins.disk()
     local game = adopt({ disk = disk })
     game.tap("pet")
-    -- The same save, made by a game that is one version ahead, with a sum that is right.
-    local body = disk.files[SLOTS[1]]:gsub("^copy [^\n]*\n", ""):gsub("sum [^\n]*\n$", ""):gsub("^fuzzbury %d+", "fuzzbury " .. core.save.version + 1)
-    local a, b = 1, 0
-    for i = 1, #body do
-      a = (a + body:byte(i)) % 65521
-      b = (b + a) % 65521
-    end
-    disk.files[SLOTS[1]] = string.format("copy 99 40000000\n%ssum %d %d\n", body, a, b)
-    local before = {}
-    for name, text in pairs(disk.files) do before[name] = text end
+    local before = files_of(disk)
+    game.app.pet.named_by = "nobody22"
+    game.tap("feed")
+    game.tap("play")
+    yes(game.has_said("[save failed]") and game.app.news, "the player hears of it")
+    for name, text in pairs(before) do same(disk.files[name], text, name) end
+  end)
 
-    local again = start({ disk = disk, clock = game.clock })
-    yes(again.has_said("[home] newer"), "it says so")
-    same(again.app.screen.name, "notice", "the screen")
-    yes(has_text(again.draw(), "update"), "the player hears what to do")
-    again.pass(DAY, 10)
-    again.app.press(400, 300)
-    again.app.release(400, 300)
-    again.app.key("return")
-    again.app.back_in_front()
-    for name, text in pairs(disk.files) do same(text, before[name], name) end
+  test("a home that was lost stays in home-broken.txt, whatever breaks later", function()
+    local disk = t.stand_ins.disk()
+    local function break_all(name) for _, file in ipairs(ALL) do disk.files[file] = (disk.files[file] or "\npet x name Bo"):gsub("name %a+", "name " .. name, 1) end end
+    adopt({ disk = disk }).tap("pet")
+    break_all("First")
+    local game = start({ disk = disk })
+    game.tap("adopt")
+    for _ = 1, 3 do game.tap("pet") end
+    disk.files[newest(disk)] = ""
+    game = start({ disk = disk })
+    yes(game.has_said("[home] older"), "one copy was damaged")
+    yes(disk.files["home-broken.txt"]:find("name First", 1, true), "the home that was lost is still there")
+    break_all("Second")
+    start({ disk = disk }).tap("adopt")
+    local kept = ""
+    for name, text in pairs(disk.files) do if name:find("broken") then kept = kept .. text end end
+    yes(kept:find("name First", 1, true) and kept:find("name Second", 1, true), "both homes that were lost are there")
+  end)
+
+  test("everything is damaged and there is no room to keep it: nothing is written over", function()
+    local disk = t.stand_ins.disk()
+    adopt({ disk = disk }).tap("pet")
+    start({ disk = disk })
+    for _, name in ipairs(ALL) do disk.files[name] = disk.files[name]:gsub("name %a+", "name Damaged", 1) end
+    local before = files_of(disk)
+    disk.refuses = "broken" -- the others are there already and need no more room
+    local game = start({ disk = disk })
+    yes(game.has_said("[home] lost"), "it says so")
+    game.tap("adopt")
+    yes(game.has_said("[save failed]") and game.app.news, "the player hears that the new home isn't saved")
+    for _, name in ipairs(ALL) do same(disk.files[name], before[name], name) end
+    disk.refuses = nil
+    game.tap("pet")
+    yes(game.has_said("[save]"), "once there is room, it is saved")
+    yes(disk.files["home-broken.txt"]:find("name Damaged", 1, true), "and so is what was damaged")
+    same(core.household.changes(start({ disk = disk }).app.household), core.household.changes(game.app.household), "the deeds after a restart")
+  end)
+
+  test("a write that arrives although the disk reports an error costs nothing", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    game.pass(12 * HOUR)
+    local coins = core.household.coins(game.app.household)
+    disk.fails = "arrives"
+    game.tap("feed")
+    yes(game.has_said("[save failed]"), "it says so")
+    disk.fails = nil
+    local other = start({ disk = disk, clock = game.clock }) -- it opens what arrived
+    game.tap("play")
+    local now = core.household.coins(game.app.household)
+    yes(now > coins + 2, "both deeds count: " .. coins .. " coins became " .. now)
+    same(core.household.coins(start({ disk = disk, clock = game.clock }).app.household), now, "the coins after a restart")
+    other.app.back_in_front()
+    same(core.household.coins(other.app.household), now, "the coins in the other window")
+  end)
+
+  test("one wrong digit in the first line doesn't pass an older copy off as the newest", function()
+    for digit = 1, 9 do
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      for _ = 1, 3 do game.tap("pet") end
+      local _, older = newest(disk)
+      disk.files[older] = disk.files[older]:gsub("^copy %d", "copy " .. digit)
+      local again = start({ disk = disk, clock = game.clock })
+      same(core.household.changes(again.app.household), core.household.changes(game.app.household), "the deeds with a " .. digit)
+    end
+  end)
+
+  test("the copy from an earlier day is renewed also in a game that is never closed", function()
+    local disk = t.stand_ins.disk()
+    local game = adopt({ disk = disk })
+    local seen, times = nil, 0
+    for _ = 1, 40 do
+      game.pass(6 * HOUR)
+      game.tap("pet")
+      if disk.files["home-day.txt"] ~= seen then seen, times = disk.files["home-day.txt"], times + 1 end
+    end
+    yes(times >= 8 and times <= 11, "in ten days it was written " .. times .. " times")
   end)
 
   test("a disk that is full or stops halfway costs nothing but the last deed", function()
@@ -408,7 +531,7 @@ return function(t)
     same(app.screen.name, "name", "the screen")
     for _ = 1, 12 do app.key("backspace") end
     app.text("Zo")
-    -- The space bar presses the key that the arrows are on, and then types nothing by itself.
+    -- The space bar presses the key that the arrows are on, and types nothing by itself.
     go("key w")
     app.key("space")
     app.text(" ")
@@ -482,15 +605,28 @@ return function(t)
     for _ = 1, 12 do game.tap("delete") end
     game.tap("done")
     same(game.app.screen.name, "name", "the screen, since a pet needs a name")
-    game.app.text("  Bo  ")
+    yes(not game.spot("space"), "there is no key for a space")
+    -- One word, at most three digits: what doesn't fit is left out. The second space is one that doesn't break.
+    for _, one in ipairs({ { "  Mr. Bo-2!  ", "MrBo2" }, { "a\194\160b\226\128\131c\t\n", "Abc" }, { "r2d2c3p0", "R2d2c3p" }, { "0123456", "012" },
+      { "zoë ŝ×÷\240\159\144\182", "Zoëŝ" }, { "abcdefghijklmnopqrstuvwxyz", "Abcdefghijkl" } }) do
+      for _ = 1, 12 do game.app.key("backspace") end
+      game.app.text(one[1])
+      game.app.key("space")
+      game.tap("done")
+      same(game.app.pet.name, one[2], "the name after typing '" .. one[1] .. "'")
+      game.tap("settings")
+      game.tap("rename")
+    end
+    for _ = 1, 12 do game.app.key("backspace") end
+    game.app.text("Bo")
     game.tap("done")
-    same(game.app.pet.name, "Bo", "the name")
     same(start({ clock = game.clock }).app.pet.name, "Bo", "the name after a restart")
     game.tap("settings")
     game.tap("rename")
     game.tap("another")
     game.tap("done")
     yes(game.app.pet.name ~= "", "a name the game suggested")
+    for _, name in ipairs(game.app.names) do yes(name:find("^%u%l+$") and #name <= 12, "the game may suggest " .. name) end
   end)
 
   -- ---- Sound ----

@@ -1,29 +1,43 @@
 -- A card to type a name on. Its keys are our own, so it works alike where there is no keyboard: on a phone's
 -- web page, on a Raspberry Pi with nothing but a touch screen, with a mouse alone. A real keyboard works too.
 
-local LONGEST = 12 -- letters
+-- A name is one word with at most three digits (knowledge/technical/names-and-friends.md).
+local LONGEST, MOST_DIGITS = 12, 3
 local LETTER = "[%z\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
 
 return function(app, name, done)
   local screen = {}
   local letters, asked = {}, app.names
-  for letter in string.gmatch(name or "", LETTER) do letters[#letters + 1] = letter end
 
-  local rows = {}
+  local rows, on_keys = {}, {}
   for _, row in ipairs(app.words.list("letters")) do
     local keys = {}
-    for letter in string.gmatch(row, LETTER) do keys[#keys + 1] = letter end
+    for letter in string.gmatch(row, LETTER) do
+      keys[#keys + 1] = letter
+      on_keys[letter] = true
+    end
     rows[#rows + 1] = keys
+  end
+
+  -- The letters of this language, and those from A to Z, also with accents. No spaces and no signs.
+  local function fits(letter)
+    if string.find(letter, "^%d$") then
+      local _, digits = string.gsub(table.concat(letters), "%d", "")
+      return digits < MOST_DIGITS
+    end
+    return on_keys[letter] or string.find(letter, "^[A-Za-z]$")
+      or string.find(letter, "^[\195-\200][\128-\191]$") and letter ~= "×" and letter ~= "÷"
   end
 
   local function text()
     local all = table.concat(letters)
-    all = string.gsub(string.gsub(all, "^ +", ""), " +$", "")
     return string.upper(string.sub(all, 1, 1)) .. string.sub(all, 2)
   end
   local function type_in(letter)
-    if #letters < LONGEST then letters[#letters + 1] = letter end
+    if #letters < LONGEST and fits(letter) then letters[#letters + 1] = letter end
   end
+  local function type_all(all) for letter in string.gmatch(all, LETTER) do type_in(letter) end end
+  type_all(name or "")
   local function delete() letters[#letters] = nil end
   local function finish()
     local result = text()
@@ -33,7 +47,7 @@ return function(app, name, done)
   end
   local function another()
     letters = {}
-    for letter in string.gmatch(asked[1 + math.floor(app.world.random() * #asked)], LETTER) do letters[#letters + 1] = letter end
+    type_all(asked[1 + math.floor(app.world.random() * #asked)])
   end
 
   function screen.spots()
@@ -49,29 +63,18 @@ return function(app, name, done)
       end
     end
     local low = 42 + #rows * 20
-    add("space", 24, low, 70, 19, function() type_in(" ") end, "")
-    add("delete", 96, low, 40, 19, delete, "<")
+    add("delete", 114, low, 40, 19, delete, "<")
     add("another", 6, low + 26, 72, 24, another, app.words("adopt_other"))
     add("done", 82, low + 26, 72, 24, finish, app.words("name_done"))
     return spots
   end
 
-  function screen.text(typed)
-    for letter in string.gmatch(typed, LETTER) do
-      -- With the arrows on a key, the space bar presses that key instead (game/touch.lua).
-      if string.byte(letter) >= 32 and not (letter == " " and app.touch.focus) then type_in(letter) end
-    end
-  end
+  screen.text = type_all
 
   -- Real keys type; only the arrows move between the keys on the card.
   function screen.key(key)
     if key == "backspace" then delete() return true end
-    if key == "return" or key == "kpenter" then
-      if app.touch.focus then return false end
-      finish()
-      return true
-    end
-    return key == "space" and not app.touch.focus
+    if (key == "return" or key == "kpenter") and not app.touch.focus then finish() return true end
   end
 
   function screen.draw(paint)
