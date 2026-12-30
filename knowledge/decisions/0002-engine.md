@@ -6,7 +6,6 @@ status: draft
 updated: 2026-12-30
 covers:
   - tests/engine/
-  - .github/workflows/iphone.yml
 ---
 
 # 0002 Engine
@@ -99,11 +98,11 @@ How the app is made, and what Google Play still wants: [Platforms](../technical/
 **What this can't show**
 
 - A real iPhone ([issue 21](https://github.com/acemagex/Fuzzbury/issues/21)): its speed and heat, whether it ends the page when memory runs short, the mute switch, and whether the letters vanish there too without our help.
-- Saves that last. Safari [deletes what a page has stored](https://webkit.org/tracking-prevention/) after seven days of using Safari without touching that page, and in the simulator it said no when asked to keep it for good. Pages on the Home Screen are spared. So a guest's home needs an account, or the Home Screen, to be safe on an iPhone.
+- Saves that last. Safari [deletes what a page has stored](https://webkit.org/tracking-prevention/) after seven days of using Safari without touching that page, and in the simulator it said no when asked to keep it for good. Pages on the Home Screen are spared, and got a yes. So a guest's home needs an account, or the Home Screen, to be safe on an iPhone.
 - A real Android phone: its graphics, its heat, its real speed, its sound in the ear. Edge slows down only a part of the work, and the emulator is no phone either.
 - Long or looping music, which love.js's readme calls "dodgy" in the build without threads. Only a short chirp was tried.
 - love.js was last changed in May 2024. If a browser breaks it, repairing it is up to us.
 
-**To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window. On Android the real game has taken this test's place ([Platforms](../technical/platforms.md#android)). For the iPhone: `gh workflow run iphone.yml -f phones=both`; the run's files hold the results and the pictures for five days. It costs about 90 of GitHub's free minutes.
+**To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window. On Android and the iPhone the real game has taken this test's place ([Android](../technical/platforms.md#android), [iPhone](../technical/web-page.md#the-iphone)).
 
 **An app for the iPhone** wasn't built. From [LÖVE's own pages](https://github.com/love2d/love) it needs a Mac with Xcode (GitHub's would do), LÖVE's source with its ready-made libraries for Apple, and our game packed into the app. Bringing it to players needs [Apple's paid membership](https://developer.apple.com/support/compare-memberships/); without one, an app runs only on own devices, for seven days at a time.

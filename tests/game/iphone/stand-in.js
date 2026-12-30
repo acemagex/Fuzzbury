@@ -11,15 +11,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const BAR = { up: 59, left: 20, right: 20 }; // the page starts below a bar, as in Safari
 
 module.exports = async (folder) => {
-  const profile = path.join(folder, 'edge');
-  let child, over, ws, id = 0, turned = 'up', said = [];
+  // Two browsers that know nothing of each other: one is Safari, the other the page on the home screen.
+  const profiles = { false: path.join(folder, 'edge'), true: path.join(folder, 'edge-app') };
+  let child, over, ws, id = 0, turned = 'up', said = [], address, runs;
   const waiting = {};
   const send = (method, params = {}) => new Promise((r) => { waiting[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
+  const bar = () => (phone.alone ? 0 : BAR[turned]);
   const size = () => (turned === 'up' ? { w: 390, h: 844 } : { w: 844, h: 390 });
-  const shape = () => send('Emulation.setDeviceMetricsOverride', { width: size().w, height: size().h - BAR[turned], deviceScaleFactor: 3, mobile: true });
-  const finger = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - BAR[turned] }] });
+  const shape = () => send('Emulation.setDeviceMetricsOverride', { width: size().w, height: size().h - bar(), deviceScaleFactor: 3, mobile: true });
+  const finger = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - bar() }] });
 
   async function launch() {
+    runs = phone.alone;
+    const profile = profiles[runs];
     fs.rmSync(path.join(profile, 'DevToolsActivePort'), { force: true });
     const own = path.join(profile, 'temp');
     fs.mkdirSync(own, { recursive: true });
@@ -45,14 +49,26 @@ module.exports = async (folder) => {
     for (const domain of ['Runtime', 'Page', 'Log']) await send(domain + '.enable');
     await shape();
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(navigator, 'standalone', { value: ${runs} })` });
   }
   const tap = async (x, y) => { await finger('touchStart', x, y); await wait(60); await finger('touchEnd'); };
 
-  return {
+  const kill = async () => { child.kill(); await over; ws.close(); child = null; return 1; };
+  const open = async (url) => {
+    if (child && runs !== phone.alone) await kill();
+    if (!child) await launch();
+    said = [];
+    await send('Page.navigate', { url });
+  };
+
+  const phone = {
     name: 'stand-in (Edge)',
+    alone: false,
     start: launch,
     load: () => 'no load measured',
-    open: async (url) => { if (!child) await launch(); said = []; await send('Page.navigate', { url }); },
+    open: (url) => { address = url; return open(url); },
+    install: async () => {},
+    open_icon: () => { phone.alone = true; return open(address); },
     front: async () => size(),
     tap,
     twice: async (x, y) => { await tap(x, y); await wait(80); await tap(x, y); },
@@ -65,12 +81,13 @@ module.exports = async (folder) => {
     home: async () => {},
     tree: async () => 'nothing to tell',
     picture: async (file) => fs.writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')),
-    kill: async () => { child.kill(); await over; ws.close(); child = null; return 1; },
+    kill,
     listen: async () => { said = []; return async () => said; },
     stop: async () => {
       if (child) { child.kill(); await over; }
       await wait(1000);
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+      for (const profile of Object.values(profiles)) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
     },
   };
+  return phone;
 };

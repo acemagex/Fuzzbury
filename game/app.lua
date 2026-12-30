@@ -93,6 +93,7 @@ return function(world)
     if name == "language" then app.speak(value) end
     app.volumes()
     app.fresh = true
+    world.say("[settings] %s", name) -- the web page keeps them as well
   end
 
   -- The radio in the room. Music plays only once somebody has asked for it.

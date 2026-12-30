@@ -2,7 +2,7 @@
 //
 //   node tools/icon.js     icon.ico, icon.icns and a few PNGs into build/icon/, to look at
 //
-// For builds: png(size), ico() and icns() give the bytes.
+// For builds: png(size), ico(), icns() and iphone() give the bytes.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -99,12 +99,22 @@ function icns() {
   return Buffer.concat([head, ...parts]);
 }
 
-module.exports = { png, ico, icns };
+// For the home screen of an iPhone, which cuts the corners itself and shows what is see-through as black: Android's
+// drawing, whose ground goes on around the pet, with less of its edge. It wants 180 pixels, 3 for each of these.
+function iphone() {
+  const { w, h, px } = art.picture('pictures/icon-android.txt', { tick: 0, length: 1, still: true }), side = 60;
+  const left = (w - side) / 2, top = (h - side) / 2, middle = { w: side, h: side, px: [] };
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) middle.px.push(px[(top + y) * w + left + x]);
+  if (!middle.px.every(Boolean)) throw new Error('art/pictures/icon-android.txt has to fill its square');
+  return art.png(middle, 3);
+}
+
+module.exports = { png, ico, icns, iphone };
 
 if (require.main === module) {
   const out = path.join(art.root, 'build', 'icon');
   fs.mkdirSync(out, { recursive: true });
-  const files = { 'icon.ico': ico(), 'icon.icns': icns(), ...Object.fromEntries([16, 24, 32, 48, 64, 256].map((n) => [`${n}.png`, png(n)])) };
+  const files = { 'icon.ico': ico(), 'icon.icns': icns(), 'iphone.png': iphone(), ...Object.fromEntries([16, 24, 32, 48, 64, 256].map((n) => [`${n}.png`, png(n)])) };
   for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(out, name), bytes);
   console.log(Object.entries(files).map(([name, bytes]) => `${path.join('build', 'icon', name)}  ${(bytes.length / 1024).toFixed(1)} KB`).join('\n'));
 }

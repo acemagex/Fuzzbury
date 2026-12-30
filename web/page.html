@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7e3c2">
 <title>Fuzzbury</title>
+<!-- Put on a phone's home screen, it runs as an app of its own, without the browser's bars. -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="data:,">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f7e3c2; overscroll-behavior: none; }
@@ -31,7 +35,7 @@
   try { language = localStorage.getItem('language') || navigator.language.slice(0, 2); } catch (e) { /* English, then */ }
   const word = (key) => (WORDS[language] || {})[key] || WORDS.en[key];
   const show = (key) => { note.textContent = word(key); note.hidden = false; };
-  const fail = (why) => { console.error('the game stopped:', why); show('web_failed'); };
+  const fail = (why) => { if (leaving) return; console.error('the game stopped:', why); show('web_failed'); };
 
   // Once a newer tab has the home, this one hears no keys; its note covers it from fingers and the mouse.
   // This comes first, so that it is asked before anything else on the page.
@@ -79,9 +83,10 @@
 
   // ---- Saving ----
   // love.js keeps files in memory and copies them into the browser's storage only when it hears that the
-  // page is closing, which phones often don't say. So the page asks for it after every save. What our copy
-  // of love.js does differently from the original, and why: tools/game.js.
-  let opened = false, busy = false, again = false, retry = 0, asked = false;
+  // page is closing, which phones often don't say. So the page asks for it each time the game has written
+  // something, and not when it closes or is hidden: then there is nothing left to copy. What our copy of love.js
+  // does differently from the original, and why: tools/game.js.
+  let opened = false, busy = false, again = false, retry = 0, asked = false, leaving = false, stop = null;
   const keep = () => {
     if (busy) { again = true; return; }
     if (!mayKeep()) return;
@@ -94,6 +99,7 @@
       over = true;
       clearTimeout(late);
       busy = false;
+      if (problem === 'a newer tab has saved') { rest(); return; }
       trouble.hidden = !problem;
       if (problem) {
         console.error('not saved:', problem);
@@ -102,6 +108,7 @@
       } else if (again) keep();
     };
     const late = setTimeout(answer, 10000, 'the browser gives no answer');
+    stop = () => { over = true; clearTimeout(late); busy = false; };
     Module.keepFiles(answer);
   };
   const saved = () => {
@@ -111,11 +118,39 @@
     asked = true;
   };
 
+  // ---- Leaving, and coming back ----
+  // A browser may keep a page in its memory, fast asleep, and show it again when the player goes back to it. If it
+  // fell asleep with the storage in its hands, nobody else gets in: in the iPhone's Safari the game never
+  // started again. So a page that may be kept lets go of the storage, and begins nothing new until it is back. One
+  // that goes for good can lock nobody out, and what it has begun may still end well.
+  const inside = new Set(); // what goes on in the storage
+  if (window.IDBDatabase) {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (...a) {
+      const one = transaction.apply(this, a);
+      inside.add(one);
+      for (const end of ['complete', 'abort']) one.addEventListener(end, () => inside.delete(one));
+      return one;
+    };
+  }
+  addEventListener('pagehide', (e) => {
+    if (!e.persisted) return;
+    leaving = true;
+    if (busy) stop();
+    for (const one of inside) try { one.abort(); } catch (e) { /* all is handed over, and the browser finishes it */ }
+  });
+  addEventListener('pageshow', (e) => {
+    leaving = false;
+    if (!e.persisted) return;
+    if (opened) keep(); else location.reload(); // it left before its files were there
+  });
+
   // ---- One tab at a time ----
   // Two tabs with the same home would write over each other's saves. The newest tab has it; an older one
   // rests: it says so, stands still and copies nothing any more, not even while it closes. The browser tells
   // it at once. It also looks for itself before it copies, since a phone may put a tab to sleep and wake it
-  // up without the news. A tab that can't leave its mark says so on a channel.
+  // up without the news. A tab that can't leave its mark says so on a channel. And if neither got here, the storage
+  // tells: a page copies nothing over what it hasn't written or read itself (tools/game.js).
   const me = String(crypto.getRandomValues(new Uint32Array(1))[0]);
   let old = null; // the mark that was there before this tab: no newer one, even if ours can't be written
   const rest = () => {
@@ -133,7 +168,7 @@
       if (newest && newest !== me && newest !== old) rest();
     } catch (e) { /* no marks in this browser: then the channel has to do */ }
   };
-  const mayKeep = () => { look(); return opened && !resting; };
+  const mayKeep = () => { look(); return opened && !resting && !leaving; };
   const channel = (() => { try { return new BroadcastChannel('fuzzbury'); } catch (e) { return null; } })();
   if (channel) channel.onmessage = rest;
   try {
@@ -146,11 +181,11 @@
   let audible = [];
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      keep();
       audible = sounds.filter((s) => s.state === 'running');
       audible.forEach((s) => s.suspend());
     } else {
       look();
+      keep();
       if (!resting) audible.forEach((s) => s.resume());
     }
   });
@@ -184,6 +219,15 @@
   // Trying things out is for our own PC: ?later=12 starts with the clock 12 hours ahead (game/main.lua).
   const later = location.hostname === 'localhost' && new URLSearchParams(location.search).get('later');
 
+  // The engine measures its picture when the window gets another size. A page on an iPhone's home screen gets its last
+  // size only after that, and its picture was squeezed. So it measures again when the picture doesn't fit its place.
+  if (window.ResizeObserver) new ResizeObserver(([{ target, contentRect }]) => {
+    const off = (pixels, size) => Math.abs(pixels - size * devicePixelRatio) >= 2;
+    if (off(target.width, contentRect.width) || off(target.height, contentRect.height)) dispatchEvent(new Event('resize'));
+  }).observe(document.getElementById('canvas'));
+  // Nothing here is longer than the window. Still such a page, turned upright again, was scrolled by a status bar's height.
+  addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
+
   const Module = {
     canvas: document.getElementById('canvas'),
     arguments: ['./first.love', '--chance', String(crypto.getRandomValues(new Uint32Array(1))[0]), ...(later ? ['--later', later] : [])],
@@ -197,6 +241,7 @@
       console.log(line);
       const [, what, more] = /^\[([a-z ]+)\] ?(.*)$/.exec(line) || [];
       if (what === 'home') opened = true; // its files are there, so there is something to copy
+      if (what === 'home' || what === 'settings') keep();
       if (what === 'ready') {
         if (resting) Module.pauseMainLoop();
         else note.hidden = true;
@@ -209,7 +254,6 @@
       }
     },
     printErr: (line) => console.error(line),
-    mayKeep,
     onAbort: fail,
     preRun: [() => {
       Module.addRunDependency('game');

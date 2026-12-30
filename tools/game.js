@@ -120,18 +120,38 @@ function pageWords() {
 // just like the page's own files. Several ways lead from there to an empty storage. So our copy of it
 const KEEPING = [
   // copies whenever the page asks (Module.keepFiles), and on a new connection after a failure: phones cut old ones;
-  // while closing it asks the page first, which says no in an older tab, or before its files have arrived
+  // and nothing while the page closes: an older page has nothing to add, and a page that falls asleep over it keeps
+  // the storage locked for all others
   ['window.addEventListener("beforeunload",function(event){FS.syncfs(false,',
     'Module["keepFiles"]=function(done){FS.syncfs(false,function(problem){if(problem)IDBFS.dbs={};done(problem)})};'
-    + 'window.addEventListener("beforeunload",function(event){if(!Module["mayKeep"]())return;FS.syncfs(false,'],
+    + 'void("beforeunload",function(event){FS.syncfs(false,'],
+  // lets the browser finish by itself what was handed over, also when the page falls asleep right after it
+  ['IDBFS.removeRemoteEntry(store,path,done)}})}};var FS=',
+    'IDBFS.removeRemoteEntry(store,path,done)}});if(dst.type==="remote"&&transaction.commit)transaction.commit()}};var FS='],
+  // hears it when the page has cut off its reading
+  ['transaction.onerror=function(e){callback(this.error);', 'transaction.onerror=function(e){callback(this.error||"cut off");'],
+  // copies nothing once something lies in the storage that this page has neither read nor handed over itself. The
+  // times are noted when a file is really read or handed over: while the storage lets the page wait, both this page
+  // and an older one can write again
+  ['IDBFS.getRemoteSet(mount,function(err,remote){if(err)return callback(err);',
+    'IDBFS.getRemoteSet(mount,function(err,remote){if(err)return callback(err);'
+    + 'var known=IDBFS.known=IDBFS.known||{},there=remote.entries,p;'
+    + 'if(!populate)for(p in there)if(!known[p+" "+ +there[p].timestamp])return callback("a newer tab has saved");'
+    + 'for(p in there)known[p+" "+ +there[p].timestamp]=true;'],
+  ['storeLocalEntry:function(path,entry,callback){try{', 'storeLocalEntry:function(path,entry,callback){try{IDBFS.known[path+" "+ +entry.timestamp]=true;'],
   // copies every file whose time differs, not only a later one: a clock that was once ahead stopped all later saves
   ['if(!e2||e["timestamp"]>e2["timestamp"])', 'if(!e2||+e["timestamp"]!==+e2["timestamp"])'],
   // never deletes anything in the storage: the game never deletes a file
   ['if(!e2){remove.push(key);total++}', 'if(!e2&&dst.type==="local"){remove.push(key);total++}'],
   // hears it when the browser refuses a file, or takes everything back because there is no room
-  ['var req=store.put(entry,path);', 'try{var req=store.put(entry,path)}catch(e){return callback(e)}'],
+  ['var req=store.put(entry,path);',
+    'try{IDBFS.known[path+" "+ +entry.timestamp]=true;var req=store.put(entry,path)}catch(e){return callback(e)}'],
   ['transaction.oncomplete=function(e){if(!errored){callback(null)}};create',
     'transaction.onabort=function(e){done(this.error||"the browser took it back")};transaction.oncomplete=function(e){if(!errored){callback(null)}};create'],
+  // doesn't end the game while the page closes: browsers keep a page in memory and show it again when the player
+  // goes back to it, and then only a still picture was left
+  ['function _emscripten_set_beforeunload_callback_on_thread(userData,callbackfunc,targetThread){',
+    'function _emscripten_set_beforeunload_callback_on_thread(userData,callbackfunc,targetThread){return-1;'],
   // tells the page when the saves can't be read at the start, instead of waiting for ever
   ['FS.syncfs(true,function(err){if(err){Module["printErr"](err)}', 'FS.syncfs(true,function(err){if(err){Module["onAbort"](err)}'],
 ];
@@ -154,6 +174,8 @@ function web(which, art) {
   if (page.length !== 2) throw new Error('web/page.html has no single place for its words');
   fs.writeFileSync(path.join(out, 'index.html'), page.join(JSON.stringify(pageWords())));
   for (const f of ['love.wasm', 'love.worker.js']) if (fs.existsSync(path.join(engine, f))) fs.copyFileSync(path.join(engine, f), path.join(out, f));
+
+  fs.writeFileSync(path.join(out, 'icon.png'), require('./icon.js').iphone());
 
   let love = fs.readFileSync(path.join(engine, 'love.js'), 'utf8');
   for (const [was, is] of KEEPING) {
