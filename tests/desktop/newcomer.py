@@ -201,6 +201,14 @@ def tap(x, y):
     time.sleep(0.8)
 
 
+def look_into_the_menu(name):
+    for where, _, names in os.walk(HOME + "/.cache/menus"):
+        for n in names:
+            lines = open(f"{where}/{n}").read().split("\n")
+            say("menu", name, n, [x for x in lines if x[:2] == "D/"][-12:], [x for x in lines if "uzzbury" in x or x.startswith("+")])
+    say(os.path.exists("/usr/local/share/applications") and os.listdir("/usr/local/share/applications"), ask("sh", "-c", "grep -l Game /usr/share/applications/*.desktop; tr '\\0' '\\n' < /proc/$(pidof wf-panel-pi)/environ | grep XDG"))
+
+
 def deeds():
     """How many deeds the newest good copy on the disk holds."""
     best = 0
@@ -223,7 +231,7 @@ def close_the_game():
 def paste(name, answers, env):
     """Pastes the line into a terminal. `answers` maps the end of a question to what is typed."""
     say("paste, answers:", answers)
-    left, said = dict(answers), b""
+    left, said = {SUDO_ASKS: "secret", **answers}, b""
     pid, terminal = pty.fork()
     if pid == 0:
         os.setgroups(GROUPS)
@@ -255,6 +263,7 @@ def paste(name, answers, env):
     text = said.decode(errors="replace").replace("\r\n", "\n")
     open(f"{OUT}/{name}.txt", "w").write(text)
     print("\n".join("    | " + row for row in text.split("\n")))
+    left.pop(SUDO_ASKS, None)  # it remembers the password for some minutes
     assert code == 0, f"the line ended with {code}"
     assert not left, f"never asked: {list(left)}"
     return text
@@ -278,10 +287,11 @@ def main():
     print(open("/usr/bin/labwc-pi").read() if os.path.exists("/usr/bin/labwc-pi") else os.listdir("/usr/share/wayland-sessions"))
     switch_on()
     picture("1-before")
+    look_into_the_menu("before")
 
     with part("the line, for the first time"):
-        text = paste("line-1-first", {SUDO_ASKS: "secret", AUTOSTART: "y"}, desktop)
-        assert "Done!" in text
+        text = paste("line-1-first", {AUTOSTART: "y"}, desktop)
+        assert "Done!" in text and SUDO_ASKS in text
         wait("the game opens by itself", window)
         time.sleep(3)
         say("window", window(), "engine", ask("love", "--version"))
@@ -298,9 +308,16 @@ def main():
 
     with part("the menu, right after installing"):
         close_the_game()
+        look_into_the_menu("after installing")
         remote.click(25, 18)  # the raspberry
         time.sleep(2)
         picture("4-menu")
+        remote.key(0xff1b)
+        time.sleep(15)
+        look_into_the_menu("later")
+        remote.click(25, 18)
+        time.sleep(2)
+        picture("4-menu-later")
         remote.key(*"fuzz")
         time.sleep(1.5)
         picture("5-menu-search")
@@ -319,6 +336,12 @@ def main():
 
     with part("the icon on the desktop"):
         close_the_game()
+        time.sleep(1)
+        look_into_the_menu("after the plug")
+        remote.click(25, 18)
+        time.sleep(2)
+        picture("7-menu")
+        remote.key(0xff1b)
         time.sleep(1)
         picture("7-desktop")
         spot = our_icon()
@@ -349,7 +372,7 @@ def main():
     with part("the line again: remove"):
         ask("wlr-randr", "--output", re.search(r"^(\S+)", ask("wlr-randr"), re.M).group(1), "--custom-mode", "1280x720")
         had = deeds()
-        paste("line-2-remove", {AGAIN: "remove", SUDO_ASKS: "secret"}, desktop)
+        paste("line-2-remove", {AGAIN: "remove"}, desktop)
         left = traces()
         say("left:", left)
         assert all(t.startswith(PETS) for t in left), "something stayed behind"
@@ -358,7 +381,7 @@ def main():
         picture("10-removed")
 
     with part("the line from another computer, without a screen"):
-        text = paste("line-3-from-afar", {SUDO_ASKS: "secret", AUTOSTART: "n"}, BASE)
+        text = paste("line-3-from-afar", {AUTOSTART: "n"}, BASE)
         assert "own screen" in text and not window()
         assert not os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
         start(["/usr/local/bin/fuzzbury"], "back.txt", desktop)
@@ -369,9 +392,9 @@ def main():
         picture("11-back")
 
     with part("the line once more: a newer version, and autostart after all"):
-        paste("line-4-newer", {AGAIN: "", SUDO_ASKS: "secret", AUTOSTART: "y"}, desktop)
+        paste("line-4-newer", {AGAIN: "", AUTOSTART: "y"}, desktop)
         assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
-        paste("line-5-keep", {AGAIN: "", SUDO_ASKS: "secret", KEEP: ""}, desktop)
+        paste("line-5-keep", {AGAIN: "", KEEP: ""}, desktop)
         assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop"), "Enter alone must not change it"
     say("all well" if not problems else f"PROBLEMS with: {problems}")
 
