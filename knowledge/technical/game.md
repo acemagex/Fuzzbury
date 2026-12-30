@@ -94,7 +94,7 @@ The page also wakes the sound at the first tap and is silent while hidden.
 
 What the iPhone's Safari needs beyond that is taken over from the engine test: letters with four bytes a point, and the engine fetched by the page's own script ([web lessons](../lessons/web.md)). The game itself hasn't run in Apple's simulator yet.
 
-**Start times,** from opening to the first picture, in a hidden Edge 159 shaped like a phone, 2026-12-30. The PC's processor was about a third busy with other work. Measured again with the repairs for the iPhone, while it was more than half busy, the slow two took 3.4 and 11.2 s:
+**Start times,** from opening to the first picture, in a hidden Edge 159 shaped like a phone, 2026-12-30. The PC was busy with other work; when that took more than half of its processor, the slow two needed 3.4 and 11.2 s:
 
 | Line and processor | First visit | The other species | Later visits |
 |---|---|---|---|

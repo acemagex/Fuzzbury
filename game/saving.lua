@@ -19,7 +19,7 @@ return function(core, disk, random)
   local saving = {}
   local number, slot = 0, 1 -- of the newest copy, and where the next one goes
   local newest, body_of_it -- its whole text, and the home in it
-  local tried -- the text of a write that failed; it may have arrived all the same
+  local tried = {} -- the texts of the writes that failed since then; one may have arrived all the same
   local day -- when the copy in home-day.txt was made
   local locked -- "newer" or "unknown": a save lies here that isn't ours to change, so write nothing
   local lost -- broken copies that may be all that is left of a home: { text, name }
@@ -59,7 +59,7 @@ return function(core, disk, random)
     for _, name in ipairs(SLOTS) do
       local copy = look(name)
       if copy and (foreign(copy, number) or copy.home and copy.sure and copy.number >= number
-        and copy.text ~= newest and copy.text ~= tried) then return true end
+        and copy.text ~= newest and not tried[copy.text]) then return true end
     end
     return false
   end
@@ -113,11 +113,11 @@ return function(core, disk, random)
     local text = first_line(number + 1, when) .. body
     local fine, why = put(SLOTS[slot], text)
     if not fine then -- the copy before is still good, and stays; the next try goes to the same place
-      tried = text
+      tried[text] = true
       return nil, why
     end
     number, slot = number + 1, 3 - slot
-    newest, body_of_it, tried = text, body, nil
+    newest, body_of_it, tried = text, body, {}
     renew_day(text, when) -- here too: a Raspberry Pi may run for months
     return true
   end
@@ -130,7 +130,7 @@ return function(core, disk, random)
   --   "newer", "unknown"   the save isn't ours to change: no home, and nothing gets written
   -- The third value is for a log.
   function saving.open(now)
-    number, slot, newest, body_of_it, tried, locked, lost = 0, 1, nil, nil, nil, nil, nil
+    number, slot, newest, body_of_it, tried, locked, lost = 0, 1, nil, nil, {}, nil, nil
     local found, best, from = {}, nil, nil
     local broken, details = {}, {}
     for _, name in ipairs({ SLOTS[1], SLOTS[2], DAY }) do

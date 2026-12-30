@@ -359,6 +359,16 @@ return function(t)
     same(core.household.coins(start({ disk = disk, clock = game.clock }).app.household), now, "the coins after a restart")
     other.app.back_in_front()
     same(core.household.coins(other.app.household), now, "the coins in the other window")
+
+    -- One write arrives with an error, and the next ones don't arrive at all.
+    local deeds = core.household.changes(game.app.household)
+    for _, how in ipairs({ "arrives", "full", "full" }) do
+      disk.fails = how
+      game.tap("pet")
+    end
+    disk.fails = nil
+    game.tap("pet")
+    same(core.household.changes(start({ disk = disk, clock = game.clock }).app.household), deeds + 4, "the deeds after several errors")
   end)
 
   test("one wrong digit in the first line doesn't pass an older copy off as the newest", function()
