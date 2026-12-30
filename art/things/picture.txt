@@ -1,4 +1,5 @@
 size 24x22
+place wall
 part frame
   box cocoa 1,1 22,20 r=1
   on box cream+ 4,4 16,14

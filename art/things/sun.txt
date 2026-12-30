@@ -1,0 +1,5 @@
+# Sunlight on the floor, through the two halves of the window.
+size 76x58
+place flat
+lit poly 0,0 16,0 50,58 30,58
+lit poly 21,0 37,0 76,58 56,58

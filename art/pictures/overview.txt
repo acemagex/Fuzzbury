@@ -5,9 +5,6 @@ part ground outline=no shade=no
   box cream+ -2,-2 190,580
 part coats outline=no shade=no
   box lilac+ 2,454 176,57 r=5
-  oval lilac 28,506 20,3
-  oval lilac 82,506 18,3
-  oval lilac 142,506 27,3
 text "fuzzbury" 90,5 ink- scale=2 centre
 text "art style, first draft" 90,25 ink centre
 view pictures/home 0,38 30,42 180x204

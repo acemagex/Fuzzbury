@@ -32,10 +32,16 @@ function plain.share(whole, percent)
 end
 
 -- A whole number from low to high. `random` is handed in and gives 0 up to, but not, 1.
+-- It is cut into whole steps first: a pocket board would round the product of a broken number,
+-- and the same chance would sometimes give the next number there.
+local STEPS = 32768
+
 function plain.between(random, low, high)
-  local number = low + math.floor(random() * (high - low + 1))
-  if number > high then return high end
-  return number
+  local step = math.min(math.floor(random() * STEPS), STEPS - 1)
+  local span = high - low + 1
+  local rest = span % STEPS -- in two parts, since step * span can be too large
+  local part = step * rest
+  return low + step * math.floor((span - rest) / STEPS) + math.floor((part - part % STEPS) / STEPS)
 end
 
 -- A random label. The letters that look like digits are left out.
