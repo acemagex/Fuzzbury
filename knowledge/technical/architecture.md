@@ -13,17 +13,18 @@ covers:
 
 # Architecture
 
-The [engine](../decisions/0002-engine.md) is a proposal until the author settles it. Of the folders below, `core/`, `content/`, `game/`, `art/`, `web/` and a first `pocket/` exist.
+The [engine](../decisions/0002-engine.md) is a proposal until the author settles it. Of the folders below, `core/`, `content/`, `game/`, `love2d/`, `art/`, `web/` and a first `pocket/` exist.
 
 ## The one rule
 
-**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, on a [pocket board](pocket-boards.md) and on Roblox. The same is being done for the screens and the content: [One game, every platform](one-game.md).
+**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, on a [pocket board](pocket-boards.md) and on Roblox. The screens and the content know no platform either: [One game, every platform](one-game.md).
 
 | Folder | What it holds |
 |---|---|
 | `core/` | the rules, in the plain Lua that 5.1, 5.5, LuaJIT and Roblox's Luau all understand |
 | `content/` | species, sounds and every word, later decor, outfits and minigames, as tables of data |
-| `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE: [the game program](game.md) |
+| `game/` | screens, how everything looks, touch and saving, for every platform: [the game program](game.md) |
+| `love2d/` | the thin part below it that draws, plays and stores with LÖVE |
 | `pocket/` | [the small player](pocket-boards.md#the-player) for pocket boards, in C |
 | `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md), which `node tools/art.js pack` turns into what LÖVE and the boards load |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |

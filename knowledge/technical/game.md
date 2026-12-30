@@ -7,6 +7,7 @@ updated: 2026-12-30
 covers:
   - game/
   - content/
+  - love2d/
   - tests/game/
   - tools/game.js
   - tools/test-game.js
@@ -18,7 +19,7 @@ One home, one pet, and all rules of `core/`. The pictures, icons, sounds, the tu
 
 ```
 node tools/art.js pack       the drawings, once and after each change to art/
-node tools/game.js run       start it in a window; add --later 12 to be 12 hours ahead, more in game/main.lua
+node tools/game.js run       start it in a window; add --later 12 to be 12 hours ahead, more in love2d/main.lua
 node tools/game.js web       the web page, into build/web/
 node tools/desktop.js        what a player on a PC, a Raspberry Pi or a Mac gets: desktop.md
 ```
@@ -27,7 +28,7 @@ It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberr
 
 ## How it is built
 
-**`game/main.lua` is the only file that hands out real things:** the clock, the disk, chance, the speakers. `game/app.lua` gets them handed in and never calls LÖVE, so a test hands in its own and runs everything without a window.
+**All that the game may ask of the outside stands in `game/platform.lua`:** files, clock, chance, disk, sound, drawing. `love2d/` makes it out of LÖVE ([One game](one-game.md)). A test hands in its own and runs everything without a window.
 
 | File | What it does |
 |---|---|
@@ -37,9 +38,9 @@ It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberr
 | `screens/` | each gives its spots to touch and draws itself: adopt, home, name, settings, notice |
 | `touch.lua` | finger, mouse and keys, which all end at a spot |
 | `actor.lua` | what the pet can be seen doing; `core/` says when, `content/moments.lua` how |
-| `pack.lua`, `paint.lua` | the packed drawings, and drawing them |
-| `synth.lua`, `sound.lua` | sounds and the tune, made from lines of data |
-| `words.lua`, `parts.lua` | the language; the parts of the web page that come later |
+| `pack.lua`, `look.lua` | the packed drawings; how a room, a button or a card looks |
+| `words.lua` | the language |
+| in `love2d/` | `main`, `platform`, `draw`, `sound`; `synth` makes the sounds, `parts` gets what the web page has left out |
 
 It draws ten pictures a second, and as many as the screen can show only while something glides or a finger is down. That saves a phone's battery.
 
@@ -101,7 +102,7 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 
 | Command | What it does |
 |---|---|
-| `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
+| `node tools/test-game.js` | plays without a window or a sound, in about 4 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
 | `node tools/test-luas.js` | plays one fixed day in every Lua: [One game](one-game.md#how-we-know-that-it-holds) |
 | `node tests/game/pictures.js` | the same day in pictures, and what differs from an earlier version |
 | `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file; with `-Program <Fuzzbury.exe>` the finished one |
@@ -112,4 +113,4 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 
 **A test from outside finds the buttons by itself:** the game prints `[spots] home feed=75,1129 ...`, in the screen's own pixels, whenever a screen opens or changes its size.
 
-The first two can't tell whether a picture looks right. After changing `paint.lua`, run `pictures.js` before and after.
+The first two can't tell whether a picture looks right. After changing how it draws, run `pictures.js` before and after.

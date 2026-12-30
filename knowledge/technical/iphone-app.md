@@ -23,7 +23,7 @@ A Mac's minute counts as ten of GitHub's free ones, so a Mac does only what no o
 | Step | Where | When |
 |---|---|---|
 | `tools/iphone/engine.sh` compiles [LÖVE 11.5](https://github.com/love2d/love) with its [libraries for Apple](https://github.com/love2d/love-apple-dependencies), both fetched by the number of a commit | Mac, 41 s | when a line in it changes. GitHub keeps the result until nobody has used it for a week |
-| `program.sh` links it with `main.m` and packs the pictures | Mac, seconds | when one of them changes; GitHub keeps the program for 90 days |
+| `program.sh` links it with `main.m` and packs the pictures | Mac, seconds | when one of them changes, even in a comment; GitHub keeps the program for 90 days. So put right with the next real change to `main.m`: the disk it speaks of is in `love2d/platform.lua` now |
 | `build.js app` puts in the game, `Info.plist`, `PrivacyInfo.xcprivacy` and the licences | Linux | each time |
 | `tests/game/iphone/app.js` plays it | Mac | each time |
 
@@ -35,7 +35,7 @@ A Mac's minute counts as ten of GitHub's free ones, so a Mac does only what no o
 
 ## What the game does for the iPhone
 
-- **It fills the screen,** and nothing to touch lies under the notch or the bar at the bottom. LÖVE 11.5 gives that area in points there instead of pixels, so `game/main.lua` converts it.
+- **It fills the screen,** and nothing to touch lies under the notch or the bar at the bottom. LÖVE 11.5 gives that area in points there instead of pixels, so `love2d/main.lua` converts it.
 - **It doesn't hide the bar at the bottom,** as LÖVE would: then players would have to swipe twice to leave.
 - **It falls silent when the player leaves.** LÖVE 11.5 doesn't say so on an iPhone; the game notices that LÖVE has stopped drawing.
 - **`hand.txt` and `cloud.txt` lie in a folder of their own,** `device/`. `main.m` makes and marks it before the game starts, and no backup takes it along ([Backups](platforms.md#backups)). If it couldn't, as on a full phone, the game makes the folder when it saves; the mark then comes with the next start.

@@ -27,7 +27,7 @@ function empty(folder) {
 // The way Xcode keeps an app's pictures.
 function catalogue() {
   const info = { author: 'xcode', version: 1 };
-  const [red, green, blue] = art.rgb[art.color(art.families.indexOf('cream'), art.BASE)].map((n) => (n / 255).toFixed(4)); // the game's own ground, see paint.begin
+  const [red, green, blue] = art.rgb[art.color(art.families.indexOf('cream'), art.BASE)].map((n) => (n / 255).toFixed(4)); // the game's own ground, see look.begin in game/look.lua
   return {
     'Contents.json': JSON.stringify({ info }),
     'AppIcon.appiconset/Contents.json': JSON.stringify({ images: [{ filename: 'icon.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }], info }),

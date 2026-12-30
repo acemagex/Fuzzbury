@@ -8,6 +8,8 @@ covers:
   - core/
   - content/
   - game/
+  - love2d/
+  - tools/check-platforms.js
 ---
 
 # One game, every platform
@@ -32,37 +34,31 @@ Measured on 2026-12-30.
 |---|---|---|---|---|
 | `core/` | 930 | used | used | tested |
 | `content/` | 269 | used | **not used** | tested |
-| `game/` without LÖVE | 1,408 | used | **not used** | tested |
-| `game/` with LÖVE | 744 | used | 652 lines of C instead | nothing yet |
+| `game/` | 1,654 | used | **not used** | tested |
+| each platform's own part | | 634, `love2d/` | 652 lines of C, for the pet alone | nothing yet |
 
-The six platforms with LÖVE already run the very same program, and Steam will. What is missing for the rest:
+The six platforms with LÖVE run the very same program, and Steam will. What is missing for the rest:
 
 - **The boards have a copy of their own** of how a pet moves and in what order a room is drawn (`pocket/main/main.c`). They leave out which movement it is, the droppings, the signs, the sounds and the buttons. A new movement in `content/` doesn't show up there.
-- **What speaks with LÖVE still lies in `game/`:** `main`, `conf`, `paint`, `parts`, `sound` and `synth`. It moves to `love2d/`.
-- **The list below isn't written in code.** What the screens ask of `paint.lua` is known only from its 15 functions, and most of those are the game's own work, such as a button's look.
 - **The layout doesn't fit a board.** It needs 232 of our pixels in height and the 1.8 has 224 at double size. So everything would be drawn at single size there, with buttons 3 mm wide.
-- **Species and languages are found by listing a folder,** which neither a board nor Roblox can do.
-- **Letters that we haven't drawn** come from LÖVE's own font, which the others don't have.
+- **Letters that we haven't drawn** come from LÖVE's own font, which the others don't have. The width of a text comes from the platform for the same reason.
+- **Signs** are made into pictures by the platform, and **sounds** by LÖVE. For the others both have to be files.
 
 ## What a platform provides
 
-Nothing else. The names may change while it is built; then this list changes with them.
+**The list is `game/platform.lua`,** with a line on each function: getting a file, time, chance and a log, three for the disk, two for sound, eight for drawing, and `can`, a yes or no for what isn't possible everywhere. The game reaches nothing else. A part that lacks one of them, or gives a time that isn't whole, is refused at the start.
 
-| | |
-|---|---|
-| Drawing | begin a picture, with its corner and its scale; a frame of the packed art in a coat; a filled area; a line of text; a window that cuts off what is outside. Whole art pixels, colours by their name in the palette |
-| Sound | play one by its name, at a pitch; start and stop the music; two volumes |
-| Storage | read and write a file by name, and whether it is safe yet |
-| Time and chance | seconds since 2026, and whether the clock is set; a random number from 0 up to, but not, 1, in steps that 24 bits can hold |
-| Input | press, move, release; keys and typed text where there are any; the player leaves and comes back |
-| The screen | its size, the part without notches, and whether it is round |
-| What it **can** do | a list of yes and no: typing a name, friends, buying the supporter switch, links, closing the game, and so on |
+**A new platform** makes such a table and hands it over: `local app = require("game.app")(platform)`. Then it tells the game what happens, as listed in `game/app.lua` under "What the platform tells the game": the screen's size, that time has passed, fingers, keys, that the player is back. LÖVE's part is `love2d/platform.lua`.
 
-What isn't on it, and why:
+- **A file may come later.** `load` gives nil while it is on its way, and the game goes on without it. With `soon` the game says what the player may want to see next. The web page fetches it then, and a board does nothing: there a species is only loaded when it is shown.
+- **Species and languages** stand in `content/list.lua`, which `tools/game.js` makes from the names of the files. No platform has to look into a folder.
+- **Where nobody can type** (`can.type`), a name can only be chosen from ours.
 
-- **How wide a text is.** Our own letters have fixed widths, so the game adds them up itself, and a line breaks at the same word everywhere.
+What isn't on it or leaves it, and why:
+
+- **How wide a text is,** once all letters are ours. They have fixed widths, so the game adds them up itself, and a line breaks at the same word everywhere.
 - **Letters that we haven't drawn.** One with an accent is shown without it, any other as a small box. That is only how it looks: a name that somebody typed never changes in the save. A language is offered once all its letters are drawn.
-- **Signs,** such as the heart. `tools/art.js` puts them into the pack, as drawings like all others.
+- **Signs,** such as the heart, once `tools/art.js` puts them into the pack, as drawings like all others.
 - **How a sound is made.** LÖVE makes all of them at its start from `content/sounds.lua`. For the others the same lines become files when the game is put together: the tune alone would be megabytes as a table on a board.
 
 ## Rules for everything new
@@ -77,6 +73,7 @@ What isn't on it, and why:
 ## How we know that it holds
 
 - `game/` and `content/` run in the same cage as `core/` (`tests/core/cage.lua`): whoever reaches for LÖVE, a file or the time gets an error.
+- **No line of them names a platform** (`tools/check-platforms.js`), not even one that no test reaches. Comments may.
 - **One day, played on every Lua,** for each pull request (`tests/game/day.lua`): adopt, care, play, leave, come back, damaged saves, on six kinds of screen. Every picture, sound and save becomes part of a line for its scene, and one line that differs turns the check red. `node tools/test-luas.js "phone, adopted"` shows all that is in one.
 - **The same day in pictures,** by hand before and after a change to how the game draws: `node tests/game/pictures.js` takes 288 on Windows or on the web page, and finds each pixel that differs from an earlier version.
 
