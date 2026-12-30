@@ -49,15 +49,15 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 
 ## Android
 
-`gh workflow run android.yml -f folder=tests/engine` makes an app for testing out of a LÖVE folder, and tries it in Android's emulator if the folder brings an `android/try.js`. Everything happens on GitHub's machine; the app is in the run's artifact.
+`gh workflow run android.yml -f folder=tests/engine` makes an app for testing out of a folder that holds a whole LÖVE program, and tries it in Android's emulator if the folder brings an `android/try.js`. Everything happens on GitHub's machine; the app is in the run's artifact.
 
 - **What it takes:** LÖVE's [ready-made app for packing a game into](https://github.com/love2d/love-android/releases/tag/11.5a) (11.5a), [Apktool](https://github.com/iBotPeaches/Apktool) 3.0.3 to open and close it, Java 17, and Android's build tools 36.0.0. Nothing gets compiled. `tools/android/build.js` puts in the program, our `AndroidManifest.xml` and a signature.
 - **Size:** 7.7 MB to download, nearly all of it the engine. The game's own files come on top.
-- **Reach:** LÖVE says Android 4.1 and later, on ARM processors, which is every phone. Tried on Android 11 and 16.
-- **Permissions:** none. LÖVE's own manifest asks for the network, Bluetooth and vibration. The account will need the network, and a buzz needs vibration; Android grants both without asking the player.
+- **Reach:** LÖVE says Android 4.1 and later, on ARM processors, which nearly every phone has. Tried on Android 11 and 16.
+- **Permissions:** none. LÖVE's own manifest asks for the network, Bluetooth, vibration and the microphone. The account will need the network, and a buzz needs vibration; Android grants both without asking the player.
 - **A new test app doesn't install over an older one,** because each gets a key of its own that is thrown away. Remove the old one first; its save goes with it.
 
-**What the game has to know**
+**What the game has to know** (what `fullscreen` and a locked turning do is read in LÖVE's code, not tried)
 
 - Without `t.window.fullscreen = true`, Android keeps its bars on the screen, and a black strip beside the camera. With it, `love.window.getSafeArea` says what the camera covers.
 - It turns even on a phone whose turning is locked. LÖVE repaired that [after 11.5a](https://github.com/love2d/love-android/commit/3d1503f9173364d3a1e7baa9a77fa06c66454fbe).

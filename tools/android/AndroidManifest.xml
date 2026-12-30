@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What our app tells Android about itself. tools/android/build.js fills in what stands between @@ and
-     puts it in the place of LÖVE's own, which asks for the network, Bluetooth and vibration.
+     puts it in the place of LÖVE's own, which asks for the network, Bluetooth, vibration and the microphone.
      No <uses-permission> here means: the app may do nothing that Android guards. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="@@app@@"

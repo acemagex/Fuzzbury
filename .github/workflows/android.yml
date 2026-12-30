@@ -1,7 +1,8 @@
 name: android
 
 # Turns a folder with a LÖVE program into an Android app for testing, and tries it in Android's emulator
-# if the folder brings an android/try.js. Started by hand, because it takes minutes from the checks:
+# if the folder brings an android/try.js. That takes 6 to 9 of the minutes that the checks for merging
+# need too, so it is started by hand:
 #
 #   gh workflow run android.yml -f folder=tests/engine
 #
@@ -60,15 +61,27 @@ jobs:
           "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null > sdk.log || { tail -20 sdk.log; exit 1; }
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
+          # A quarter of a real phone's pixels, because the processor has to draw them.
+          device="$ANDROID_AVD_HOME/phone.avd/config.ini"
+          sed -i -E '/^hw\.lcd\.(width|height|density)/d' "$device"
+          printf 'hw.lcd.width=540\nhw.lcd.height=1200\nhw.lcd.density=210\n' >> "$device"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb="$ANDROID_HOME/platform-tools/adb"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
             -gpu swiftshader -memory 3072 > emulator.log 2>&1 &
           emulator=$!
-          until [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do
+          until [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do
             kill -0 $emulator 2> /dev/null && [ $SECONDS -lt 420 ] || { cat emulator.log; exit 1; }
             sleep 2
           done
-          echo "ready after $SECONDS seconds"
+          echo "started after $SECONDS seconds"
+          # After its first start Android is busy with itself. An app that comes too early makes its watchdog
+          # end the whole system, so wait until the processor has a third of its time free.
+          for _ in $(seq 25); do
+            idle=$("$adb" shell vmstat 3 2 | tail -1 | awk '{ print $15 }')
+            [ "${idle:-0}" -lt 33 ] || break
+          done
+          echo "calm after $SECONDS seconds, $idle % free"
 
       - name: Try the app
         if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''

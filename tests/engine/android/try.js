@@ -97,10 +97,9 @@ function main() {
     android: property('ro.build.version.release'),
     api: +property('ro.build.version.sdk'),
     processors: property('ro.product.cpu.abilist'),
+    screen: shell('wm size').replace(/^.*: /, ''),
   };
   console.log(result.device);
-  shell('wm size 540x1200'); // a quarter of the pixels, because the processor draws them
-  shell('wm density 210');
   shell('settings put global hide_error_dialogs 1'); // a slow machine's own complaints would cover the pictures
   shell('settings put system accelerometer_rotation 1');
   listen();
