@@ -45,6 +45,11 @@ doesn't name them:
 On Windows, msvcp120.dll and msvcr120.dll come along. They are Microsoft's, which lets programs built with
 its Visual C++ 2013 pass them on.
 
+In the Android app are also Oboe, https://github.com/google/oboe, Copyright The Android Open Source Project,
+and LLVM's C++ library, https://libcxx.llvm.org/. Both have the Apache License 2.0, which stands at the end of
+the list below; LLVM adds that a program built with it need not carry these words. LÖVE's Android part,
+https://github.com/love2d/love-android, has LÖVE's own licence.
+
 The list below names two licences without their words. Here they are; for each library, the copyright
 holders are those named with it.
 

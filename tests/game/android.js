@@ -1,14 +1,17 @@
 // Plays the game as an Android app in the emulator, with taps from outside.
 //
-//   node tests/game/android.js      after tools/android/build.js, with one emulator running
+//   node tests/game/android.js [store]      after tools/android/build.js, with one emulator running
+//
+// It installs app.apk, or with "store" the files that Google's store would send to this emulator.
 //
 // adopt     the first start: a name typed on our own keys, an adoption, food and play, each with its sound
-// turn      all the way around; what the camera covers stays free, and taps still land
+// turn      all the way around; what the camera covers stays free, and taps still land; locked, it stays upright
 // back      the back button closes a card, then leaves the game without ending it; the radio falls silent
 // again     Android ends the app; the next start finds the pet
 // cloud     Android's backup, the app removed and installed again: the pet is back, the device's label is a new one
 // transfer  the same with the rules for copying from phone to phone (Android 12 and later)
 // google    the same once more with Google's own copying, in its test mode; only told, since it may be missing
+// update    this app over older.apk, an earlier test app: the pet is there, and it is still the same device
 //
 // A part that fails doesn't stop the others, so that one run tells everything. The game says where its buttons
 // are ("[spots]", see game/app.lua). Pictures, what was packed, the device's log and result.json go into
@@ -20,8 +23,10 @@ const { execFileSync, spawn } = require('child_process');
 
 const out = path.join(__dirname, '..', '..', 'build', 'android');
 const app = JSON.parse(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
-const START = `${app.app}/org.love2d.android.GameActivity`;
+const FILES = process.argv[2] === 'store' ? fs.readdirSync(path.join(out, 'store')).map((f) => path.join(out, 'store', f)) : [path.join(out, 'app.apk')];
+const OLDER = path.join(out, 'older.apk');
 const SAVES = `/data/data/${app.app}/files/save/${app.folder}`;
+const OWN = ['hand.txt', 'cloud.txt']; // belong to this device alone, so they are never in a backup
 const NAME = 'Mops';
 // Seconds. The emulator translates the app's ARM code, draws without a graphics chip, and is busy with
 // itself for a while after its first start.
@@ -44,6 +49,7 @@ const sleep = (seconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4))
 const result = { app, device: {}, parts: {}, problems: [] };
 const LOG = path.join(out, 'device.log');
 let su = 'su 0 '; // only the test looks into the app's folder: an app itself can't do that
+let START; // the app's window, as Android calls it
 let listener;
 
 function must(right, what) {
@@ -134,6 +140,12 @@ function waitForFront() {
     }
     sleep(1);
   }
+}
+
+function install(files, ...how) {
+  adb(files.length > 1 ? 'install-multiple' : 'install', ...how, ...files);
+  START = shell(`cmd package resolve-activity --brief ${app.app}`).split('\n').pop().trim();
+  must(START.startsWith(app.app + '/'), 'Android finds nothing to start in the app: ' + START);
 }
 
 // Starts the app anew, and gives how it found its home.
@@ -230,7 +242,7 @@ function packed(name) {
 // Removes the app with all it has, installs it again, and waits until Android has put the backup back.
 function anew(token) {
   adb('uninstall', app.app);
-  adb('install', path.join(out, 'app.apk'));
+  install(FILES);
   for (let i = 0; i < 20 && !files().length; i++) sleep(1);
   sleep(3); // until the last file is there
   if (files().length) return 'by itself, right after installing';
@@ -243,7 +255,7 @@ function anew(token) {
 // After a restore: the same pet, nothing of the old label, and the next deed counts under a new one.
 function returned(before, name) {
   const [came, old] = [files(), before.hand];
-  must(!came.includes('hand.txt'), 'the label came along');
+  must(!came.some((f) => OWN.includes(f)), 'something of the old device came along: ' + came);
   const state = start();
   must(state === 'fine', `the restored home is "${state}"`);
   sleep(2);
@@ -265,8 +277,8 @@ function roundTrip(name, parameters) {
   shell(`settings put secure backup_local_transport_parameters '${parameters}'`);
   pack();
   const inside = packed('backup-' + name);
-  const right = files().filter((f) => !['hand.txt', 'cloud.txt'].includes(f)).map((f) => `apps/${app.app}/f/save/${app.folder}/${f}`);
-  must(files().includes('hand.txt') && JSON.stringify(inside) === JSON.stringify(right), `packed was: ${inside.join(', ')}\nand not: ${right.join(', ')}`);
+  const right = files().filter((f) => !OWN.includes(f)).map((f) => `apps/${app.app}/f/save/${app.folder}/${f}`);
+  must(OWN.every((f) => files().includes(f)) && JSON.stringify(inside) === JSON.stringify(right), `packed was: ${inside.join(', ')}\nand not: ${right.join(', ')}`);
   return { packed: inside, back: anew(1), ...returned(before, '7-back-' + name) };
 }
 
@@ -291,7 +303,7 @@ function googlesCopying() {
 // ---- The parts ----
 
 function adopt() {
-  adb('install', path.join(out, 'app.apk'));
+  install(FILES);
   const permissions = shell(`dumpsys package ${app.app}`).match(/android\.permission\.\w+/g) || [];
   must(permissions.length === 0, 'Android gave the app a permission: ' + permissions);
   // Android's sound service hears of a new app a few seconds late. An app that starts before that is refused
@@ -342,7 +354,20 @@ function turn() {
   must(end.h > end.w && end.top === upright.top, 'it did not come back upright: ' + JSON.stringify(end));
   must(side.left === upright.top || side.right === upright.top, 'the camera is not left free: ' + JSON.stringify(seen));
   must(side.left === other.right && side.right === other.left, 'the camera changed sides, and the game did not notice: ' + JSON.stringify(seen));
-  return { seen };
+
+  // The phone's own lock: laid on its side, the game stays as it is, and turns once the lock is off.
+  shell('settings put system accelerometer_rotation 0');
+  adb('emu', 'rotate');
+  sleep(5);
+  const locked = view();
+  shell('settings put system accelerometer_rotation 1');
+  sleep(5);
+  const free = view();
+  for (let i = 0; i < 3; i++) adb('emu', 'rotate');
+  sleep(5);
+  must(locked.h > locked.w, 'it turned although the phone is locked');
+  must(free.w > free.h, 'it did not turn when the lock went off, so nothing was tried');
+  return { seen, locked: `${locked.w}x${locked.h}` };
 }
 
 // While the game is away, the phone gets another look: dark mode, larger letters, another colour. Android then
@@ -410,6 +435,30 @@ function endAndStart() {
   return { state, pet: after.name, deeds, labels: Object.keys(after.deeds).length };
 }
 
+// An earlier test app, signed with the same key, has a pet; then this one comes as an update.
+function update() {
+  adb('uninstall', app.app);
+  shell('bmgr enable false'); // else Android puts the last backup back
+  install([OLDER]);
+  const was = START;
+  sleep(10);
+  must(start() === 'new', 'the older app found a home already');
+  waitFor(/\[save\] 1/, tap('adopt'));
+  care('feed');
+  const before = { ...saved(), hand: read('hand.txt') };
+  install(FILES, '-r'); // for that Android ends the app
+  sleep(10);
+  const state = start();
+  sleep(2);
+  picture('9-updated');
+  must(state === 'fine', `after the update the home is "${state}"`);
+  care('play');
+  const after = { ...saved(), hand: read('hand.txt') };
+  must(after.pet === before.pet && after.name === before.name, `another pet: ${JSON.stringify(after)}`);
+  must(after.hand === before.hand && after.deeds[after.hand] === 3, `it counts as another device: ${JSON.stringify(after)}`);
+  return { was, is: START, state, pet: after.name, deeds: after.deeds[after.hand] };
+}
+
 // Android's own page about the app shows the icon as this Android cuts it, and the name. Only to look at.
 function icon() {
   shell(`am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${app.app}`);
@@ -425,6 +474,7 @@ function main() {
     android: property('ro.build.version.release'),
     api: +property('ro.build.version.sdk'),
     processors: property('ro.product.cpu.abilist'),
+    page: +shell('getconf PAGE_SIZE 2> /dev/null || echo 0'),
     screen: shell('wm size').replace(/^.*: /, ''),
   };
   console.log(result.device);
@@ -449,6 +499,7 @@ function main() {
     part('google', googlesCopying);
   }
   part('icon', icon);
+  if (fs.existsSync(OLDER)) part('update', update);
 }
 
 try { main(); } catch (e) { result.problems.push(e.stack); }

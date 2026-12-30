@@ -25,6 +25,11 @@ const NDK = '29.0.14206865'; // Android's compilers. From 28 on they lay librari
 const OLDEST = 21; // Android 5, the oldest that these compilers still build for
 const PROCESSORS = ['arm64-v8a', 'armeabi-v7a'];
 const PAGE = 16 * 1024;
+// What today's compilers refuse in the old sources, and what else has to be repaired in them.
+const REPAIRS = [
+  // Android has withdrawn the one, because it can miss a wake-up. SDL 2.32 uses the other.
+  { file: 'jni/SDL2/src/sensor/android/SDL_androidsensor.c', from: 'ALooper_pollAll(0,', to: 'ALooper_pollOnce(0,' },
+];
 
 const root = path.join(__dirname, '..', '..');
 const out = path.join(root, 'build', 'android-engine');
@@ -59,6 +64,11 @@ function main() {
   const named = run('git', ['-C', work, 'rev-parse', 'HEAD:love/src/jni/love']).trim();
   if (named !== LOVE.commit) throw new Error(`love-android names another LÖVE: ${named}`);
   source(LOVE, path.join(code, 'jni', 'love'));
+  for (const { file, from, to } of REPAIRS) {
+    const parts = fs.readFileSync(path.join(code, file), 'utf8').split(from);
+    if (parts.length !== 2) throw new Error(`${file} has ${parts.length - 1} times: ${from}`);
+    fs.writeFileSync(path.join(code, file), parts.join(to));
+  }
 
   if (!fs.existsSync(ndk)) run(path.join(sdk, 'cmdline-tools', 'latest', 'bin', 'sdkmanager'), ['--install', 'ndk;' + NDK]);
   const libs = path.join(work, 'libs');
@@ -71,7 +81,9 @@ function main() {
     'NDK_DEBUG=0',
     'APP_ABI=' + PROCESSORS.join(' '),
     'APP_PLATFORM=android-' + OLDEST,
-    // LÖVE's own options (love/src/jni/Application.mk), and the page size also for 32 bits.
+    // LÖVE's own options (love/src/jni/Application.mk). Added: a word that libmodplug uses and C++ has dropped
+    // since is no error, and the page size holds for 32 bits too.
+    'APP_CPPFLAGS=-frtti -Wno-register',
     `APP_LDFLAGS=-llog -landroid -lz -fuse-ld=lld -Wl,-z,max-page-size=${PAGE}`,
   ], { stdio: 'inherit' });
 
