@@ -8,6 +8,8 @@ covers:
   - tests/engine/web/
   - tests/game/web.js
   - tests/game/iphone/
+  - tests/hidden.js
+  - tests/hidden.ps1
   - web/
   - .github/workflows/iphone.yml
 ---
@@ -26,6 +28,7 @@ covers:
 - To try such a moment, don't aim for the right millisecond: let a transaction ask one question after the other, so that it never ends by itself (`HOLD` in `tests/game/web.js`). (2026-12-30)
 - LÖVE measures its picture only when the window says `resize`. On the iPhone's home screen the last size came after that, and the picture was squeezed. Compare the canvas' pixels with its place on the page. (2026-12-30)
 - A page may play sound once a touch has ended. love.js listens to its start, once, so the first tap stays silent unless the page wakes the sound on `touchend` as well. (2026-12-29)
+- An Edge started with `--headless=new` leaves something behind on Windows 11: Explorer keeps a small empty window in Alt+Tab for each of its tabs, even after it was asked to close. 1,060 of them stood there after a day of tests, until Explorer started anew. So a test that starts Edge first calls `tests/hidden.js`, which starts the whole test on a desktop of its own and ends all that is left of it. (2026-12-30)
 - Edge never answers a picture or a touch sent to a tab that lies behind another one, and a test then hangs without an error. Send `Page.bringToFront` first, and give every command a deadline, as in `tests/game/web.js`. (2026-12-30)
 - To hear whether music stutters, compare its silences with those the piece has itself: a rest of 145 ms looked just like a dropout. (2026-12-30)
 - Tap more than once in a test. The first tap can work and still have broken the game. (2026-12-29)

@@ -11,6 +11,7 @@
 // Pictures land beside the build, in build/web-<which>-pictures/. A real phone can still differ:
 // the slowing-down is Edge's own, on a desktop's processor and graphics.
 'use strict';
+require('../../hidden.js')();
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
