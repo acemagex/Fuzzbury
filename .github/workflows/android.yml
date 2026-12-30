@@ -72,7 +72,7 @@ jobs:
 
       - name: Try the app
         if: hashFiles(format('{0}/android/try.js', env.FOLDER)) != ''
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: node "$FOLDER/android/try.js"
 
       - uses: actions/upload-artifact@v7

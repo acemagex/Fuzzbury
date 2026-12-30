@@ -13,13 +13,16 @@ const { execFileSync, spawn } = require('child_process');
 const out = path.join(__dirname, '..', '..', '..', 'build', 'android');
 const app = JSON.parse(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
 const START = `${app.app}/org.love2d.android.GameActivity`;
-const PATIENCE = 40; // seconds; the emulator translates the app's ARM code and draws without a graphics chip
+// Seconds. The emulator translates the app's ARM code, draws without a graphics chip, and is busy with
+// itself for a while after its first start.
+const PATIENCE = 60; // until the program says something
+const LIMIT = 120; // for one command; installing takes the longest
 
 // Every command has its time limit, and a slow one is named: a swamped emulator otherwise just stands there.
 function adbBytes(...args) {
   const began = Date.now();
   try {
-    return execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: PATIENCE * 1000 });
+    return execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: LIMIT * 1000 });
   } finally {
     const took = (Date.now() - began) / 1000;
     if (took > 5) console.log(`  (${took.toFixed(0)} s: adb ${args.join(' ').slice(0, 80)})`);
