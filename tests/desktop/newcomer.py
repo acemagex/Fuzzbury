@@ -201,21 +201,6 @@ def tap(x, y):
     time.sleep(0.8)
 
 
-def look_into_the_menu(name):
-    known = []
-    for where, _, names in os.walk(HOME + "/.cache/menus"):
-        known += [[x for x in open(f"{where}/{n}").read().split("\n") if "uzzbury" in x or "love" in x] for n in names]
-    dirs = ["/usr/share/applications", "/usr/local/share/applications", "/usr/local/share", HOME + "/.local/share/applications", HOME + "/Desktop"]
-    inodes = {os.stat(d).st_ino: d for d in dirs if os.path.exists(d)}
-    for pid in [*processes("menu-cached"), *processes("pcmanfm")]:
-        watched = []
-        for fd in os.listdir(f"/proc/{pid}/fdinfo"):
-            for ino in re.findall(r"^inotify wd:\w+ ino:(\w+)", open(f"/proc/{pid}/fdinfo/{fd}").read(), re.M):
-                watched.append(inodes.get(int(ino, 16), ino))
-        say(name, open(f"/proc/{pid}/comm").read().strip(), "watches", watched)
-    say(name, "the menu knows", known)
-
-
 def deeds():
     """How many deeds the newest good copy on the disk holds."""
     best = 0
@@ -294,7 +279,6 @@ def main():
     print(open("/usr/bin/labwc-pi").read() if os.path.exists("/usr/bin/labwc-pi") else os.listdir("/usr/share/wayland-sessions"))
     switch_on()
     picture("1-before")
-    look_into_the_menu("before")
 
     with part("the line, for the first time"):
         text = paste("line-1-first", {AUTOSTART: "y"}, desktop)
@@ -315,19 +299,9 @@ def main():
 
     with part("the menu, right after installing"):
         close_the_game()
-        look_into_the_menu("after installing")
         remote.click(25, 18)  # the raspberry
         time.sleep(2)
         picture("4-menu")
-        remote.key(0xff1b)
-        for way in (["true"], ["touch", "/usr/share/applications"], ["touch", "/usr/share/applications/new.desktop"],
-                    ["rm", "/usr/share/applications/new.desktop"], ["pkill", "-u", "friend", "menu-cached"]):
-            subprocess.run(way)
-            time.sleep(8)
-            look_into_the_menu("after " + " ".join(way))
-        remote.click(25, 18)
-        time.sleep(2)
-        picture("4-menu-later")
         remote.key(*"fuzz")
         time.sleep(1.5)
         picture("5-menu-search")
@@ -346,12 +320,6 @@ def main():
 
     with part("the icon on the desktop"):
         close_the_game()
-        time.sleep(1)
-        look_into_the_menu("after the plug")
-        remote.click(25, 18)
-        time.sleep(2)
-        picture("7-menu")
-        remote.key(0xff1b)
         time.sleep(1)
         picture("7-desktop")
         spot = our_icon()
