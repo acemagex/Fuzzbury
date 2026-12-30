@@ -7,7 +7,7 @@ updated: 2026-12-30
 covers:
   - core/
   - tests/core/
-  - tools/test-core.js
+  - tools/test-luas.js
   - tools/get-luas.sh
 ---
 

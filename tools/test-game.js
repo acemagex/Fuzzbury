@@ -3,7 +3,7 @@
 //
 //   node tools/test-game.js [--art <folder>]
 //
-// It needs LÖVE 11.5 (see tools/test-core.js for where it lies) and packs the drawings first.
+// It needs LÖVE 11.5 (see tools/test-luas.js for where it lies) and packs the drawings first.
 'use strict';
 const fs = require('fs');
 const path = require('path');
