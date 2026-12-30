@@ -87,7 +87,7 @@ A species takes about 7 KB at every age and with all its coats, a room with its 
 ## For the player
 
 - **Installing from our web page:** plug it in, choose the model from a picture, press a button. [ESP Web Tools](https://esphome.github.io/esp-web-tools/) does this in Firefox, Chrome, Edge and Chrome on Android, not on an iPhone, and can set up the Wi-Fi too. It sees the chip but not the model, so the page has to ask.
-- **Joining the account:** the board shows a short code, which the player confirms in the game on another device. Nobody types a name or a home key on a tiny screen.
+- **Joining the account:** the board shows a short code, which the player confirms in the game on another device ([Accounts](accounts.md)). Nobody types a name or a home key on a tiny screen.
 - **The supporter popup** works as on the Raspberry Pi: no store is involved.
 
 ## Mind

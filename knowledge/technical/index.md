@@ -3,7 +3,7 @@ title: Technical
 summary: How Fuzzbury is built, and what each platform demands.
 kind: router
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Technical
@@ -11,5 +11,8 @@ updated: 2026-12-29
 | Page | Read it when you |
 |---|---|
 | [Architecture](architecture.md) | write code, or decide where something belongs |
+| [Accounts](accounts.md) | work on the account server, joining, the parent's lock, or what is stored about a player |
+| [Device label](device-label.md) | touch `hand` in `core/`, or write the privacy page |
+| [Names and friends](names-and-friends.md) | work on the name filter, friend codes, requests or visits |
 | [Pocket boards](pocket-boards.md) | work on the version for small Waveshare touch boards |
 | [Platforms](platforms.md) | build for a platform, or need a store's rules, costs or waiting times |
