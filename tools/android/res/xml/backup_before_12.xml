@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same as backup.xml, in the words of Android 11 and older. -->
+<full-backup-content>
+  <include domain="file" path="save/@@folder@@/home-a.txt" />
+  <include domain="file" path="save/@@folder@@/home-b.txt" />
+  <include domain="file" path="save/@@folder@@/home-day.txt" />
+  <include domain="file" path="save/@@folder@@/settings.txt" />
+</full-backup-content>

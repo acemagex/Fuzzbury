@@ -68,13 +68,15 @@ A finished program (`.exe`) keeps its saves in another folder than a `.love` fil
 **For whoever builds accounts:**
 
 - `saving.sendable(now)` gives what may be sent to the cloud, or nil: only what is on the disk, only with a clock that is set, and nothing once a newer game has taken over. **Open:** on the web it says so before the browser has stored the deed.
-- The hand (`hand.txt`) must never get into a [backup](platforms.md#backups).
+- The hand (`hand.txt`) must never get into a [backup](platforms.md#backups), and a new file of the save has to be named in Android's rules for one.
 - **Open:** a device that goes back to an older copy, such as a folder that was copied back, goes on under its old hand and can then lose deeds in a merge. Counting deeds doesn't show it: 4 here and 4 in the cloud can be different ones.
 - A home on the web is only safe with an account, because of [Safari](accounts.md#every-device-is-lost). Our page asks browsers to keep the save, but developers report that Safari deletes it all the same.
 
 ## Screens
 
 The middle 160x160 of the room can always be seen whole. Upright, the news is above and the buttons below; wide, they are at the sides. Everything is enlarged by the largest whole number that fits, and a notch only ever covers a bar. A card has the size of the middle, so it fits everywhere.
+
+**Back** (Escape, or Android's button) closes the card in front.
 
 A name is typed on keys of our own, since a phone's keyboard can't be opened from love.js. A real keyboard works too, and arrows, Enter and Escape are enough for everything. A name is one word of at most 12 letters, 3 of them digits ([why](names-and-friends.md#which-names-pass)); the letters are A to Z, also with accents, and those on the language's own keys.
 
@@ -111,5 +113,8 @@ On the slow line the engine's file alone takes 9.3 of the 11 seconds. Our own pa
 | `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
 | `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file |
 | `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, a wrong clock and a full storage |
+| `gh workflow run android.yml` | plays the [Android app](platforms.md#android) in the emulator, on GitHub's machine |
+
+**A test from outside finds the buttons by itself:** the game prints `[spots] home feed=75,1129 ...`, in the screen's own pixels, whenever a screen opens or changes its size.
 
 The first can't tell whether a shader compiles or a picture looks right. After changing `paint.lua`, run one of the others and look at its pictures.

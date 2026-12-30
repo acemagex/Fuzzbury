@@ -1,0 +1,7 @@
+# Android's icon. Each phone cuts its own shape out of the middle 48x48, so the ground goes on around it.
+size 72x72
+make png scale=6
+part ground outline=no shade=no
+  box mint+ -2,-2 76,76
+  oval mint 36,55 19,7
+pet dog baby 36,54
