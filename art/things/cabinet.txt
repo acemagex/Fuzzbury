@@ -1,4 +1,5 @@
 size 60x36
+shade oval 30,35 34,4
 part legs
   both box cocoa 6,30 4,6
 part body

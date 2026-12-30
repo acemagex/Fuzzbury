@@ -1,5 +1,6 @@
 # A full bowl with a bone on it. The water bowl is the same drawing in another coat.
 size 26x16
+shade oval 14,16 15,3
 coat food   bowl=rose food=cocoa
 coat water  bowl=mint food=sky
 letters w=snow+

@@ -1,4 +1,5 @@
 size 14x14
+shade oval 7,14 8,2.4
 part ball
   oval rose 7,7 6.4,6.4
   on rope butter 1,9 7,7 13,3 w=3

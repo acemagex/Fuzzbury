@@ -6,15 +6,6 @@ part cards outline=no shade=no
   box sky+ 2,1 176,57 r=5
   box rose+ 2,61 176,57 r=5
   box mint+ 2,121 176,57 r=5
-  oval sky 26,53 16,3
-  oval sky 82,53 21,3
-  oval sky 146,53 22,3
-  oval rose 26,113 16,3
-  oval rose 82,113 21,3
-  oval rose 145,113 23,3
-  oval mint 25,173 18,3
-  oval mint 83,173 28,3
-  oval mint 145,173 30,3
 text "dog" 8,5 sky*
 text "cat" 8,65 rose*
 text "snail" 8,125 mint*

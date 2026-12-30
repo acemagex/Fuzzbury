@@ -25,7 +25,7 @@ A proposal: the [engine](../decisions/0002-engine.md) isn't settled. Of the fold
 | `content/` | species, decor, outfits and minigames, as tables of data |
 | `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE |
 | `pocket/` | the small player for pocket boards, in C |
-| `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md) |
+| `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md), which `node tools/art.js pack` turns into what LÖVE and the boards load |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |
 
 ## core/
