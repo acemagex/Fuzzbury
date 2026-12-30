@@ -1,6 +1,7 @@
 -- A household as text, and back.
 --
---   fuzzbury 1                    the version; upgrades.lua brings older ones up to date
+--   fuzzbury 2                    the version; upgrades.lua brings older ones up to date
+--   purse k3v9x2ma forgiven 7     for which homes a debt was forgiven, see household.lua
 --   pet k3v9x2ma name Bo          kind, which one, what, value; %20 stands for a space
 --   sum 4711 1234                 tells whether anything above was damaged
 --
@@ -42,7 +43,7 @@ return function(numbers, plain, pet, household, upgrades)
     local function add(kind, id, field, value)
       lines[#lines + 1] = kind .. " " .. id .. " " .. field .. " " .. value
     end
-    add("purse", "all", "forgiven", plain.digits(h.forgiven))
+    for _, group in ipairs(plain.keys(h.debts)) do add("purse", group, "forgiven", plain.digits(h.debts[group])) end
     for _, hand in ipairs(plain.keys(h.hands)) do
       for _, field in ipairs(COUNTS) do add("hand", hand, field, plain.digits(h.hands[hand][field])) end
     end
@@ -98,8 +99,9 @@ return function(numbers, plain, pet, household, upgrades)
 
   local function build(raw, hand)
     local h = household.new(hand)
-    if not raw.purse.all then error("missing in the save: purse") end
-    h.forgiven = take_whole(raw.purse.all, "forgiven")
+    if next(raw.hand) and not next(raw.purse) then error("missing in the save: purse") end
+    for group, fields in pairs(raw.purse) do h.debts[group] = take_whole(fields, "forgiven") end
+    h.forgiven = household.forgiven(h.debts)
     for id, fields in pairs(raw.hand) do
       local counts = {}
       for _, field in ipairs(COUNTS) do counts[field] = take_whole(fields, field) end

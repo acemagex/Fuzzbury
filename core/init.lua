@@ -4,7 +4,7 @@
 
 local plain = require("core.plain")
 local numbers = require("core.numbers")
-local upgrades = require("core.upgrades")
+local upgrades = require("core.upgrades")(plain)
 local pet = require("core.pet")(numbers, plain)
 local household = require("core.household")(numbers, plain, pet)
 local save = require("core.save")(numbers, plain, pet, household, upgrades)
