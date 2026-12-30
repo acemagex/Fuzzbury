@@ -359,6 +359,12 @@ return function(T)
     for _, pair in ipairs({ { h, later }, { later, h } }) do
       same(household.coins((merged(pair[1], pair[2], START))), 35, "coins of one home")
     end
+    -- One of them had met a third device before the update. It is still the same debt.
+    local met = with_sum(string.match(old, "^(.*\n)sum ")
+      .. "hand zaaaaaaa deeds 1\nhand zaaaaaaa earned 4\nhand zaaaaaaa spent 0\n")
+    for _, pair in ipairs({ { old, met }, { met, old } }) do
+      same(household.coins((merged(open(pair[1], "one"), open(pair[2], "two"), START))), 34, "coins with a third device")
+    end
     -- A separate home with the same story: other devices, another pet.
     local body = string.gsub(string.match(old, "^(.*\n)sum "), "[a-z0-9]+", {
       an934974 = "bn934974", kzzdfeey = "azzdfeey", ["5kzjcpgy"] = "6kzjcpgy",
@@ -406,11 +412,12 @@ return function(T)
     pet.step(p, START + DAY, random)
     care_for_all(h, p)
     local text = save.write(h)
+    local reason = "damaged"
     local function refused(damaged, how)
       local fine, got, why = pcall(save.read, damaged, "one")
       yes(fine, how .. ": it crashed with " .. tostring(got))
       same(got, nil, how .. ": the save")
-      same(why, "damaged", how .. ": the reason")
+      same(why, reason, how .. ": the reason")
     end
     refused(nil, "no file")
     refused("", "an empty file")
@@ -423,6 +430,7 @@ return function(T)
       end
     end
     -- The sum is right, but the lines are not: made by a mistake, not by a broken disk.
+    reason = "unknown"
     local lines = {}
     for line in string.gmatch(string.match(text, "^(.*\n)sum "), "[^\n]*\n") do lines[#lines + 1] = line end
     local function rebuilt(change)
@@ -663,6 +671,72 @@ return function(T)
       for i = 2, #devices do meet(devices[i], devices[1]) end
       for _, x in ipairs(devices) do same(save.write(x.purse), save.write(devices[1].purse), life .. "the end") end
     end
+  end)
+
+  test("however many homes hang together, their debts are added up quickly and never too low", function()
+    -- A core/ that counts how often it adds, and gives up instead of freezing.
+    local work = 0
+    local counting = {}
+    for key, value in pairs(T.plain) do counting[key] = value end
+    function counting.add(a, b)
+      work = work + 1
+      if work > 20000 then error("too much work") end
+      return T.plain.add(a, b)
+    end
+    local other = T.load_core({ ["core.plain"] = counting })
+    local function forgiven(debts)
+      work = 0
+      return other.household.forgiven(debts)
+    end
+
+    -- Homes that joined only in pairs, each with the next one. `best` is right: with the last pair or without it.
+    local random = chance(50)
+    local function coins() return 1 + math.floor(random() * 4096) % 50 end
+    local debts, before, best = {}, 0, { [-1] = 0, [0] = 0 }
+    local home = T.plain.label(random)
+    for pairs_there = 1, 60 do
+      local neighbour, debt = T.plain.label(random), coins()
+      debts[home .. "+" .. neighbour] = debt
+      home = neighbour
+      best[pairs_there] = math.max(best[pairs_there - 1], best[pairs_there - 2] + debt)
+      local got = forgiven(debts)
+      yes(got >= best[pairs_there], "too low with " .. pairs_there .. " pairs")
+      yes(got >= before, "less than before with " .. pairs_there .. " pairs")
+      if pairs_there <= 15 then same(got, best[pairs_there], "forgiven with " .. pairs_there .. " pairs") end
+      before = got
+    end
+
+    -- Every group that four homes can form is added up exactly.
+    local all_of_four, single = {}, { a = 5, b = 6, c = 7, d = 8 }
+    for _, group in ipairs({ "a", "b", "c", "d", "a+b", "a+c", "a+d", "b+c", "b+d", "c+d", "a+b+c", "a+b+d", "a+c+d", "b+c+d", "a+b+c+d" }) do
+      all_of_four[group] = single[group] or 1
+    end
+    all_of_four["a+c"], all_of_four["b+c+d"] = 14, 22
+    same(forgiven(all_of_four), 28, "forgiven among four homes")
+
+    -- Shapes that a save made on purpose could have.
+    local all_pairs, ring, many = {}, {}, {}
+    for i = 1, 40 do
+      for j = i + 1, 40 do all_pairs["h" .. i .. "+h" .. j] = 3 end
+      ring["h" .. i .. "+h" .. (i % 40 + 1)] = 3
+    end
+    for i = 1, 600 do many["h" .. coins() .. "+h" .. coins() .. "+x" .. i] = 3 end
+    yes(forgiven(all_pairs) >= 60, "too low with all pairs of 40 homes")
+    yes(forgiven(ring) >= 60, "too low with a ring of 40 homes")
+    yes(forgiven(many) >= 3, "too low with 600 debts")
+
+    -- Such a home opens, joins and spends like any other, and has the same coins after loading.
+    local a = household.new("one")
+    household.earn(a, 10)
+    a.debts = debts
+    a = copy(a, "one")
+    local b = copy(a, "two")
+    same(household.coins(a), 10 + before, "coins")
+    yes(household.spend(a, household.coins(a)) and household.spend(b, household.coins(b)), "each spends everything")
+    local ab, ba = merged(a, b, LATER), merged(b, a, LATER)
+    same(save.write(ab), save.write(ba), "the merged save")
+    yes(household.coins(ab) >= 0, "nobody owes")
+    same(household.coins((copy(ab))), household.coins(ab), "coins after loading")
   end)
 
   test("two devices: the later name stays, and the player hears of the other", function()
