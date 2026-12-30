@@ -31,10 +31,10 @@ It grows out of Leia, a small pixel pet the author loved. That game stays as it 
 - **Children:** the game has an age check and parental controls. The controls must be set for anyone under 18, and social features are off by default.
 - **Art and sound:** Claude makes them, and the author approves. The author may replace anything.
 - **Merging:** the delegator merges finished work once the checks are green, with a separate review for risky changes, and tells the author after. Anything that reaches players needs the author's yes.
-- **The repository is private.**
 - **Not yet:** the weekly reserve runs.
 
 ## Decided on 2026-12-30
 
 - **The first art style is a placeholder.** "Not sure I love it. Use it as placeholder for now, and just solve all the technical details instead." See [Art style](design/art-style.md).
+- **The repository is public.** "That was always the plan anyways, since open source is king. Means we can run tests to our whim, which is important."
 - **One game for every platform.** "I'd like to make sure we're building as much as possible in the form of a platform agnostic API, so that we can modify and build features and content with reasonable expectations that everything works when translated to every platform." A refactor "at any scale" is fine for that. See [One game, every platform](technical/one-game.md).

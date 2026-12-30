@@ -1,7 +1,7 @@
 name: android
 
-# Turns the game into an Android app, and tries it in Android's emulator. That takes some of the minutes that the
-# checks for merging need too, for each Android, so it is started by hand:
+# Turns the game into an Android app, and tries it in Android's emulator. That takes 5 to 15 minutes
+# for each Android, so it is started by hand:
 #
 #   gh workflow run android.yml
 #
