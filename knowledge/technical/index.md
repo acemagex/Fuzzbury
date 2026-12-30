@@ -14,6 +14,7 @@ updated: 2026-12-30
 | [The game program](game.md) | work on screens, saving or sound, or add a species or a language |
 | [The web page](web-page.md) | work on the page, its saves, or anything for the iPhone's Safari |
 | [Windows, Raspberry Pi and Mac](desktop.md) | make or try the builds for computers, or tell somebody how to install one |
+| [The Android app](android.md) | work on the Android app or its engine, or give somebody a test app |
 | [Accounts](accounts.md) | work on the account server, joining, the parent's lock, or what is stored about a player |
 | [Device label](device-label.md) | touch `hand` in `core/`, or write the privacy page |
 | [Names and friends](names-and-friends.md) | work on the name filter, friend codes, requests or visits |
