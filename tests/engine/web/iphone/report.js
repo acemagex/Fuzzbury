@@ -19,7 +19,8 @@
   };
   const note = (kind, what) => { notes.push([Math.round(performance.now()), kind, what]); send(); };
 
-  test.real = { texSubImage2D: WebGLRenderingContext.prototype.texSubImage2D }; // for letters.js
+  const { texImage2D, texSubImage2D } = WebGLRenderingContext.prototype;
+  test.real = { texImage2D, texSubImage2D }; // for letters.js
   note('open', { hidden: document.hidden, browser: navigator.userAgent });
   for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
     const real = console[level];

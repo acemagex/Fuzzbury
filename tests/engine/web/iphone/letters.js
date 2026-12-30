@@ -30,17 +30,16 @@ async (real) => {
 
   const draw = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   const frames = async (n) => { for (let i = 0; i < n; i++) { await new Promise((r) => requestAnimationFrame(r)); draw(); } };
-  const own = { texSubImage2D: (...a) => real.texSubImage2D.call(gl, ...a) };
-  async function attempt(copy, format, bytes, before) {
+  const own = { texImage2D: (...a) => real.texImage2D.call(gl, ...a), texSubImage2D: (...a) => real.texSubImage2D.call(gl, ...a) };
+  async function attempt(copy, format, bytes) {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
     const letter = (i) => copy.texSubImage2D(gl.TEXTURE_2D, 0, 2 + i * 30, 2, 20, 20, format, gl.UNSIGNED_BYTE, new Uint8Array(20 * 20 * bytes).fill(255));
-    gl.texImage2D(gl.TEXTURE_2D, 0, format, wide, high, 0, format, gl.UNSIGNED_BYTE, null);
+    copy.texImage2D(gl.TEXTURE_2D, 0, format, wide, high, 0, format, gl.UNSIGNED_BYTE, null);
     copy.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide, high, format, gl.UNSIGNED_BYTE, new Uint8Array(wide * high * bytes));
     for (let i = 0; i < 12; i++) letter(i);
     draw();
     await frames(5);
-    before();
     letter(12);
     draw();
     await frames(5);
@@ -48,12 +47,10 @@ async (real) => {
     const old = [...Array(12).keys()].filter(there).length, wrong = gl.getError();
     return `${old} of 12 left, the new one ${there(12) ? 'there' : 'MISSING'}` + (wrong ? `, error ${wrong}` : '');
   }
-  const found = {}, nothing = () => {};
+  const found = {};
   for (const [name, format, bytes] of [['letters (LUMINANCE_ALPHA)', gl.LUMINANCE_ALPHA, 2], ['full colour (RGBA)', gl.RGBA, 4], ['ALPHA', gl.ALPHA, 1]]) {
-    found[name] = await attempt(own, format, bytes, nothing);
-    found[name + ', flush before it'] = await attempt(own, format, bytes, () => gl.flush());
-    found[name + ', finish before it'] = await attempt(own, format, bytes, () => gl.finish());
-    found[name + ', with the page\'s help'] = await attempt(gl, format, bytes, nothing);
+    found[name] = await attempt(own, format, bytes);
+    found[name + ', with the page\'s help'] = await attempt(gl, format, bytes);
   }
   return found;
 }

@@ -34,7 +34,7 @@ const loads = []; // each time the page was loaded: { load, at, notes }
 const hungry = {}; // a page that waits for its next order
 let orders = 0;
 let asked = []; // the files that the browser fetched
-const scripts = [path.join(__dirname, '..', 'listen.js'), path.join(__dirname, 'report.js'), path.join(__dirname, 'help.js')].map((f) => fs.readFileSync(f, 'utf8'));
+const scripts = [path.join(__dirname, '..', 'listen.js'), path.join(__dirname, 'report.js')].map((f) => fs.readFileSync(f, 'utf8'));
 const extra = {
   page: (text) => text.replace('<head>', () => '<head>' + scripts.map((js) => `<script>${js}</script>`).join('')),
   more(ask, answer) {
@@ -147,7 +147,7 @@ const parts = {
     const before = loads.length;
     await phone.open(url());
     const ready = await fresh(before, 200);
-    say('ready after', s(ready[0]), '-', ready[2], '|', phone.load());
+    say('ready after', s(ready[0]), '- the page\'s first line ran after', s(page.notes[0][0]), '-', ready[2], '|', phone.load());
     say('files asked for:', asked.join(' '));
     screen = await phone.front();
     say('browser:', page.notes[0][2].browser, '| screen', screen.w + 'x' + screen.h);
@@ -219,6 +219,9 @@ const parts = {
     await wait(1500);
     say('back from the home screen: sound is', await run(SOUND), '|', page.notes.filter((n) => n[1] === 'visible').map((n) => (n[2] ? 'shown' : 'hidden')).join(', ') || 'the page noticed nothing');
     await tapPet('a tap then');
+    // The game's own page puts the sound to sleep while nobody sees it, and asks Safari to keep its saves.
+    say('sound put to sleep and woken without a tap:', await run(`await test.context.suspend(); const was = test.context.state; await Promise.race([test.context.resume(), new Promise((r) => setTimeout(r, 1500))]); return was + ', then ' + test.context.state`),
+      '| asked to keep the saves for good, Safari says', await run('return navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : "it can\'t"'));
   },
 
   // What the console says from the start of the page to the second tap. That nothing of the browser's
@@ -239,20 +242,6 @@ const parts = {
   async letters() {
     const found = await run(`return (${fs.readFileSync(path.join(__dirname, 'letters.js'), 'utf8').replace(/^\/\/.*\n/gm, '')})(test.real)`, 60);
     say('letters without LÖVE:', Object.entries(found).map(([how, n]) => `\n          ${how}: ${n}`).join(''));
-  },
-
-  async helps() {
-    for (const help of ['none', 'flush', 'whole', 'page']) {
-      const before = loads.length;
-      await run(`setTimeout(() => location.replace('/?help=${help}'), 100)`);
-      await fresh(before, 60);
-      await wait(700);
-      const first = await run(TEXT);
-      await tapPet('a tap');
-      await wait(1500);
-      say('help', help + ':', first, 'letters after the start,', await run(TEXT), 'after a tap |', await run('return JSON.stringify(test.helped)'));
-      await picture('6-help-' + help);
-    }
   },
 
   // The first visit over a phone's ordinary line, 9 megabits a second, from an address that Safari has
