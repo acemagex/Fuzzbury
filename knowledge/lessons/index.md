@@ -15,6 +15,7 @@ One line for each: the rule, why, and the date. Better still is a check that cat
 | [Core](core.md) | always; every session loads it, so only what bites everywhere belongs there |
 | [Web](web.md) | you work on the web page or with love.js |
 | [Android](android.md) | you work on the Android app, or run Android's emulator |
+| [LÖVE](love.md) | you write a shader, or a test that starts LÖVE |
 
 Lessons that hold for all of the author's projects are in the Workshop: `node D:/Programming/Workshop/tools/ws.js lesson find <words>`. Its command checks catch some mistakes by themselves here too, such as `git add -A`.
 

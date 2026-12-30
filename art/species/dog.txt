@@ -7,6 +7,7 @@ coat snow   fur=snow  ear=honey soft=snow  nose=ink pad=rose
 letters o=ink* i=ink+ w=snow+ n=nose* h=nose+ p=pad b=pad- l=fur- f=fur s=soft+ d=soft-
 
 age baby 40x32
+shade oval 20,31 16,3
 part tail
   rope fur 27,29 33,28 36,23 w=4,3
 part tail/up
@@ -65,6 +66,7 @@ moment listen 9
   0-8 ear-left=perk
 
 age adult 52x48
+shade oval 26,47 21,4
 part tail
   rope fur 36,42 43,39 46,33 44,28 w=5,5,4,3
 part tail/up
@@ -129,6 +131,7 @@ moment listen 9
   0-8 ear-left=perk
 
 age elder 52x40
+shade oval 27,39 22,3
 part tail
   rope fur 38,37 46,37 51,32 w=5,4,3
 part tail/up

@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fuzzbury engine test</title>
 <link rel="icon" href="data:,">
-<link rel="preload" href="love.wasm" as="fetch" crossorigin>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #c7deed; overscroll-behavior: none; }
-  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: 0;
+  canvas { display: block; width: 100%; height: 100vh; height: 100dvh; outline: 0;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   p { position: fixed; inset: 45% 1em auto; margin: 0; text-align: center; font: 1.2em sans-serif; color: #4a3854; }
 </style>
@@ -31,6 +30,31 @@
   for (const event of ['pointerup', 'touchend', 'click', 'keydown'])
     addEventListener(event, () => sounds.forEach((s) => { if (s.state !== 'running') s.resume(); }), true);
 
+  // Letters. LÖVE keeps all letters of a font in one picture with two bytes a point, brightness and
+  // alpha, and copies each new letter into it. In the iPhone's simulator Safari then forgot the older
+  // ones. It doesn't with four bytes a point, so the graphics get those: it looks the same.
+  const four = (two, wide, high, step) => {
+    const row = Math.ceil(wide * 2 / step) * step, all = new Uint8Array(wide * high * 4);
+    for (let y = 0, to = 0; y < high; y++) {
+      for (let from = y * row, i = 0; i < wide; i++, from += 2, to += 4) {
+        all[to] = all[to + 1] = all[to + 2] = two[from];
+        all[to + 3] = two[from + 1];
+      }
+    }
+    return all;
+  };
+  for (const [name, size] of [['texImage2D', 3], ['texSubImage2D', 4]]) {
+    const real = WebGLRenderingContext.prototype[name];
+    WebGLRenderingContext.prototype[name] = function (...a) {
+      if (a.length === 9 && a[6] === this.LUMINANCE_ALPHA && a[7] === this.UNSIGNED_BYTE) {
+        a[6] = this.RGBA;
+        if (name === 'texImage2D') a[2] = this.RGBA;
+        if (a[8]) a[8] = four(a[8], a[size], a[size + 1], this.getParameter(this.UNPACK_ALIGNMENT));
+      }
+      return real.apply(this, a);
+    };
+  }
+
   // Saving. love.js keeps files in memory and copies them into the browser's storage only when it hears
   // that the page is closing, which phones often don't say. So the page asks for it after every save;
   // build.js adds keepFiles. (Sending a made-up "closing" event instead would end the game as well.)
@@ -42,12 +66,20 @@
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 
+  // The engine is the big file, so ask for it at once and hand it over later. Marked as "preload" it
+  // came twice in Safari.
+  const engine = fetch('love.wasm').then((r) => { if (!r.ok) throw new Error('love.wasm ' + r.status); return r; });
   const game = fetch('game.love').then((r) => { if (!r.ok) throw new Error('game.love ' + r.status); return r.arrayBuffer(); });
 
   const Module = {
     canvas: document.getElementById('canvas'),
     arguments: ['./game.love'],
     INITIAL_MEMORY: 32 * 1024 * 1024,
+    instantiateWasm(needs, done) {
+      engine.then((r) => (r.headers.get('content-type') === 'application/wasm' ? WebAssembly.instantiateStreaming(r, needs) : r.arrayBuffer().then((b) => WebAssembly.instantiate(b, needs))))
+        .then((made) => done(made.instance, made.module)).catch((e) => fail(e.message));
+      return {};
+    },
     print(line) {
       console.log(line);
       if (line.startsWith('[ready]')) note.remove();
