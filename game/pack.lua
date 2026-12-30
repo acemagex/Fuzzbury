@@ -59,16 +59,12 @@ return function(read_table, want)
   end
 
   -- The number of the frame to show. `move` is one of the drawing's moments, `move_tick` how far it is;
-  -- without `move_tick` it is held still. The breath goes on all the while.
+  -- without `move_tick` its first step is held. The breath goes on all the while.
   function pack.frame(drawing, tick, move, move_tick)
     local breath = drawing.breath
     local at = stretch(breath, tick % breath.length)
     if not move then return breath[at][2] end
-    local longest = 1
-    for i = 2, #move do
-      if move[i][1] > move[longest][1] then longest = i end
-    end
-    return move[move_tick and stretch(move, move_tick) or longest][1 + at]
+    return move[move_tick and stretch(move, move_tick) or 1][1 + at]
   end
 
   function pack.moment(drawing, name)
