@@ -28,6 +28,7 @@
 // It ends with 1 if something is not as it has to be. Pictures land in build/web-pictures/. A real phone can
 // still differ: the slowing-down is Edge's own, on a desktop's processor and graphics.
 'use strict';
+require('../hidden.js')();
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
