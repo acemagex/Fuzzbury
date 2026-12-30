@@ -6,9 +6,10 @@
 // 2. Secrets in every tracked file (tools/secret-scan.ps1)
 // 3. Size limits, so that instructions and pages stay short
 // 4. Nothing personal: no path with a user name in it
-// 5. The tests of core/, game/ and content/, in every Lua that is here (tools/test-luas.js). GitHub has all four
-// 6. The drawings in art/: each can be drawn, with colours of the palette, and the pack shows the same (tools/test-art.js)
-// 7. The game without a window or a sound: adopts, cares, jumps ahead, damages saves, restarts (tools/test-game.js)
+// 5. No LÖVE and no platform's name in what all platforms share: core/, game/ and content/ (tools/check-platforms.js)
+// 6. The tests of core/, game/ and content/, in every Lua that is here (tools/test-luas.js). GitHub has all four
+// 7. The drawings in art/: each can be drawn, with colours of the palette, and the pack shows the same (tools/test-art.js)
+// 8. The game without a window or a sound: adopts, cares, jumps ahead, damages saves, restarts (tools/test-game.js)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +17,7 @@ const { spawnSync, execFileSync } = require('child_process');
 const { testLuas } = require('./test-luas.js');
 const { testArt } = require('./test-art.js');
 const { testGame } = require('./test-game.js');
+const { checkPlatforms } = require('./check-platforms.js');
 
 const root = path.dirname(__dirname);
 const KB = 1024;
@@ -58,6 +60,8 @@ for (const f of files.filter((f) => /\.(md|js|json|lua|html|css|yml|ps1|sh|txt|t
     if (personal.test(line)) problems.push(`${f}:${i + 1} holds a path with a user name; write <user> or a relative path`);
   });
 }
+
+problems.push(...checkPlatforms());
 
 const luas = testLuas();
 problems.push(...luas.problems);

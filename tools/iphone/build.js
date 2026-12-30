@@ -27,7 +27,7 @@ function empty(folder) {
 // The way Xcode keeps an app's pictures.
 function catalogue() {
   const info = { author: 'xcode', version: 1 };
-  const [red, green, blue] = art.rgb[art.color(art.families.indexOf('cream'), art.BASE)].map((n) => (n / 255).toFixed(4)); // the game's own ground, see paint.begin
+  const [red, green, blue] = art.rgb[art.color(art.families.indexOf('cream'), art.BASE)].map((n) => (n / 255).toFixed(4)); // the game's own ground, see look.begin in game/look.lua
   return {
     'Contents.json': JSON.stringify({ info }),
     'AppIcon.appiconset/Contents.json': JSON.stringify({ images: [{ filename: 'icon.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }], info }),
@@ -45,7 +45,7 @@ function name() {
 
 function app(from) {
   // The folder of the saves is written down twice: in conf.lua and in main.m.
-  const saves = /^\s*t\.identity = "([^"]+)"/m.exec(fs.readFileSync(path.join(root, 'game', 'conf.lua'), 'utf8'))[1];
+  const saves = /^\s*t\.identity = "([^"]+)"/m.exec(fs.readFileSync(path.join(root, 'love2d', 'conf.lua'), 'utf8'))[1];
   if (!mine('main.m').includes(`@"${saves}/device"`)) throw new Error(`main.m marks another folder than that of conf.lua, ${saves}`);
 
   const to = empty(path.join(build, 'iphone-app', 'Fuzzbury.app'));

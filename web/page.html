@@ -228,7 +228,7 @@
   const engine = fetch('love.wasm').then((r) => { if (!r.ok) throw new Error('love.wasm ' + r.status); return r; });
   const program = fetch('first.love').then((r) => { if (!r.ok) throw new Error('first.love ' + r.status); return r.arrayBuffer(); });
   // Trying things out is for our own PC: ?later=12 starts with the clock 12 hours ahead, ?cloud says what could be
-  // sent to one (game/main.lua).
+  // sent to one (love2d/main.lua).
   const trial = new URLSearchParams(location.hostname === 'localhost' ? location.search : '');
 
   // The engine measures its picture when the window gets another size. A page on an iPhone's home screen gets its last

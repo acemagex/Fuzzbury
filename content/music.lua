@@ -1,4 +1,4 @@
--- A stand-in tune for the radio, made from these lines (game/synth.lua). It repeats without a seam.
+-- A stand-in tune for the radio, made from these lines (love2d/synth.lua). It repeats without a seam.
 --
 -- Each voice is a row of notes, all of the same length: a letter, maybe # or b, and the octave.
 -- "." is a rest, and "-" holds the note before. Every voice has to fill all `beats`.

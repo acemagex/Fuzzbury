@@ -1,11 +1,11 @@
-// Puts the game together from game/, core/, content/ and the packed drawings, and starts it.
+// Puts the game for LÖVE together from love2d/, game/, core/, content/ and the packed drawings, and starts it.
 //
 //   node tools/game.js build [--art <folder>]   the program as a folder, build/game/
-//   node tools/game.js run [options]            build it, and open its window; options: see game/main.lua
+//   node tools/game.js run [options]            build it, and open its window; options: see love2d/main.lua
 //   node tools/game.js web [compat|release]     the web page, build/web/ (or build/web-release/)
 //
 // LÖVE 11.5 and love.js lie in local/tools/ of the main folder. The web page gets one file with all that the
-// first picture needs, first.love, and the rest in parts that the game asks for while it runs (game/parts.lua).
+// first picture needs, first.love, and the rest in parts that the game asks for while it runs (love2d/parts.lua).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -30,15 +30,40 @@ function filesIn(folder, below = '') {
   });
 }
 
+// Which species there are, in the order in which the first start offers them, and which languages. The game gets them as
+// content/list.lua, since not every platform can look into a folder.
+function list() {
+  const names = (folder) => fs.readdirSync(path.join(root, 'content', folder)).sort().map((f) => {
+    if (!/^[a-z0-9_]+\.lua$/.test(f)) throw new Error(`content/${folder}/${f}: such a name doesn't work everywhere`);
+    return f.slice(0, -4);
+  });
+  const order = (species) => {
+    const found = /\border = (\d+)/.exec(fs.readFileSync(path.join(root, 'content', 'species', species + '.lua'), 'utf8'));
+    if (!found) throw new Error(`content/species/${species}.lua has no "order"`);
+    return Number(found[1]);
+  };
+  return { species: names('species').sort((a, b) => order(a) - order(b)), languages: names('words') };
+}
+
+function listFile() {
+  const file = path.join(build, 'list.lua'), all = list();
+  const lines = Object.keys(all).map((key) => `  ${key} = { ${all[key].map((name) => `"${name}"`).join(', ')} },\n`);
+  fs.mkdirSync(build, { recursive: true });
+  fs.writeFileSync(file, `-- Made by tools/game.js from the names of the files in content/.\nreturn {\n${lines.join('')}}\n`);
+  return file;
+}
+
 // Every file of the program: [name in it, where it lies]. main.lua and conf.lua go to the top, as LÖVE wants.
 function program(art) {
   art = art || path.join(build, 'pack', 'love');
   if (!fs.existsSync(path.join(art, 'pack.lua'))) throw new Error(`the packed drawings aren't there: ${art}. Run: node tools/art.js pack`);
   const top = ['main.lua', 'conf.lua'];
   return [
-    ...filesIn(path.join(root, 'game')).map((f) => [top.includes(f) ? f : 'game/' + f, path.join(root, 'game', f)]),
+    ...filesIn(path.join(root, 'love2d')).map((f) => [top.includes(f) ? f : 'love2d/' + f, path.join(root, 'love2d', f)]),
+    ...filesIn(path.join(root, 'game')).map((f) => ['game/' + f, path.join(root, 'game', f)]),
     ...filesIn(path.join(root, 'core')).map((f) => ['core/' + f, path.join(root, 'core', f)]),
     ...filesIn(path.join(root, 'content')).map((f) => ['content/' + f, path.join(root, 'content', f)]),
+    ['content/list.lua', listFile()],
     ...filesIn(art).map((f) => ['art/' + f, path.join(art, f)]),
   ];
 }
@@ -93,16 +118,6 @@ function zip(files) {
 function partOf(name, firstSpecies) {
   const species = /^art\/species\/([a-z0-9_]+)[-.]/.exec(name);
   return species && species[1] !== firstSpecies ? 'species/' + species[1] : null;
-}
-
-// The species that stands first in the list of the first start: the lowest `order` in content/species/.
-function firstSpecies() {
-  const folder = path.join(root, 'content', 'species');
-  return fs.readdirSync(folder).filter((f) => f.endsWith('.lua')).map((f) => {
-    const order = /\border = (\d+)/.exec(fs.readFileSync(path.join(folder, f), 'utf8'));
-    if (!order) throw new Error(`content/species/${f} has no "order"`);
-    return [Number(order[1]), f.slice(0, -4)];
-  }).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1))[0][1];
 }
 
 // What the page says itself, in every language: "save_failed" and the words that begin with "web_".
@@ -163,7 +178,7 @@ function web(which, art) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, 'parts', 'species'), { recursive: true });
 
-  const parts = {}, first = firstSpecies();
+  const parts = {}, first = list().species[0];
   for (const [name, from] of program(art)) {
     const part = partOf(name, first) || '';
     (parts[part] = parts[part] || []).push([name, fs.readFileSync(from)]);

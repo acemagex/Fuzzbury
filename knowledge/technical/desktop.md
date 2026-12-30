@@ -70,7 +70,7 @@ The same line again fetches a newer version, or takes everything away after the 
 
 - The game lies in `/usr/local`, not in the player's folder: at a double click on an icon that leads into the player's own folder, the Pi's file manager asks "This text file seems to be an executable script. What do you want to do with it?"
 - `tools/desktop/install.sh` is the line's text, with the game packed into it as letters, so one address is enough. `tools/desktop/fuzzbury.sh` starts the game, and knows `icon`, `autostart` and `remove`.
-- A window larger than the screen gets the whole screen (`game/main.lua`): on 800x480 and 480x320 everything can be reached.
+- A window larger than the screen gets the whole screen (`love2d/main.lua`): on 800x480 and 480x320 everything can be reached.
 
 **Tried** on GitHub's ARM machine, in the very systems people write onto their card (Raspberry Pi OS, 64 bit, of 2026-12-24, and the one before it, Debian 12), with their own desktop on a screen nobody sees. `tests/desktop/newcomer.py` pastes the line, answers, adopts and feeds, pulls the plug, finds the pet after the next start, uses the icon and the menu, plays on small screens, removes everything and comes back. `tests/desktop/older.sh` does it without a desktop and with nobody to answer.
 

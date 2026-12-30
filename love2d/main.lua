@@ -1,4 +1,5 @@
--- Where LÖVE starts. It hands the real clock, disk, screen and speakers to game/app.lua and does nothing else.
+-- Where LÖVE starts. It hands its part of the list in game/platform.lua to game/app.lua, and passes on what LÖVE tells:
+-- fingers, keys, a new size, and that time goes by.
 -- `node tools/game.js run` puts the program together and starts it.
 --
 -- For trying things out: --later <hours> sets the clock ahead, --size <width>x<height>, --mute,
@@ -7,7 +8,7 @@
 -- a second to answer.
 
 local options = {}
-local app, paint, sound, parts
+local app, platform
 local elapsed, drawn_tick = 0, -1
 local on_the_web = love.system.getOS() == "Web"
 local on_android = love.system.getOS() == "Android"
@@ -64,68 +65,9 @@ function love.load(args)
   end
   if options.mute then love.audio.setVolume(0) end
 
-  local function load(module)
-    local path = string.gsub(module, "%.", "/")
-    if love.filesystem.getInfo(path .. ".lua") or love.filesystem.getInfo(path .. "/init.lua") then return require(module) end
-  end
-  local function read_table(path)
-    if love.filesystem.getInfo(path) then return love.filesystem.load(path)() end
-  end
-  local disk = {
-    read = function(name) return love.filesystem.getInfo(name, "file") and love.filesystem.read(name) or nil end,
-    write = love.filesystem.write,
-  }
-
-  if on_ios then
-    -- An iPhone's backup takes along whatever isn't marked. These two stay on this device (game/saving.lua), so they
-    -- lie in a folder that the app has marked before the game starts (tools/iphone/main.m).
-    local stays = { ["hand.txt"] = "device/hand.txt", ["cloud.txt"] = "device/cloud.txt" }
-    local read, write = disk.read, disk.write
-    function disk.read(name) return read(stays[name] or name) end
-    function disk.write(name, text)
-      -- The app couldn't make the folder if the phone was full, and without it nothing at all would be saved. One made
-      -- here has no mark until the next start, when the app sets it.
-      if stays[name] then love.filesystem.createDirectory("device") end
-      return write(stays[name] or name, text)
-    end
-  end
-
-  if on_the_web then
-    -- What is written lies only in memory until the page has put it into the browser's storage. So the page hears
-    -- of each write, and leaves in /kept how many of them are safe.
-    local wrote = 0
-    function disk.write(name, text)
-      local fine, why = love.filesystem.write(name, text)
-      wrote = wrote + 1
-      say("[wrote] %d", wrote)
-      return fine, why
-    end
-    function disk.kept()
-      local file = io.open("/kept", "rb")
-      if not file then return wrote == 0 end
-      local kept = tonumber(file:read("*a"))
-      file:close()
-      return kept == wrote
-    end
-  end
-
-  parts = load("game.parts")(say, function() if app then app.fresh = true end end)
-  local art = load("game.pack")(read_table, parts.want)
-  sound = load("game.sound")(load("game.synth"), load("content.sounds"), load("content.music"), love.timer.getTime, say)
-  paint = load("game.paint")(art, load("content.signs"))
-
   local ahead = (tonumber(options.later) or 0) * 3600
-  local epoch = load("core").numbers.epoch
-  app = load("game.app")({
-    load = load,
-    list = love.filesystem.getDirectoryItems,
-    disk = disk,
-    now = function() return os.time() - epoch + ahead end,
-    random = love.math.random,
-    sound = sound,
-    art = art,
-    say = say,
-  })
+  platform = require("love2d.platform")(say, ahead, function() if app then app.fresh = true end end)
+  app = require("game.app")(platform)
   fit()
 end
 
@@ -141,15 +83,14 @@ end
 function love.update(dt)
   if math.floor(elapsed + dt) > math.floor(elapsed) then fit() end
   elapsed = elapsed + dt
-  parts.update(dt)
   app.update(math.min(dt, 0.25))
-  sound.update()
+  platform.update(dt)
   if options.cloud and app.household and elapsed > 1 then say_sendable() end
   if options.seconds and elapsed > options.seconds then love.event.quit() end
 end
 
 function love.draw()
-  app.draw(paint)
+  app.draw()
   if not options.shown then
     options.shown = true
     say("[ready] %dx%d, %s", love.graphics.getWidth(), love.graphics.getHeight(), (love.graphics.getRendererInfo()))
@@ -171,7 +112,7 @@ function love.resize() fit() end
 function love.focus(here) if here then app.back_in_front() end end
 function love.visible(here)
   say(here and "[here]" or "[away]")
-  if here then sound.wake() else sound.rest() end
+  if here then platform.wake() else platform.rest() end
   app.fresh = true
 end
 

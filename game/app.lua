@@ -1,13 +1,7 @@
 -- The running game: what is open, and how the rules, the save, the sound and the screens work together.
 --
--- It never calls LÖVE. The world is handed in, so a test can run all of it without a window:
---   load(module)       like require; nil when there is no such file
---   list(folder)       the names of its files
---   disk               read and write, and on the web page kept; see saving.lua
---   now(), random()    see knowledge/technical/architecture.md
---   sound              play(name, voice, pitch), volume(kind, 0 to 1); see sound.lua
---   art                the packed drawings, see pack.lua
---   say(format, ...)   one line for a log; the web page and the tests listen to it
+-- What it needs from the outside stands in platform.lua, and nothing else is there for it. A test hands in its own and
+-- runs all of this without a window. What the platform tells the game stands further down.
 --
 -- "[spots] home feed=72,1100 play=192,1100 ..." says where a finger finds what is on the screen, in real pixels.
 -- With it a test can touch the finished program from outside, whatever the screen's size.
@@ -15,9 +9,11 @@
 local MOMENT_PITCH = { baby = 1.35, adult = 1, elder = 0.85 }
 local LOUDEST = 5
 
-return function(world)
+return function(platform)
+  local world = platform.load("game.platform")(platform)
   local core = world.load("core")
-  local app = { world = world, core = core, art = world.art }
+  local app = { world = world, core = core, art = world.load("game.pack")(world.load) }
+  local look = world.load("game.look")(world.draw, app.art, world.load("content.signs"))
   app.settings = world.load("game.settings")(world.disk)
   function app.speak(language)
     app.words = world.load("game.words")(world.load, language)
@@ -32,26 +28,9 @@ return function(world)
   local saving = world.load("game.saving")(core, world.disk, world.random)
   app.saving = saving -- for whoever talks to the cloud, one day
 
-  -- Species: whatever lies in content/species/.
-  app.species = {}
-  for _, file in ipairs(world.list("content/species")) do
-    local name = string.match(file, "^(.+)%.lua$")
-    if name then
-      local species = world.load("content.species." .. name)
-      app.species[#app.species + 1] = { name = name, order = species.order, gait = species.gait, voice = species.voice }
-      app.species[name] = app.species[#app.species]
-    end
-  end
-  table.sort(app.species, function(a, b)
-    if a.order ~= b.order then return a.order < b.order end
-    return a.name < b.name
-  end)
-
-  app.languages = {}
-  for _, file in ipairs(world.list("content/words")) do
-    app.languages[#app.languages + 1] = string.match(file, "^(.+)%.lua$")
-  end
-  table.sort(app.languages)
+  -- Their names, in the order in which they are offered.
+  local list = world.load("content.list")
+  app.species, app.languages = list.species, list.languages
 
   app.actor = world.load("game.actor")(app.moments, app.home, world.random)
   app.touch = world.load("game.touch")(function() return app.screen.spots() end)
@@ -104,15 +83,17 @@ return function(world)
   -- Shows a moment and plays its sound.
   function app.perform(name, unasked)
     local moment = app.actor.play(name, unasked)
-    if not moment or not moment.sound then return end
-    local species = app.species[app.looks.species]
-    world.sound.play(moment.sound, species and species.voice, MOMENT_PITCH[app.looks.age] or 1)
+    local sound = moment and moment.sound
+    if sound == "voice" then sound = app.voice end
+    if sound then world.sound.play(sound, MOMENT_PITCH[app.looks.age] or 1) end
   end
 
   -- What the pet on the screen looks like; during an adoption it isn't in the home yet.
   function app.show(species, coat, age)
     app.looks = { species = species, coat = coat, age = age }
-    app.actor.wear(app.art.species(species, age), app.species[species] and app.species[species].gait)
+    local about = world.load("content.species." .. species) -- nil for one that only a newer game knows
+    app.voice = about and "voice-" .. species
+    app.actor.wear(app.art.species(species, age), about and about.gait)
     app.fresh = true
   end
 
@@ -166,7 +147,7 @@ return function(world)
     if not coins then return nil end
     world.say("[deed] %s %d", name, coins)
     if coins > 0 then
-      world.sound.play("coin")
+      world.sound.play("coin", 1)
       if app.screen.float then app.screen.float("+" .. coins) end
     end
     if moment then app.perform(moment) end
@@ -195,7 +176,7 @@ return function(world)
   end
 
   function app.clean_up()
-    if deed("clean", core.household.clean_up(app.household, app.pet)) then world.sound.play("clean") end
+    if deed("clean", core.household.clean_up(app.household, app.pet)) then world.sound.play("clean", 1) end
   end
 
   function app.turn_young()
@@ -211,7 +192,15 @@ return function(world)
     if core.household.rename(app.household, app.pet, name, world.now()) then deed("name", 0) end
   end
 
-  -- ---- What main.lua passes on ----
+  -- ---- What the platform tells the game ----
+  --
+  -- resize(width, height, safe)          the screen's size in real pixels, and the part without notches; first of all
+  -- update(dt), then draw()              some seconds have passed; and a new picture, at least ten times a second
+  -- lively()                             asks whether something moves just now, so that more pictures would look better
+  -- press(x, y), move(x, y), release(x, y)   one finger or the mouse, in real pixels
+  -- key(name), text(letters)             a keyboard, if there is one: "return", "escape", "left"; true when it did something
+  -- back_in_front()                      the player comes back from another window
+  -- fresh = true                         something new has come, so draw soon
 
   function app.resize(width, height, safe)
     app.view = layout(app.art.room(app.home.room), width, height, safe)
@@ -234,7 +223,7 @@ return function(world)
       local poops = app.pet.poops
       local moment = core.pet.step(app.pet, world.now(), world.random)
       if moment then app.perform(moment, true) end
-      if app.pet.poops > poops then world.sound.play("poop") end
+      if app.pet.poops > poops then world.sound.play("poop", 1) end
       local age = core.pet.age(app.pet)
       if age ~= app.looks.age then app.show(app.pet.species, app.pet.coat, age) end
     end
@@ -259,7 +248,7 @@ return function(world)
   end
   function app.press(x, y)
     app.fresh = true
-    if app.touch.press(art_pixels(x, y)) then world.sound.play("tap") end
+    if app.touch.press(art_pixels(x, y)) then world.sound.play("tap", 1) end
   end
   function app.move(x, y) app.touch.move(art_pixels(x, y)) end
   function app.release(x, y)
@@ -289,16 +278,16 @@ return function(world)
       or app.screen.lively ~= nil and app.screen.lively()
   end
 
-  function app.draw(paint)
+  function app.draw()
     app.fresh = false
-    paint.begin(app.view, app.touch.down, app.touch.focus)
+    look.begin(app.view, app.touch.down, app.touch.focus)
     local function draw(screen)
       if screen.below then draw(screen.below) end
-      screen.draw(paint)
-      if app.news and not screen.below then paint.news(app.news.text) end
+      screen.draw(look)
+      if app.news and not screen.below then look.news(app.news.text) end
     end
     draw(app.screen)
-    paint.finish()
+    look.finish()
   end
 
   app.volumes()

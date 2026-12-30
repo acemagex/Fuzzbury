@@ -1,4 +1,4 @@
--- Stand-in sounds, made from these lines when the game starts (game/synth.lua).
+-- Stand-in sounds, made from these lines when the game starts (love2d/synth.lua).
 --
 -- A sound is a list of tones: { wave, from, to, seconds, loud, after }. A tone slides from one pitch
 -- to another (in hertz) and fades out; `after` is when it starts. Waves: sine, triangle, square, noise.

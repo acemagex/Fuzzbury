@@ -74,7 +74,7 @@ function linux(address) {
   const files = {
     fuzzbury: Buffer.from(mine('fuzzbury.sh')),
     'fuzzbury.desktop': Buffer.from(mine('fuzzbury.desktop')),
-    'fuzzbury.love': love([['icon.png', icon.png(64)]]), // for the window; game/conf.lua takes it if it is there
+    'fuzzbury.love': love([['icon.png', icon.png(64)]]), // for the window; love2d/conf.lua takes it if it is there
     'icon.png': icon.png(256),
   };
   // Every line of the letters is short, since some programs that pass a text on cut long ones.
