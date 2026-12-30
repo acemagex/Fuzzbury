@@ -73,11 +73,11 @@ function waitForFront() {
   const until = Date.now() + PATIENCE * 1000;
   const page = '/data/local/tmp/window.xml';
   for (;;) {
-    const windows = shell('dumpsys window | grep -E "mCurrentFocus|Application Not Responding" || true');
-    const complaint = windows.includes('Application Not Responding');
-    if (!complaint && windows.includes(app.app)) return;
-    if (Date.now() > until) throw new Error('the program is not in front, but:\n' + windows);
-    if (complaint) {
+    // "displays", because without it Android also tells what was in front when something last broke down.
+    const front = shell('dumpsys window displays | grep mCurrentFocus= || true');
+    if (front.includes(app.app)) return;
+    if (Date.now() > until) throw new Error('the program is not in front, but ' + front);
+    if (front.includes('Application Not Responding')) {
       const seen = shell(`rm -f ${page}; uiautomator dump ${page} 2>&1; cat ${page} || true`);
       const wait = seen.match(/resource-id="android:id\/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
       console.log(`  (Android's own complaint covers the screen; ${wait ? 'pressing Wait' : 'its button is not to be seen yet'})`);
