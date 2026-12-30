@@ -150,12 +150,13 @@ function places(width, height) {
 let phone, screen;
 const shift = {}; // where the page starts on the screen, for each way to hold the phone, in Safari and by itself
 let side = 'up';
+const held = () => `${phone.alone ? 'app' : 'safari'} ${side}`;
 const LOOK = `const c = document.getElementById('canvas'), r = c.getBoundingClientRect(), v = visualViewport, p = document.createElement('div');
   p.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
   document.body.append(p);
   const g = getComputedStyle(p), clear = [g.paddingTop, g.paddingRight, g.paddingBottom, g.paddingLeft].map(parseFloat);
   p.remove();
-  return { page: [innerWidth, innerHeight], screen: [window.screen.width, window.screen.height], canvas: [r.x, r.y, r.width, r.height], pixels: [c.width, c.height], sharp: devicePixelRatio, 'kept clear (top right bottom left)': clear, zoom: v.scale }`;
+  return { page: [innerWidth, innerHeight], screen: [window.screen.width, window.screen.height], canvas: [r.x, r.y, r.width, r.height], pixels: [c.width, c.height], sharp: devicePixelRatio, 'kept clear (top right bottom left)': clear, zoom: v.scale, scrolled: [scrollX, scrollY, v.offsetLeft, v.offsetTop] }`;
 const SOUND = `return test.context ? test.context.state : 'none yet'`;
 const NOTE = `const n = document.getElementById('note'), t = document.getElementById('trouble'); return (n.hidden ? '' : n.textContent) + (t.hidden ? '' : ' TROUBLE: ' + t.textContent)`;
 // What lies in the browser's storage: each file of the game with its text, or why there is no answer.
@@ -170,6 +171,14 @@ const STORED = `return await Promise.race([new Promise((r) => setTimeout(() => r
       c.continue();
     }; }; });
 })()])`;
+// How the page lies on the screen. The picture needs as many pixels as its place has, else it is squeezed.
+async function looks(what) {
+  const all = await run(LOOK), { canvas, pixels, sharp, scrolled } = all;
+  say(what, JSON.stringify(all));
+  must([0, 1].every((i) => Math.abs(pixels[i] - canvas[i + 2] * sharp) < 2), `the picture fits its place: ${pixels.join('x')}`);
+  must(!scrolled.some(Boolean), 'nothing is scrolled');
+  return all;
+}
 const picture = async (what) => { try { await phone.picture(path.join(folder, what + '.png')); } catch (e) { say('no picture:', e.message.slice(0, 300)); } };
 const stored = () => run(STORED);
 // Which deed is the newest one in the storage: the first line of a save counts them.
@@ -178,7 +187,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Taps a point of the page and tells what the page felt.
 async function tap_point(x, y, how = 'tap') {
-  const where = `${phone.alone ? 'app' : 'safari'} ${side}`, [left, top] = shift[where] || [0, phone.alone ? 0 : 55];
+  const where = held(), [left, top] = shift[where];
   const seen = page.notes.length;
   await phone[how](x + left, y + top);
   const felt = await until('the page feels the tap', 15, () => page.notes.slice(seen).find((n) => n[1] === 'touch' && n[2].type === 'touchend' && n[2].real));
@@ -186,9 +195,11 @@ async function tap_point(x, y, how = 'tap') {
   return felt;
 }
 async function tap(place, how) {
-  // Nobody knows yet where Safari puts the page: a tap on the empty wall tells.
-  if (place !== 'nothing' && !shift[`${phone.alone ? 'app' : 'safari'} ${side}`]) await tap('nothing');
-  const { canvas: [x, y], pixels, sharp } = await run(LOOK), at = places(...pixels)[place];
+  const { canvas: [x, y], pixels, sharp, page: [wide, high], screen: all } = await run(LOOK), at = places(...pixels)[place];
+  if (!shift[held()]) { // A guess where Safari puts the page: sideways it reaches down to the edge. A tap on the empty wall tells.
+    shift[held()] = [0, phone.alone ? 0 : wide > high ? Math.min(...all) - high : 55];
+    if (place !== 'nothing') await tap('nothing');
+  }
   return tap_point(x + at[0] / sharp, y + at[1] / sharp, how);
 }
 // A deed of the player: it has to be done, heard, and in the browser's storage. `home` counts them.
@@ -228,7 +239,7 @@ const parts = {
     say('files asked for:', asked.join(' '));
     screen = await phone.front();
     say('browser:', about(page).browser, '| screen', screen.w + 'x' + screen.h);
-    say('looks:', JSON.stringify(await run(LOOK)));
+    await looks('looks:');
     must(known() === '[home] new', known());
     await until('the other species', 20, () => printed('[part]').length >= 2);
     say('before any tap: sound is', await run(SOUND), '| Safari says to "keep the saves for good":', await run('return navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : "it can\'t"'));
@@ -305,6 +316,33 @@ const parts = {
     await deed('pet', home);
   },
 
+  // The player leaves while the page is busy in the storage: something in there that never ends, and copies of every
+  // age. Whatever falls asleep, the next page has to get in.
+  async leaves() {
+    await open(url('?later=12&leaves'));
+    for (const after of ['never ends', 0, 2, 5, 10, 20, 50]) {
+      const before = loads.length;
+      await run(`const { keepFiles } = Module;
+        Module.keepFiles = (done) => test.leave(() => {
+          ${after === 'never ends' ? 'test.hold();' : ''}
+          keepFiles(done);
+          setTimeout(() => { location.href = '/?later=12&after=${after}'; }, ${Number(after) || 0});
+        })`);
+      await tap('feed');
+      const [at] = await fresh(before, 40), there = newest(await stored());
+      must(known() === '[home] fine' && there >= home.deeds, `left ${after === 'never ends' ? 'with a copy that never ends' : `${after} ms after a copy began`}: the next page is ready after ${s(at)}, ${known()}, the deed is ${there > home.deeds ? 'there' : 'LOST'}`);
+      home.deeds = there;
+    }
+    const before = loads.length;
+    await phone.open(url('?held'));
+    page = await until('the page opens', 40, () => loads.slice(before).reverse().find((l) => !about(l).hidden));
+    await wait(2000);
+    say('a page that reads for ever:', known() || 'no home yet', '|', await run(NOTE));
+    say('another one in its tab:', await go('location.href = "/?later=12&next"'), known());
+    must(known() === '[home] fine', 'gets in');
+    await deed('play', home);
+  },
+
   // What the console says from the start of the page to the second deed. That nothing of the browser's
   // own is there only counts if the complaint provoked at the end is.
   async console() {
@@ -328,7 +366,7 @@ const parts = {
     await open(url('?later=36'));
     for (const [to, wide, what] of [['left', true, 'feed'], ['right', true, 'play'], ['up', false, 'nap']]) {
       await turn(to, wide);
-      say(`held ${to}:`, JSON.stringify(await run(LOOK)));
+      await looks(`held ${to}:`);
       await deed(what, home);
       await picture('8-held-' + to);
     }
@@ -364,9 +402,8 @@ const parts = {
       return must(about(page).alone, 'it is an app of its own');
     };
     if (!await start('its first start')) phone.alone = false;
-    const looks = await run(LOOK);
-    say('looks:', JSON.stringify(looks));
-    must(looks.page[0] === looks.screen[0] && looks.page[1] > looks.screen[1] - 70, `the page is ${looks.page.join('x')} on a screen of ${looks.screen.join('x')}`);
+    const { page: [wide, high], screen: all } = await looks('looks:');
+    must(wide === all[0] && high > all[1] - 70, `the page is ${wide}x${high} on a screen of ${all.join('x')}`);
     say('what it finds in its storage:', Object.keys(await stored()).join(', ') || 'nothing', '| the marks:', await run('return JSON.stringify({ ...localStorage })'), '| the cookie from Safari:', await run('return document.cookie') || 'not there',
       '| asked to keep the saves for good, it says', await run('return await navigator.storage.persist()'));
     await picture('9-app-first-start');
@@ -375,9 +412,11 @@ const parts = {
     await deed(own ? 'feed' : 'wash', app);
     await picture('10-app');
     await turn('left', true);
-    say('held left:', JSON.stringify(await run(LOOK)));
+    await looks('held left:');
     await picture('11-app-held-left');
     await turn('up', false);
+    await looks('and upright again:');
+    await picture('11-app-upright-again');
 
     const kept = await stored();
     say('ended,', await phone.kill(), 'programs');
@@ -433,7 +472,7 @@ function finish(code) {
         if (what === 'start') break; // nothing else can work
         if (side !== 'up') await phone.turn(side = 'up').catch(() => {});
         // Whatever was counted wrong here must not make the next parts look wrong.
-        if (!phone.alone && page) home.deeds = await stored().then(newest, () => home.deeds);
+        if (!phone.alone && page) home.deeds = await stored().then(newest, () => 0) || home.deeds;
         phone.alone = false;
       }
     }

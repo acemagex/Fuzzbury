@@ -11,6 +11,17 @@
   let quiet = false, leaves = false;
   test.leave = (how) => { leaves = true; setTimeout(() => { quiet = true; }, 400); setTimeout(how, 800); };
 
+  // Whatever the page begins in the storage from now on never ends by itself: each answer asks the next question.
+  test.hold = () => {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (...a) {
+      const one = transaction.apply(this, a), store = one.objectStore('FILE_DATA'), next = () => { try { store.count().onsuccess = next; } catch { /* the page has ended it */ } };
+      next();
+      return one;
+    };
+  };
+  if (/held/.test(location.search)) test.hold();
+
   const notes = [];
   let sending = false;
   const send = async () => {

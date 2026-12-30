@@ -120,10 +120,16 @@ function pageWords() {
 // just like the page's own files. Several ways lead from there to an empty storage. So our copy of it
 const KEEPING = [
   // copies whenever the page asks (Module.keepFiles), and on a new connection after a failure: phones cut old ones;
-  // while closing it asks the page first, which says no in an older tab, or before its files have arrived
+  // and nothing while the page closes: an older page has nothing to add, and a page that falls asleep over it keeps
+  // the storage locked for all others
   ['window.addEventListener("beforeunload",function(event){FS.syncfs(false,',
     'Module["keepFiles"]=function(done){FS.syncfs(false,function(problem){if(problem)IDBFS.dbs={};done(problem)})};'
-    + 'window.addEventListener("beforeunload",function(event){if(!Module["mayKeep"]())return;FS.syncfs(false,'],
+    + 'void("beforeunload",function(event){FS.syncfs(false,'],
+  // lets the browser finish by itself what was handed over, also when the page falls asleep right after it
+  ['IDBFS.removeRemoteEntry(store,path,done)}})}};var FS=',
+    'IDBFS.removeRemoteEntry(store,path,done)}});if(dst.type==="remote"&&transaction.commit)transaction.commit()}};var FS='],
+  // hears it when the page has cut off its reading
+  ['transaction.onerror=function(e){callback(this.error);', 'transaction.onerror=function(e){callback(this.error||"cut off");'],
   // copies every file whose time differs, not only a later one: a clock that was once ahead stopped all later saves
   ['if(!e2||e["timestamp"]>e2["timestamp"])', 'if(!e2||+e["timestamp"]!==+e2["timestamp"])'],
   // never deletes anything in the storage: the game never deletes a file

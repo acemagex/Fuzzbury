@@ -257,6 +257,13 @@ const comes_back = async (profile, deeds) => {
   await b.kill();
 };
 
+// Whatever the page begins in the storage never ends by itself: each answer asks the next question.
+const HOLD = `{ const { transaction } = IDBDatabase.prototype; IDBDatabase.prototype.transaction = function (...a) {
+  const one = transaction.apply(this, a), store = one.objectStore('FILE_DATA'), ask = () => { try { store.count().onsuccess = ask; } catch (e) { /* the page has ended it */ } };
+  ask();
+  return one;
+}; }`;
+
 const jobs = {
   async play(profile) {
     let b = await browser(profile);
@@ -449,11 +456,8 @@ const jobs = {
     await go('location.href = "/parts/none"');
     must(await go('history.back()') === first, 'the page comes out of the memory');
     must((await b.listen('feed', 900)).lines.includes('[save] 2'), 'and goes on');
-    // A page that leaves begins one more copy of its files, and is put to sleep in the middle of it. Once a newer
-    // page saves, Edge throws the older one out of its memory for that. Here it stays, so without that copy.
-    await b.run(`const { keepFiles, mayKeep } = Module;
-      Object.assign(Module, { keepFiles: (done) => done(), mayKeep: () => false });
-      addEventListener('pageshow', () => Object.assign(Module, { keepFiles, mayKeep }), true)`);
+    // If this page fell asleep with the storage in its hands, Edge would throw it out of its memory once a newer
+    // one wants to save, and Safari would let the newer one wait for ever.
     await b.visit(30, '?again');
     for (const deed of ['play', 'nap']) await b.listen(deed, 900);
     const second = await born(), had = await stored(b);
@@ -467,9 +471,47 @@ const jobs = {
     await wait(1000);
     await b.until('[ready]', 30);
     must((await b.listen('pet', 900)).lines.includes('[save] 6'), 'after a tap the older one goes on, with everybody\'s deeds');
-    b.no_errors();
+    const errors = b.errors.filter((e) => !/AudioContext was not|status of 404/.test(e)); // there is no page /parts/none
+    must(!errors.length, 'no other errors ' + errors.join(' | '));
     await b.kill();
     await comes_back(profile, 7);
+  },
+
+  // The player leaves while the page is busy in the storage. If it kept its hands on it in its sleep, the game would
+  // never start again in Safari, and Edge would throw the page out of its memory.
+  async leaves(profile) {
+    const b = await browser(profile);
+    const born = () => b.run('return window.born = window.born || Math.random()');
+    const go = async (js) => { await b.run(`setTimeout(() => { ${js} }, 50)`); await wait(1500); return born(); };
+    const copy = async () => Math.max(...Object.values(await stored(b)).map((text) => +(/^copy (\d+) /.exec(text) || [])[1] || 0));
+    await b.visit(30);
+    await b.listen('adopt', 900);
+    const first = await born();
+    await b.run(`const { transaction } = IDBDatabase.prototype; ${HOLD}
+      addEventListener('pageshow', () => { IDBDatabase.prototype.transaction = transaction; }, { capture: true, once: true })`);
+    await b.listen('feed', 900);
+    await go('location.href = "/parts/none"');
+    must(await go('history.back()') === first && await copy() === 2, `left in the middle of a copy, the page comes out of the memory and makes up for it: copy ${await copy()}`);
+    await b.run(HOLD);
+    await b.listen('play', 900);
+    await b.visit(10, '?next');
+    must(await told(b, '[home]') === '[home] fine ' && await copy() === 3, `left like that for the game itself, which starts: ${await told(b, '[home]')}, copy ${await copy()}`);
+    must(await go('history.back()') === first, 'the older page is still in the memory');
+
+    const free = await before(b, HOLD + "addEventListener('pageshow', (e) => { if (e.persisted) sessionStorage.setItem('back', 'from the memory'); });");
+    await b.send('Page.navigate', { url: `http://localhost:${server.address().port}/?held` });
+    await wait(1500);
+    must(!await told(b, '[home]'), 'a page that is still reading: ' + (await told(b, '[home]') || 'no home yet'));
+    await free();
+    await b.visit(10, '?next');
+    must(await told(b, '[home]') === '[home] fine ', 'left like that, the game starts: ' + await told(b, '[home]'));
+    await go('history.back()');
+    await b.until('[ready]', 10);
+    must(await b.run('return sessionStorage.getItem("back")') === 'from the memory' && await told(b, '[home]') === '[home] fine ', 'the older page comes out of the memory and opens the home anew: ' + await told(b, '[home]'));
+    const errors = b.errors.filter((e) => !/AudioContext was not|status of 404|in flight at once/.test(e));
+    must(!errors.length, 'no other errors ' + errors.join(' | '));
+    await b.kill();
+    await comes_back(profile, 4);
   },
 
   async clock(profile) {
@@ -500,7 +542,7 @@ const jobs = {
     await b.run('IDBObjectStore.prototype.put = window.put');
     must(await gone(8) && /name /.test((await stored(b))['home-a.txt'] || ''), 'there is room again: it is stored without another deed');
     // Browsers notice at the very end that there is no room, and take everything back.
-    await b.run(`let left = 0; IDBObjectStore.prototype.put = function (...a) {
+    await b.run(`IDBTransaction.prototype.commit = null; let left = 0; IDBObjectStore.prototype.put = function (...a) {
       left++;
       const ask = window.put.apply(this, a);
       ask.addEventListener('success', () => { if (!--left) this.transaction.abort(); });
@@ -565,6 +607,11 @@ const jobs = {
         return { page: innerWidth + 'x' + innerHeight, canvas: r.width + 'x' + r.height, pixels: c.width + 'x' + c.height, scrolls: document.documentElement.scrollHeight > innerHeight }`);
       must(got.page === got.canvas && got.pixels === `${width * deviceScaleFactor}x${height * deviceScaleFactor}` && !got.scrolls, `${name}: ${JSON.stringify(got)}`);
     }
+    // Another size for the picture alone, which the window doesn't tell.
+    await b.run('document.getElementById("home").style.bottom = "100px"');
+    await wait(500);
+    const pixels = await b.run('const c = document.getElementById("canvas"); return c.width + "x" + c.height');
+    must(pixels === '1920x980', 'the picture follows its own place: ' + pixels);
     b.no_errors();
     await b.kill();
   },

@@ -6,7 +6,6 @@ status: draft
 updated: 2026-12-30
 covers:
   - tests/engine/
-  - .github/workflows/iphone.yml
 ---
 
 # 0002 Engine
@@ -104,6 +103,6 @@ How the app is made, and what Google Play still wants: [Platforms](../technical/
 - Long or looping music, which love.js's readme calls "dodgy" in the build without threads. Only a short chirp was tried.
 - love.js was last changed in May 2024. If a browser breaks it, repairing it is up to us.
 
-**To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window. For Android: `gh workflow run android.yml`, about 4 of GitHub's free minutes. For the iPhone: `gh workflow run iphone.yml -f phones=both`; the run's files hold the results and the pictures for five days. It costs about 90 of GitHub's free minutes.
+**To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window. For Android: `gh workflow run android.yml`, about 4 of GitHub's free minutes. The iPhone's simulator now plays the [game itself](../technical/game.md#the-iphone) instead of this test.
 
 **An app for the iPhone** wasn't built. From [LÖVE's own pages](https://github.com/love2d/love) it needs a Mac with Xcode (GitHub's would do), LÖVE's source with its ready-made libraries for Apple, and our game packed into the app. Bringing it to players needs [Apple's paid membership](https://developer.apple.com/support/compare-memberships/); without one, an app runs only on own devices, for seven days at a time.

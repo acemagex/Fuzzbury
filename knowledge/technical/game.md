@@ -11,6 +11,7 @@ covers:
   - tests/game/
   - tools/game.js
   - tools/test-game.js
+  - .github/workflows/iphone.yml
 ---
 
 # The game program
