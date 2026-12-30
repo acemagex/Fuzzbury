@@ -17,7 +17,7 @@ The [engine](../decisions/0002-engine.md) is a proposal until the author settles
 
 ## The one rule
 
-**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, on a [pocket board](pocket-boards.md) and on Roblox.
+**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, on a [pocket board](pocket-boards.md) and on Roblox. The same is being done for the screens and the content: [One game, every platform](one-game.md).
 
 | Folder | What it holds |
 |---|---|

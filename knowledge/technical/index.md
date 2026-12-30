@@ -11,6 +11,7 @@ updated: 2026-12-30
 | Page | Read it when you |
 |---|---|
 | [Architecture](architecture.md) | write code, or decide where something belongs |
+| [One game, every platform](one-game.md) | add a feature, a minigame or content, or work on what a platform provides |
 | [The game program](game.md) | work on screens, saving or sound, or add a species or a language |
 | [The web page](web-page.md) | work on the page, its saves, or anything for the iPhone's Safari |
 | [Windows, Raspberry Pi and Mac](desktop.md) | make or try the builds for computers, or tell somebody how to install one |

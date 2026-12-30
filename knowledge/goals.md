@@ -37,3 +37,4 @@ It grows out of Leia, a small pixel pet the author loved. That game stays as it 
 ## Decided on 2026-12-30
 
 - **The first art style is a placeholder.** "Not sure I love it. Use it as placeholder for now, and just solve all the technical details instead." See [Art style](design/art-style.md).
+- **One game for every platform.** "I'd like to make sure we're building as much as possible in the form of a platform agnostic API, so that we can modify and build features and content with reasonable expectations that everything works when translated to every platform." A refactor "at any scale" is fine for that. See [One game, every platform](technical/one-game.md).
