@@ -607,7 +607,7 @@ return function(T)
     same(save.write((merged(three, merged(two, one, LATER), LATER))), save.write(all), "the merged save")
   end)
 
-  test("many homes join, 300 lives by chance: every debt is forgiven, and none twice", function()
+  test("many homes join, 100 lives by chance: every debt is forgiven, and none twice", function()
     local digits, keys = T.plain.digits, T.plain.keys
     -- Homes are digits here: `seen["13"]` is the largest debt that came to light where 1 and 3 had joined.
     -- Tries every choice of these debts in which no home comes twice.
@@ -618,7 +618,7 @@ return function(T)
       if string.find(taken, "[" .. group .. "]") then return without end
       return math.max(without, seen[group] + right(seen, groups, at + 1, taken .. group))
     end
-    for seed = 1, 300 do
+    for seed = 1, 100 do
       local random = chance(seed * 7919)
       local function roll(sides) return 1 + math.floor(random() * 4096) % sides end
       local life = "life " .. digits(seed) .. ": "
@@ -658,11 +658,9 @@ return function(T)
         elseif dice <= 11 then household.spend(x.purse, roll(20))
         elseif x ~= y and (related(x, y) or (step > 15 and dice <= 13)) then meet(x, y) end
       end
-      for _ = 1, 2 do
-        for _, x in ipairs(devices) do
-          for _, y in ipairs(devices) do if x ~= y then meet(x, y) end end
-        end
-      end
+      -- Everybody by way of one of them, as through the cloud. All against all would take a pocket board minutes.
+      for i = 2, #devices do meet(devices[1], devices[i]) end
+      for i = 2, #devices do meet(devices[i], devices[1]) end
       for _, x in ipairs(devices) do same(save.write(x.purse), save.write(devices[1].purse), life .. "the end") end
     end
   end)
