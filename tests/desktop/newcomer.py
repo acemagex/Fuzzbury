@@ -248,9 +248,9 @@ def paste(name, answers, env):
 
 
 def traces():
-    """Everything in the friend's own folder that is called after the game."""
-    found = [os.path.join(where, n) for where, folders, names in os.walk(HOME) for n in folders + names if "fuzzbury" in n.lower()]
-    return sorted(f[len(HOME) + 1:] for f in found)
+    """Everything of the friend's and of the computer's own programs that is called after the game."""
+    return sorted(os.path.join(where, n) for top in (HOME, "/usr/local") for where, folders, names in os.walk(top)
+                  for n in folders + names if "fuzzbury" in n.lower())
 
 
 SUDO_ASKS = "password for friend:"
@@ -283,6 +283,17 @@ def main():
     say("deeds on the disk:", had, sorted(os.listdir(PETS)))
     picture("3-pet")
 
+    say("--- the menu, right after installing")
+    close_the_game()
+    remote.key(0xffeb)  # the key with the picture, which opens the Pi's menu
+    time.sleep(2)
+    picture("4-menu")
+    remote.key(*"fuzz")
+    time.sleep(1.5)
+    picture("5-menu-search")
+    remote.key(0xff0d)
+    wait("the menu starts it", window)
+
     say("--- pull the plug, switch on again")
     pull_the_plug()
     switch_on()
@@ -291,30 +302,19 @@ def main():
     tap(480, 500)
     now = wait("the same home goes on", lambda: deeds() > had and deeds())
     assert now == had + 1, f"{had} deeds became {now}"
-    picture("4-after-the-plug")
+    picture("6-after-the-plug")
 
     say("--- the icon on the desktop")
     close_the_game()
     time.sleep(1)
-    picture("5-desktop")
+    picture("7-desktop")
     spot = our_icon()
     say("our icon is at", spot)
     assert spot, "no icon of ours on the desktop"
     remote.click(*spot, times=2)
     wait("a double click starts it, without a question", window)
     time.sleep(2)
-    picture("6-from-the-icon")
-
-    say("--- the menu")
-    close_the_game()
-    remote.key(0xffeb)  # the key with the picture, which opens the Pi's menu
-    time.sleep(2)
-    picture("7-menu")
-    remote.key(*"fuzz")
-    time.sleep(1.5)
-    picture("8-menu-search")
-    remote.key(0xff0d)
-    wait("the menu starts it", window)
+    picture("8-from-the-icon")
 
     say("--- small screens")
     close_the_game()
@@ -322,7 +322,7 @@ def main():
     for size in ("800x480", "480x320"):
         ask("wlr-randr", "--output", name, "--custom-mode", size)
         time.sleep(2)
-        start([HOME + "/.local/bin/fuzzbury", "--seconds", "6"], "small.txt", desktop)
+        start(["/usr/local/bin/fuzzbury", "--seconds", "6"], "small.txt", desktop)
         w = wait("a window", window)
         time.sleep(3)
         say(size, window())
@@ -336,19 +336,19 @@ def main():
 
     say("--- the line again: remove")
     had = deeds()
-    paste("line-2-remove", {AGAIN: "remove"}, desktop)
+    paste("line-2-remove", {AGAIN: "remove", SUDO_ASKS: "secret"}, desktop)
     left = traces()
     say("left:", left)
-    assert all(t.startswith(".local/share/fuzzbury") for t in left), "something stayed behind"
+    assert all(t.startswith(PETS) for t in left), "something stayed behind"
     assert deeds() == had, "the pets are not as they were"
     time.sleep(2)
     picture("10-removed")
 
     say("--- the line from another computer, without a screen")
-    text = paste("line-3-from-afar", {AUTOSTART: "n"}, BASE)
+    text = paste("line-3-from-afar", {SUDO_ASKS: "secret", AUTOSTART: "n"}, BASE)
     assert "own screen" in text and not window()
     assert not os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
-    start([HOME + "/.local/bin/fuzzbury"], "back.txt", desktop)
+    start(["/usr/local/bin/fuzzbury"], "back.txt", desktop)
     wait("a window", window)
     time.sleep(2)
     tap(480, 500)
@@ -356,9 +356,9 @@ def main():
     picture("11-back")
 
     say("--- the line once more: a newer version, and autostart after all")
-    paste("line-4-newer", {AGAIN: "", AUTOSTART: "y"}, desktop)
+    paste("line-4-newer", {AGAIN: "", SUDO_ASKS: "secret", AUTOSTART: "y"}, desktop)
     assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop")
-    paste("line-5-keep", {AGAIN: "", KEEP: ""}, desktop)
+    paste("line-5-keep", {AGAIN: "", SUDO_ASKS: "secret", KEEP: ""}, desktop)
     assert os.path.exists(HOME + "/.config/autostart/fuzzbury.desktop"), "Enter alone must not change it"
     say("all well")
 
@@ -370,7 +370,7 @@ except Exception as problem:
     try:
         picture("problem")
         print(ask("ps", "-u", "friend", "-o", "pid,stat,etimes,args"))
-        print("the game says:", ask("timeout", "20", HOME + "/.local/bin/fuzzbury", "--mute", "--seconds", "5"))
+        print("the game says:", ask("timeout", "20", "/usr/local/bin/fuzzbury", "--mute", "--seconds", "5"))
         print(open(f"{OUT}/session.txt").read()[-3000:])
     except Exception as more:
         say(repr(more))

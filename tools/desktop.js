@@ -73,6 +73,7 @@ function linux(address) {
   const folder = empty(path.join(out, 'linux')), file = path.join(folder, 'install.sh');
   const files = {
     fuzzbury: Buffer.from(mine('fuzzbury.sh')),
+    'fuzzbury.desktop': Buffer.from(mine('fuzzbury.desktop')),
     'fuzzbury.love': love([['icon.png', icon.png(64)]]), // for the window; game/conf.lua takes it if it is there
     'icon.png': icon.png(256),
   };

@@ -1,81 +1,65 @@
 #!/bin/sh
-# Fuzzbury on a Raspberry Pi or another Linux. install.sh puts this file beside the game.
+# Fuzzbury on a Raspberry Pi or another Linux. install.sh puts this file beside the game, and /usr/local/bin/fuzzbury
+# leads to it.
 #
 #   fuzzbury                     plays
+#   fuzzbury icon                puts the icon on this user's desktop
 #   fuzzbury autostart on|off    starts it by itself after the desktop has come up, or no longer
 #   fuzzbury remove              takes the program away. The pets stay where they are
-#
-# Everything lies in the user's own folder; nothing here needs a password.
 
-program=$(dirname "$(readlink -f "$0")")
-data=${XDG_DATA_HOME:-$HOME/.local/share}
-pets=$data/fuzzbury # LÖVE picks this folder, for a finished program that conf.lua calls "fuzzbury"
-menu=$data/applications/fuzzbury.desktop
+program=/usr/local/lib/fuzzbury
+menu=/usr/local/share/applications/fuzzbury.desktop
+pets=${XDG_DATA_HOME:-$HOME/.local/share}/fuzzbury # LÖVE picks this folder, for a finished program that conf.lua calls "fuzzbury"
 autostart=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/fuzzbury.desktop
 desktop=$(xdg-user-dir DESKTOP 2> /dev/null)
 if [ -z "$desktop" ] || [ "$desktop" = "$HOME" ]; then desktop=$HOME/Desktop; fi
+icon=$desktop/fuzzbury.desktop
 
-entry() {
-  cat << END
-[Desktop Entry]
-Type=Application
-Name=Fuzzbury
-Comment=A cozy home for a pet
-Exec="$program/fuzzbury"
-Icon=$program/icon.png
-Terminal=false
-Categories=Game;
-StartupWMClass=fuzzbury
-END
+# Puts a finished file in its place. The file manager looks the moment a file appears, and would go on showing
+# "fuzzbury.desktop" as the icon's name if it met an empty one.
+place() {
+  new=$HOME/.fuzzbury.new
+  cat > "$new"
+  chmod "$1" "$new"
+  mv "$new" "$2"
 }
 
-link() {
-  cat << END
+case ${1:-} in
+  icon)
+    if [ ! -d "$desktop" ]; then exit; fi
+    if command -v pcmanfm > /dev/null; then
+      # What the Raspberry Pi's own "Add to desktop" writes. Its file manager starts what such a link leads to without
+      # a question only if it is installed for the whole computer; that is why the menu entry isn't in the user's folder.
+      place 644 "$icon" << END
 [Desktop Entry]
 Type=Link
 Name=Fuzzbury
 Icon=$program/icon.png
 URL=$menu
 END
-}
-
-# Puts a finished file in its place. The file manager looks the moment a file appears, and would go on showing
-# "fuzzbury.desktop" as the icon's name if it met an empty one.
-place() {
-  cat > "$program/new.desktop"
-  chmod "$1" "$program/new.desktop"
-  mv "$program/new.desktop" "$2"
-}
-
-case ${1:-} in
-  menu)
-    mkdir -p "$(dirname "$menu")" "$HOME/.local/bin"
-    entry | place 644 "$menu"
-    ln -sf "$program/fuzzbury" "$HOME/.local/bin/fuzzbury"
-    if [ -d "$desktop" ]; then
-      if command -v pcmanfm-pi > /dev/null || command -v pcmanfm > /dev/null; then
-        # What the Raspberry Pi's own "Add to desktop" writes. A copy of the entry that may be run would make
-        # the file manager ask at every double click what to do with it.
-        link | place 644 "$desktop/fuzzbury.desktop"
-      else
-        # Other desktops start an entry only if it may be run, and some want to be told that it is trusted.
-        entry | place 755 "$desktop/fuzzbury.desktop"
-        gio set "$desktop/fuzzbury.desktop" metadata::trusted true 2> /dev/null || true
-      fi
+    else
+      # Other desktops start an entry only if it may be run, and some want to be told that it is trusted.
+      place 755 "$icon" < "$menu"
+      gio set "$icon" metadata::trusted true 2> /dev/null || true
     fi
     ;;
   autostart)
     if [ "${2:-}" = on ]; then
       mkdir -p "$(dirname "$autostart")"
-      entry | place 644 "$autostart"
+      place 644 "$autostart" < "$menu"
     else
       rm -f "$autostart"
     fi
     ;;
   autostarts) [ -e "$autostart" ] ;;
   remove)
-    rm -f "$menu" "$autostart" "$desktop/fuzzbury.desktop" "$HOME/.local/bin/fuzzbury"
-    if [ -f "$program/fuzzbury.love" ]; then rm -rf "$program"; fi
+    if [ "$(id -u)" = 0 ]; then
+      rm -rf "$program" "$menu" /usr/local/bin/fuzzbury
+    else
+      sudo -n true 2> /dev/null || echo "If it asks for a password, that is the one of this computer. You won't see anything while you type."
+      sudo rm -rf "$program" "$menu" /usr/local/bin/fuzzbury || exit
+    fi
+    rm -f "$icon" "$autostart"
     echo "Fuzzbury is gone from this computer. Your pets are still here, in case you come back:"
     echo "  $pets"
     ;;
