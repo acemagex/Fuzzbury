@@ -35,7 +35,7 @@ It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberr
 | `app.lua` | the home, its pet, the screen in front; every deed of the player goes through it |
 | `saving.lua`, `settings.lua` | the home and the settings on the disk |
 | `layout.lua` | where everything goes on a screen of any size |
-| `screens/` | each gives its spots to touch and draws itself: adopt, home, name, settings, notice |
+| `screens/` | each gives its spots to touch and draws itself: adopt, home, care, name, settings, notice |
 | `touch.lua` | finger, mouse and keys, which all end at a spot |
 | `actor.lua` | what the pet can be seen doing; `core/` says when, `content/moments.lua` how |
 | `pack.lua`, `look.lua`, `letters.lua` | the packed drawings; how everything looks; what our letters can show |

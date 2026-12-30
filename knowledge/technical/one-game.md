@@ -35,20 +35,19 @@ Measured on 2026-12-30.
 | | Lines | LÖVE | Boards | Roblox (Luau) |
 |---|---|---|---|---|
 | `core/` | 930 | used | used | tested |
-| `content/` | 182 | used | **not used** | tested |
-| `game/` | 1,698 | used | **not used** | tested |
+| `content/` | 183 | used | **not used** | tested |
+| `game/` | 1,908 | used | **not used** | tested |
 | each platform's own part | | 589, `love2d/` | 652 lines of C, for the pet alone | nothing yet |
 
 The six platforms with LÖVE run the very same program, and Steam will. What is missing for the rest:
 
 - **The boards have a copy of their own** of how a pet moves and in what order a room is drawn (`pocket/main/main.c`). They leave out which movement it is, the droppings, the signs, the sounds and the buttons. A new movement in `content/` doesn't show up there.
-- **The layout doesn't fit a board.** It needs 232 of our pixels in height and the 1.8 has 224 at double size. So everything would be drawn at single size there, with buttons 3 mm wide.
 
 ## What a platform provides
 
 **The list is `game/platform.lua`,** with a line on each function: getting a file, time, chance and a log, three for the disk, two for sound, six for drawing, and `can`, a yes or no for what isn't possible everywhere. The game reaches nothing else. A part that lacks one of them, or gives a time that isn't whole, is refused at the start.
 
-**A new platform** makes such a table and hands it over: `local app = require("game.app")(platform)`. Then it tells the game what happens, as listed in `game/app.lua` under "What the platform tells the game": the screen's size, that time has passed, fingers, keys, that the player is back. LÖVE's part is `love2d/platform.lua`.
+**A new platform** makes such a table and hands it over: `local app = require("game.app")(platform)`. Then it tells the game what happens, as listed in `game/app.lua` under "What the platform tells the game": the screen's size, and for a small one how large a finger is on it and how round its corners are, that time has passed, fingers, keys, that the player is back. LÖVE's part is `love2d/platform.lua`.
 
 - **A file may come later.** `load` gives nil while it is on its way, and the game goes on without it. With `soon` the game says what the player may want to see next. The web page fetches it then, and a board does nothing: there a species is only loaded when it is shown.
 - **Species and languages** stand in `content/list.lua`, which `tools/game.js` makes from the names of the files. No platform has to look into a folder.
@@ -69,15 +68,16 @@ What isn't on it, and why:
 4. **The list above grows only** when all three kinds of platform can do the new thing, or when it comes with a yes or no.
 5. **A minigame runs in steps of a fixed length,** apart from the drawing. On a slow board it looks less smooth and plays the same.
 6. **Numbers stay small enough for a board:** broken ones are exact to 7 digits there. So let a clock that counts seconds start anew, take a chance with `core.plain.between`, and write a number with `core.plain.digits`: `%.0f` rounds the time there, and `tostring` can make 2 into "2.0".
+7. **A new screen works on a small one too** ([the layout of the boards](pocket-boards.md#the-layout)): where `app.view.small` is true, it takes its rows for buttons from `app.view.rows`. The size of the screen decides that, not the platform.
 
 ## How we know that it holds
 
 - `game/` and `content/` run in the same cage as `core/` (`tests/core/cage.lua`): whoever reaches for LÖVE, a file or the time gets an error.
 - **No line of them names a platform** (`tools/check-platforms.js`), not even one that no test reaches. Comments may.
-- **One day, played on every Lua,** for each pull request (`tests/game/day.lua`): adopt, care, play, leave, come back, damaged saves, on six kinds of screen. Every picture, sound and save becomes part of a line for its scene, and one line that differs turns the check red. `node tools/test-luas.js "phone, adopted"` shows all that is in one.
-- **The same day in pictures,** by hand before and after a change to how the game draws: `node tests/game/pictures.js` takes 288 on Windows or on the web page, and finds each pixel that differs from an earlier version.
+- **One day, played on every Lua,** for each pull request (`tests/game/day.lua`): adopt, care, play, leave, come back, damaged saves, on six kinds of screen, two of them pocket boards. Every picture, sound and save becomes part of a line for its scene, and one line that differs turns the check red. `node tools/test-luas.js "phone, adopted"` shows all that is in one.
+- **The same day in pictures,** by hand before and after a change to how the game draws: `node tests/game/pictures.js` takes 290 on Windows or on the web page, and finds each pixel that differs from an earlier version.
 - **Each platform's own part passes one small test** of the list above, `tests/game/platform.lua`: files, time, chance, a disk that changes no byte, every sound, and that each area, drawing and letter lies where it should in its own colours, pixel by pixel. LÖVE's does. Without a window it is part of `node tools/check.js`; with real pictures `pictures.js` runs it first.
-- **Content is checked as data,** on every Lua (`tests/game/content.lua`): a species, movement or language that lacks a word, a sound, a sign, a drawing or a letter turns the check red. So does a text that sticks out of its button, bar or card, or lies on another one. The longest words and the widest name are tried on the narrowest screen of each kind, and every picture of the day is looked at the same way.
+- **Content is checked as data,** on every Lua (`tests/game/content.lua`): a species, movement or language that lacks a word, a sound, a sign, a drawing or a letter turns the check red. So does a text that sticks out of its button, bar or card, or lies on another one. The longest words and the widest name are tried on the narrowest screen of each kind, and every picture of the day is looked at the same way. On a small screen nothing to read or to touch may lie under a round corner, and no button may be narrower than a finger.
 - **Art stays small enough for a board** (`tools/check-content.js`). The limits stand there and are guesses until a real board has run the game.
 
 ## What stays different
