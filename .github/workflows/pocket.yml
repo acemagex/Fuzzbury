@@ -30,7 +30,7 @@ jobs:
       - name: Build Lua 5.1 and Lua 5.5 with 32 bits, fetch Luau
         if: steps.kept.outputs.cache-hit != 'true'
         run: bash tools/get-luas.sh ~/luas
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         id: emulator
         with:
           path: ~/emulator
@@ -38,8 +38,13 @@ jobs:
       - name: Build Espressif's emulator with plug-ins
         if: steps.emulator.outputs.cache-hit != 'true'
         run: bash pocket/trial/get-emulator.sh ~/emulator
+      - uses: actions/cache/save@v6 # at once: the usual way keeps nothing when a later step fails
+        if: steps.emulator.outputs.cache-hit != 'true'
+        with:
+          path: ~/emulator
+          key: ${{ steps.emulator.outputs.cache-primary-key }}
       - name: What the emulator needs to run
-        run: sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libglib2.0-dev > /dev/null
+        run: sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libslirp0 libglib2.0-dev > /dev/null
       - name: Play on the Luas of this machine, and compile the game for the board
         run: |
           node tools/art.js pack
