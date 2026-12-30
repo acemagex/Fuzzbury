@@ -54,12 +54,12 @@ const heard = () => fs.readFileSync(LOG, 'utf8').split('\n').slice(0, -1); // th
 // Everything the program has printed since `mark`; print() lands in Android's log.
 const printed = (mark = 0) => heard().filter((l) => l.includes('[LOVE]')).slice(mark);
 
-function waitFor(what, mark) {
+function waitFor(what, mark, fits = () => true) {
   const until = Date.now() + PATIENCE * 1000;
   for (;;) {
     for (const line of printed(mark)) {
       const found = line.match(what);
-      if (found) return found;
+      if (found && fits(found)) return found;
     }
     if (Date.now() > until) throw new Error(`${what} never came. The program printed:\n${printed().join('\n') || '(nothing)'}`);
     sleep(0.3);
@@ -152,11 +152,12 @@ function main() {
 
   const beforeTurn = printed().length;
   adb('emu', 'rotate');
-  const [, w, h] = waitFor(/\[size\] (\d+)x(\d+)/, beforeTurn).map(Number);
+  const wide = (size) => +size[1] > +size[2]; // Android's bars coming or going change the size too
+  const [, w, h] = waitFor(/\[size\] (\d+)x(\d+)/, beforeTurn, wide).map(Number);
   sleep(3);
   picture('3-turned');
   step('turned', { w, h, ...tap({ w, h }) });
-  must(w > h && result.steps.turned.pats === 3, 'it did not turn, or the tap after it did not count');
+  must(result.steps.turned.pats === 3, 'the tap after turning did not count');
 
   const beforeLeaving = printed().length;
   shell('input keyevent HOME');
