@@ -21,9 +21,10 @@ One home, one pet, and all rules of `core/`. The pictures, icons, sounds, the tu
 node tools/art.js pack       the drawings, once and after each change to art/
 node tools/game.js run       start it in a window; add --later 12 to be 12 hours ahead, more in game/main.lua
 node tools/game.js web       the web page, into build/web/
+node tools/desktop.js        what a player on a PC, a Raspberry Pi or a Mac gets: desktop.md
 ```
 
-It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder.
+It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberry Pi brings its own LÖVE, 11.3 or later, so use nothing that came after 11.3.
 
 ## How it is built
 
@@ -63,7 +64,7 @@ Each deed is on the disk before the next picture.
 - **A failed write** is told to the player, and the next deed brings everything.
 - **Two windows with the same home:** the later one notices that the save has moved on, and opens it before it writes.
 
-A finished program (`.exe`) keeps its saves in another folder than a `.love` file: `%APPDATA%/fuzzbury` and `%APPDATA%/LOVE/fuzzbury`. So players only ever get one of the two.
+**Where:** a finished program keeps them in `%APPDATA%/fuzzbury` on Windows, and in [its folder on each other system](desktop.md#where-the-pets-live). A `.love` file has another folder, `%APPDATA%/LOVE/fuzzbury`. So players only ever get finished programs.
 
 **For whoever builds accounts:**
 
@@ -109,7 +110,7 @@ On the slow line the engine's file alone takes 9.3 of the 11 seconds. Our own pa
 | Command | What it does |
 |---|---|
 | `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
-| `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file |
+| `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file; with `-Program <Fuzzbury.exe>` the finished one |
 | `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, a wrong clock and a full storage |
 
 The first can't tell whether a shader compiles or a picture looks right. After changing `paint.lua`, run one of the others and look at its pictures.

@@ -27,6 +27,7 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 | Platform | Costs | Before the first release |
 |---|---|---|
 | Web page | a domain | nothing |
+| [Windows, Raspberry Pi, Mac](desktop.md) | nothing; opening without a warning costs extra on Windows and Mac | nothing |
 | Pocket boards | nothing, apart from a board to test on | its own version, sharing the rules and the art |
 | Android | $25 once | a new personal account needs a test with 12 people for 14 days |
 | iPhone and iPad | $99 a year | building needs a Mac; an app must be more than a repackaged website |
@@ -86,7 +87,9 @@ A backup may bring the save and the home key to a new phone, never the device's 
 - **iPhone:** a backup takes an app's data, so the save too, apart from files [marked as excluded](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup): the label and the device's own key get that mark. Writing a file anew can take it away, so it is set each time. The home key lies in the key chain instead. Not looked up: copying straight from one iPhone to another.
 - **Steam Cloud** takes the files that [we name](https://partner.steamgames.com/doc/features/cloud).
 
-## Raspberry Pi
+## Windows, Raspberry Pi and Mac
+
+How the builds are made, and what somebody sees who gets one: [its own page](desktop.md).
 
 - The graphics chip of the Raspberry Pi 0 to 3 family offers OpenGL ES 2.0, not 3.0. [Mesa](https://docs.mesa3d.org/drivers/vc4.html)
 - The device Leia runs on is a Zero 2 W with Debian 13 and a 480x320 touch screen.
