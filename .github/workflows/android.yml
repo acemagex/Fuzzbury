@@ -54,14 +54,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo rm -rf "$ANDROID_HOME/ndk" # compilers that nothing here uses; the emulator needs their room
+          df -h "$RUNNER_TEMP"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null > sdk.log || { tail -20 sdk.log; exit 1; }
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
-          # The 6 GB it would take for its own storage don't always fit on this machine.
-          device="$ANDROID_AVD_HOME/phone.avd/config.ini"
-          sed -i /^disk.dataPartition.size/d "$device"
-          echo disk.dataPartition.size=2G >> "$device"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
             -gpu swiftshader -memory 3072 > emulator.log 2>&1 &

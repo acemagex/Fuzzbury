@@ -3,7 +3,7 @@ title: 0002 Engine
 summary: LÖVE is the candidate; a small test on every kind of device decides.
 kind: decision
 status: draft
-updated: 2026-12-29
+updated: 2026-12-30
 covers:
   - tests/engine/
 ---
@@ -29,7 +29,7 @@ covers:
 |---|---|---|
 | Windows | it runs | **passed**, 2026-12-29 |
 | Web page, on a phone too | it starts within about 10 seconds, plays sound after a tap, and keeps its save | **passed in Edge shaped like a phone**, 2026-12-29; no real phone yet |
-| Android | it installs and runs | open |
+| Android | it installs and runs | **passed in Android's emulator**, 11 and 16, 2026-12-30; no real phone yet |
 | Raspberry Pi Zero 2 W with a 480x320 screen | at least 20 pictures a second, without a desktop | open |
 
 **Whatever wins,** it can't run on the [pocket boards](../technical/pocket-boards.md). They get a small player of their own, which shares the rules in `core/`.
@@ -63,11 +63,22 @@ The program is `tests/engine/`, the same for every device. All runs were on 2026
 
 **The build with threads** worked as well and wasn't faster here. It would mix sound beside the game, so that a busy moment can't make music stutter, and allow `love.thread`. It needs two special headers from the web host. Stay with the one without.
 
+**Android, LÖVE 11.5a,** on 2026-12-30 in Google's emulator on GitHub's machine, with Android 11 and 16. The app is the very file a phone gets: the emulator translates its ARM code.
+
+- **It installs and starts,** and Android gives it no permission.
+- **A tap** counts once and is saved; the chirp plays.
+- **It turns** while it runs, and a tap still finds the pet.
+- **It comes back as it was** after the home button and a change to dark mode.
+- **The pats are still there** after Android ended it and it was started again.
+- **Speed:** nothing learned. The emulator draws without a graphics chip, at 13 pictures a second.
+
+How the app is made, and what Google Play still wants: [Platforms](../technical/platforms.md).
+
 **What this can't show**
 
 - A real iPhone. Safari has rules of its own for sound, memory and storage, and none of this ran in it. It is the biggest open risk.
-- A real Android phone: its graphics, its heat, its real speed. Edge slows down only a part of the work.
+- A real Android phone: its graphics, its heat, its real speed, its sound in the ear. Edge slows down only a part of the work, and the emulator is no phone either.
 - Long or looping music, which love.js's readme calls "dodgy" in the build without threads. Only a short chirp was tried.
 - love.js was last changed in May 2024. If a browser breaks it, repairing it is up to us.
 
-**To run it again:** `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Both are silent and show no window.
+**To run it again:** `gh workflow run android.yml` for Android; `tests/engine/windows/measure.ps1` for Windows; `tests/engine/web/build.js`, then `measure.js` beside it, for the web. Those two are silent and show no window.

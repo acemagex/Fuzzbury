@@ -135,8 +135,9 @@ function main() {
   shell(`am start -W -n ${START}`);
   sleep(3);
   const back = tap({ w, h });
-  step('left and came back', { ...back, startedAnew: printed(beforeLeaving).some((l) => l.includes('[ready]')) });
-  must(back.pats === 4, 'it did not come back as it was');
+  const anew = printed(beforeLeaving).some((l) => l.includes('[ready]'));
+  step('left and came back', { ...back, startedAnew: anew });
+  must(back.pats === 4 && !anew, 'it did not come back as it was');
 
   shell(`am force-stop ${app.app}`);
   must(!shell(`pidof ${app.app} || true`), 'it did not end');
