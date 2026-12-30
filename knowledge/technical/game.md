@@ -28,7 +28,7 @@ It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberr
 
 ## How it is built
 
-**All that the game may ask of the outside stands in `game/platform.lua`:** files, clock, chance, disk, sound, drawing. `love2d/` makes it out of LÖVE ([One game](one-game.md)). A test hands in its own and runs everything without a window.
+**All that the game may ask of the outside stands in `game/platform.lua`:** files, clock, chance, disk, sound, drawing. `love2d/` makes it out of LÖVE ([One game](one-game.md)), and a test hands in its own.
 
 | File | What it does |
 |---|---|
@@ -38,7 +38,7 @@ It needs LÖVE 11.5 and love.js in `local/tools/` of the main folder. A Raspberr
 | `screens/` | each gives its spots to touch and draws itself: adopt, home, name, settings, notice |
 | `touch.lua` | finger, mouse and keys, which all end at a spot |
 | `actor.lua` | what the pet can be seen doing; `core/` says when, `content/moments.lua` how |
-| `pack.lua`, `look.lua` | the packed drawings; how a room, a button or a card looks |
+| `pack.lua`, `look.lua`, `letters.lua` | the packed drawings; how everything looks; what our letters can show |
 | `words.lua` | the language |
 | in `love2d/` | `main`, `platform`, `draw`, `sound`; `synth` makes the sounds, `parts` gets what the web page has left out |
 
@@ -49,10 +49,10 @@ It draws ten pictures a second, and as many as the screen can show only while so
 | New | What to add |
 |---|---|
 | species | its drawing in `art/species/`, `content/species/<name>.lua` (order, how it walks, its voice), and its word in `content/words/en.lua` |
-| language | a copy of `content/words/en.lua` named after it, such as `de.lua`. The button for it shows up in the settings by itself. A missing word is shown in English, and letters we haven't drawn come from LÖVE's own font |
-| sound, sign, movement | a line in `content/sounds.lua`, `signs.lua` or `moments.lua` |
+| language | a copy of `content/words/en.lua` named after it, such as `de.lua`. Its button shows up in the settings by itself. A missing word is shown in English. Its letters have to be in `art/font.txt` |
+| sound, movement, sign | a line in `content/sounds.lua` or `moments.lua`, a drawing in `art/signs/` |
 
-No word stands anywhere but in `content/words/`; a test looks for strays. The web page's own two sentences are there as well (`web_…`), and `tools/game.js` hands them over.
+The check tells what is missing. No word stands anywhere but in `content/words/`. The web page's own two sentences are there as well (`web_…`), and `tools/game.js` hands them over.
 
 ## Saving
 
@@ -113,4 +113,4 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 
 **A test from outside finds the buttons by itself:** the game prints `[spots] home feed=75,1129 ...`, in the screen's own pixels, whenever a screen opens or changes its size.
 
-The first two can't tell whether a picture looks right. After changing how it draws, run `pictures.js` before and after.
+The first two can't tell whether a picture looks right: after a change to that, run `pictures.js` before and after.
