@@ -3,7 +3,7 @@
 
 -- A name is one word with at most three digits (knowledge/technical/names-and-friends.md).
 local LONGEST, MOST_DIGITS = 12, 3
-local LETTER = "[%z\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
+local LETTER = "[\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
 
 return function(app, name, done)
   local screen = {}

@@ -10,7 +10,7 @@ vec4 effect(vec4 tint, Image picture, vec2 at, vec2 screen) {
   return Texel(coat, vec2((place + 0.5) / 64.0, 0.5)) * tint;
 }
 ]]
-local LETTER = "[%z\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
+local LETTER = "[\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
 
 return function(art, signs)
   local g = love.graphics

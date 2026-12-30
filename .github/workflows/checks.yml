@@ -2,7 +2,7 @@ name: checks
 
 on:
   push:
-    branches: [main, 'task/67-*'] # the second one only for a trial
+    branches: [main]
   pull_request:
 
 permissions:

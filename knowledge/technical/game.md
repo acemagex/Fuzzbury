@@ -91,7 +91,7 @@ A name is typed on keys of our own, since a phone's keyboard can't be opened fro
 
 Effects and music have a volume of their own. Music is off until the player turns on the radio in the room. The tune is made in small steps while the game runs, about 2 seconds after the tap, and then plays from memory.
 
-**On the web a looping tune is no problem:** in a hidden Edge a whole round had exactly the silence that the tune has itself, also with the processor slowed down 4 times (2026-12-30). That held for a tune in memory and for one read bit by bit. So real music, which takes about 10 MB a minute in memory, can be read bit by bit there. Not tried: a compressed file, and a real phone.
+**On the web a tune loops without a gap,** from memory and read bit by bit, also with the processor slowed down 4 times (hidden Edge, 2026-12-30). So real music, about 10 MB a minute in memory, can be read bit by bit. Not tried: a compressed file, and a real phone.
 
 ## The web page
 
@@ -102,6 +102,8 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 | Command | What it does |
 |---|---|
 | `node tools/test-game.js` | plays without a window or a sound, in about 3 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
+| `node tools/test-luas.js` | plays one fixed day in every Lua: [One game](one-game.md#how-we-know-that-it-holds) |
+| `node tests/game/pictures.js` | the same day in pictures, and what differs from an earlier version |
 | `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file; with `-Program <Fuzzbury.exe>` the finished one |
 | `node tests/game/web.js` | plays the web page in a hidden, muted Edge, also on slow lines, with a killed browser, older tabs, going back, a wrong clock and a full storage. With `?cloud` in its address the page says what it could send to a cloud |
 | `gh workflow run android.yml` | plays the [Android app](android.md) in the emulator, on GitHub's machine |
@@ -110,4 +112,4 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 
 **A test from outside finds the buttons by itself:** the game prints `[spots] home feed=75,1129 ...`, in the screen's own pixels, whenever a screen opens or changes its size.
 
-The first can't tell whether a shader compiles or a picture looks right. After changing `paint.lua`, run one of the others and look at its pictures.
+The first two can't tell whether a picture looks right. After changing `paint.lua`, run `pictures.js` before and after.
