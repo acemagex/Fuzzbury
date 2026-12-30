@@ -8,7 +8,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 
 const out = path.join(__dirname, '..', '..', '..', 'build', 'android');
 const app = JSON.parse(fs.readFileSync(path.join(out, 'app.json'), 'utf8'));
@@ -29,6 +29,8 @@ const adb = (...args) => adbBytes(...args).toString().trim();
 const shell = (line) => adb('shell', line);
 const sleep = (seconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
 const result = { app, device: {}, steps: {} };
+const LOG = path.join(out, 'device.log');
+let listener;
 
 function step(name, facts) {
   result.steps[name] = facts;
@@ -39,8 +41,15 @@ function picture(name, before = '') {
   fs.writeFileSync(path.join(out, name + '.png'), adbBytes('exec-out', before + 'screencap -p'));
 }
 
+// Android's log runs into a file from the start: asking the device for it takes seconds each time.
+function listen() {
+  adb('logcat', '-c');
+  listener = spawn('adb', ['logcat'], { stdio: ['ignore', fs.openSync(LOG, 'w'), 'ignore'] });
+}
+const heard = () => fs.readFileSync(LOG, 'utf8').split('\n').slice(0, -1); // the last line may be half there
+
 // Everything the program has printed since `mark`; print() lands in Android's log.
-const printed = (mark = 0) => adb('logcat', '-d', '-s', 'SDL/APP:V').split('\n').filter((l) => l.includes('[LOVE]')).slice(mark);
+const printed = (mark = 0) => heard().filter((l) => l.includes('[LOVE]')).slice(mark);
 
 function waitFor(what, mark) {
   const until = Date.now() + PATIENCE * 1000;
@@ -91,8 +100,7 @@ function main() {
   shell('wm density 210');
   shell('settings put global hide_error_dialogs 1'); // a slow machine's own complaints would cover the pictures
   shell('settings put system accelerometer_rotation 1');
-  adb('logcat', '-G', '16M');
-  adb('logcat', '-c');
+  listen();
 
   adb('install', path.join(out, 'app.apk'));
   const permissions = shell(`dumpsys package ${app.app}`).match(/android\.permission\.\w+/g) || [];
@@ -150,9 +158,8 @@ function main() {
 let problem = null;
 try { main(); } catch (e) { problem = e; }
 try {
-  const log = adb('logcat', '-d');
-  fs.writeFileSync(path.join(out, 'device.log'), log + '\n');
-  result.errors = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|\[LOVE\].*(Error|failed)/.test(l));
+  if (listener) listener.kill();
+  result.errors = heard().filter((l) => /FATAL EXCEPTION|Fatal signal|\[LOVE\].*(Error|failed)/.test(l));
   if (!problem && result.errors.length) problem = new Error('errors in the log:\n' + result.errors.join('\n'));
   if (problem) picture('problem');
 } catch (e) { problem = problem || e; }

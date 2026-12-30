@@ -3,7 +3,7 @@ title: Lessons
 summary: What went wrong once and could again, by subject.
 kind: router
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Lessons
@@ -14,7 +14,8 @@ One line for each: the rule, why, and the date. Better still is a check that cat
 |---|---|
 | [Core](core.md) | always; every session loads it, so only what bites everywhere belongs there |
 | [Web](web.md) | you work on the web page or with love.js |
+| [Android](android.md) | you work on the Android app, or run Android's emulator |
 
 Lessons that hold for all of the author's projects are in the Workshop: `node D:/Programming/Workshop/tools/ws.js lesson find <words>`. Its command checks catch some mistakes by themselves here too, such as `git add -A`.
 
-When a subject fills up (Android, Raspberry Pi, Roblox), it gets its own page, with `covers:` naming the files it is about.
+When a subject fills up (Raspberry Pi, Roblox), it gets its own page, with `covers:` naming the files it is about.
