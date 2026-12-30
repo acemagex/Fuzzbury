@@ -5,7 +5,7 @@
 --   load(name)            a file of the game, or nil
 --   chance(seed)          a random() that is the same everywhere
 --   draw(load)            makes what draws: `draw` in game/platform.lua
---   picture(app)          called for every single picture
+--   picture(app, screen)  called for every single picture; the screen is { w, h, shape }
 --   tell(text)            what else happened: a sound, a line of the log, a file written
 --   scene(screen, name, app, w, h)   the end of a scene, a good moment for a photo of w x h
 --
@@ -18,8 +18,9 @@ local SCREENS = {
   { name = "window", w = 960, h = 640 },
   { name = "small", w = 480, h = 320 },
   { name = "desktop", w = 1920, h = 1080 },
-  { name = "board", w = 368, h = 448 },
-  { name = "round", w = 466, h = 466 },
+  -- Two pocket boards (knowledge/technical/pocket-boards.md). Nobody can type there.
+  { name = "board", w = 368, h = 448, shape = { finger = 115, corner = 64 } },
+  { name = "round", w = 466, h = 466, shape = { finger = 94, corner = 233 } },
 }
 
 -- A picture takes 97/1024 s. Such steps add up without an error in every Lua, and never end just where a movement
@@ -62,7 +63,7 @@ local function play(with, number, screen)
     end
     local sounds = load("content.sounds")
     new.app = load("game.app")({
-      load = load, soon = soon, random = random, now = function() return clock end, can = { type = true },
+      load = load, soon = soon, random = random, now = function() return clock end, can = { type = not screen.shape },
       draw = with.draw(load),
       say = function(format, ...) with.tell("says " .. string.format(format, ...)) end,
       disk = {
@@ -84,7 +85,7 @@ local function play(with, number, screen)
         volume = function(kind, volume) with.tell(string.format("volume of %s %d", kind, math.floor(volume * 100 + 0.5))) end,
       },
     })
-    new.app.resize(screen.w, screen.h, screen.safe)
+    new.app.resize(screen.w, screen.h, screen.safe, screen.shape)
     return new
   end
   local function start()
@@ -102,7 +103,7 @@ local function play(with, number, screen)
         if left == 0 then game.coming[what], here[what] = nil, true end
       end
       app.update(STEP / SECOND)
-      with.picture(app)
+      with.picture(app, { w = w, h = h, shape = screen.shape })
     end
   end
   local function scene(name)
@@ -132,6 +133,10 @@ local function play(with, number, screen)
     app.release(x, y)
     pass(0.1)
   end
+  local function care(what)
+    if spot("care") then tap("care") end -- on a small screen the four stand on a card
+    tap(what)
+  end
   local function text(all)
     for letter in string.gmatch(all, "[^\128-\191][\128-\191]*") do app.text(letter) end
   end
@@ -155,10 +160,12 @@ local function play(with, number, screen)
   scene("strokes before adopting")
 
   tap("name")
-  for _ = 1, 12 do tap("delete") end
-  tap("done") -- no name, so the card stays
+  if spot("delete") then
+    for _ = 1, 12 do tap("delete") end
+    tap("done") -- no name, so the card stays
+  end
   text("zo\195\171 !")
-  tap("key q")
+  if spot("key q") then tap("key q") end
   text("1234")
   app.key("backspace")
   scene("types a name")
@@ -177,12 +184,17 @@ local function play(with, number, screen)
 
   skip(20 * HOUR)
   scene("needs a lot")
+  if spot("care") then
+    tap("care")
+    scene("what it needs")
+    tap("back")
+  end
   for _, what in ipairs({ "feed", "play", "nap", "wash" }) do
-    tap(what)
+    care(what)
     scene(what)
     pass(3)
   end
-  for _ = 1, 4 do tap("feed") end
+  for _ = 1, 4 do care("feed") end
   scene("had enough")
   pass(6)
   local x, y = place("pet")
@@ -210,7 +222,7 @@ local function play(with, number, screen)
     end
   end
   tap("rename")
-  text("x")
+  if spot("delete") then text("x") else tap("another") end
   scene("a new name")
   tap("done")
   scene("renamed")
@@ -238,10 +250,10 @@ local function play(with, number, screen)
   start()
   scene("opened again")
   w, h = screen.h, screen.w
-  app.resize(w, h)
+  app.resize(w, h, nil, screen.shape)
   scene("turned")
   w, h = screen.w, screen.h
-  app.resize(w, h, screen.safe)
+  app.resize(w, h, screen.safe, screen.shape)
 
   local age = app.looks.age
   for _ = 1, 60 do

@@ -1,5 +1,6 @@
 -- A card to type a name on. Its keys are our own, so it works alike where there is no keyboard: on a phone, on a
--- touch screen alone, with nothing but a mouse. A real keyboard works too. Where nobody can type, it only suggests names.
+-- touch screen alone, with nothing but a mouse. A real keyboard works too. Where nobody can type, or the keys would be too
+-- small for a finger, it only suggests names.
 
 -- A name is one word with at most three digits (knowledge/technical/names-and-friends.md).
 local LONGEST, MOST_DIGITS = 12, 3
@@ -51,9 +52,16 @@ return function(app, name, done)
   end
 
   function screen.spots()
-    local stage, spots = app.view.stage, {}
+    local view, stage, spots = app.view, app.view.stage, {}
     local function add(id, x, y, w, h, act, label)
       spots[#spots + 1] = { id = id, x = stage.x + x, y = stage.y + y, w = w, h = h, act = act, label = label }
+    end
+    if view.small then
+      stage = { x = 0, y = 0 }
+      local left, right = view.split(view.rows(1, 44)[1])
+      add("another", left.x, left.y, left.w, left.h, another, app.words("adopt_other"))
+      add("done", right.x, right.y, right.w, right.h, finish, app.words("name_done"))
+      return spots
     end
     for r, keys in ipairs(typing and rows or {}) do
       local wide = math.min(15, math.floor(150 / #keys))
@@ -79,11 +87,11 @@ return function(app, name, done)
 
   function screen.draw(look)
     local stage = app.view.stage
-    local middle = stage.x + 80
+    local middle, top = stage.x + 80, app.view.small and math.floor(app.view.h / 2) - 40 or stage.y
     look.card(stage)
-    look.text(app.words("name_title"), middle, stage.y + 7, "ink", "center")
-    look.fill("snow+", stage.x + 20, stage.y + 19, 120, 16)
-    look.text(table.concat(letters) .. "_", middle, stage.y + 23, "ink-", "center")
+    look.text(app.words("name_title"), middle, top + 7, "ink", "center")
+    look.fill("snow+", stage.x + 20, top + 19, 120, 16)
+    look.text(table.concat(letters) .. (typing and "_" or ""), middle, top + 23, "ink-", "center")
     for _, spot in ipairs(screen.spots()) do look.button(spot, spot.label) end
   end
 

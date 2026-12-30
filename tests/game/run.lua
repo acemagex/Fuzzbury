@@ -274,9 +274,9 @@ local fine, why = pcall(function()
       draw, see = fits(note(load_here, digits, tell), load_module("game.letters")(load_module("art.pack").letters))
       return draw
     end,
-    picture = function(app)
+    picture = function(app, screen)
       pictures = pictures + 1
-      see(app.view)
+      see(app, screen)
       app.draw()
     end,
     scene = function(screen, name)

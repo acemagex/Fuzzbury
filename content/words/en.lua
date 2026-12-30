@@ -13,6 +13,7 @@ return {
   adopt = "adopt",
   adopted = "welcome home, {name}!",
 
+  care = "care", -- opens the four below on a small screen
   feed = "feed",
   play = "play",
   nap = "nap",

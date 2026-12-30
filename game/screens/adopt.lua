@@ -12,6 +12,9 @@ return function(app)
   show()
   for _, species in ipairs(app.species) do app.world.soon("art.species." .. species) end
 
+  -- On a small screen four buttons need two rows, so the pet sits further back.
+  local function further() return app.view.small and app.home.pet[2] - app.home.walks[2] or 0 end
+
   local function other(by)
     at = (at - 1 + by) % #app.species + 1
     coat = 1
@@ -33,7 +36,7 @@ return function(app)
     add("adopt", b[4], function()
       if coats()[coat] then app.adopt(app.species[at], coats()[coat], name) end
     end)
-    add("pet", { x = stage.x + 50, y = stage.y + 80, w = 60, h = 64 }, function() app.perform("stroke") end)
+    add("pet", { x = stage.x + 50, y = stage.y + 80 - further(), w = 60, h = 64 }, function() app.perform("stroke") end)
     return spots
   end
 
@@ -43,6 +46,7 @@ return function(app)
 
   function screen.update()
     if not app.looks.coat then show() end
+    if app.view.small then app.actor.y = app.home.pet[2] - further() end
   end
 
   function screen.draw(look)
@@ -55,9 +59,13 @@ return function(app)
     look.bars()
     local stage = view.stage
     local middle = stage.x + math.floor(stage.w / 2)
-    look.plate({ words("adopt_title") }, middle, stage.y + 4, "center")
-    look.plate({ name, words("species", looks.species) }, middle, stage.y + 22, "center")
-    if not app.actor.drawing then look.text(words("on_its_way"), middle, stage.y + 100, "ink-", "center", "snow+") end
+    local title = { words("adopt_title") }
+    local top = view.small and view.fit(look.plate_width(title), 15, 4) or stage.y + 4
+    look.plate(title, middle, top, "center")
+    look.plate({ name, words("species", looks.species) }, middle, top + 18, "center")
+    if not app.actor.drawing then
+      look.text(words("on_its_way"), middle, stage.y + 100 - further(), "ink-", "center", "snow+")
+    end
     local labels = { other = "adopt_other", coat = "adopt_coat", name = "adopt_name", adopt = "adopt" }
     for _, spot in ipairs(screen.spots()) do
       if labels[spot.id] then look.button(spot, words(labels[spot.id])) else look.focus(spot) end

@@ -194,7 +194,8 @@ return function(platform)
 
   -- ---- What the platform tells the game ----
   --
-  -- resize(width, height, safe)          the screen's size in real pixels, and the part without notches; first of all
+  -- resize(width, height, safe, shape)   the screen's size in real pixels, and the part without notches; first of all.
+  --                                      A small screen says too how large it is and how round: `shape` in layout.lua
   -- update(dt), then draw()              some seconds have passed; and a new picture, at least ten times a second
   -- lively()                             asks whether something moves just now, so that more pictures would look better
   -- press(x, y), move(x, y), release(x, y)   one finger or the mouse, in real pixels
@@ -202,8 +203,9 @@ return function(platform)
   -- back_in_front()                      the player comes back from another window
   -- fresh = true                         something new has come, so draw soon
 
-  function app.resize(width, height, safe)
-    app.view = layout(app.art.room(app.home.room), width, height, safe)
+  function app.resize(width, height, safe, shape)
+    app.view = layout(app.art.room(app.home.room), width, height, safe, shape)
+    if app.screen.name == "care" and not app.view.small then app.close_card() end -- there the buttons are on the home
     app.fresh, spots_said = true, false
   end
 
@@ -282,7 +284,7 @@ return function(platform)
     app.fresh = false
     look.begin(app.view, app.touch.down, app.touch.focus)
     local function draw(screen)
-      if screen.below then draw(screen.below) end
+      if screen.below and not app.view.small then draw(screen.below) end -- a small screen's card covers it
       screen.draw(look)
       if app.news and not screen.below then look.news(app.news.text) end
     end
