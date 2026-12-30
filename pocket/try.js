@@ -16,6 +16,7 @@ const { spawn } = require('child_process');
 const { build } = require('../tools/game.js');
 const { testLuas } = require('../tools/test-luas.js');
 const { album } = require('./picture.js');
+const { halfway } = require('./halfway.js');
 
 const OUT = path.join(build, 'pocket');
 const FLASH = 16 * 1024 * 1024;
@@ -193,6 +194,21 @@ async function player(name, say) {
     }
     say(`the power went ${CUTS} times while a deed was being saved, which takes ${saving} ms here: ${cuts.early} times the home didn't have it afterwards, ${cuts.late} times it did. None was damaged`);
     if (!cuts.early || !cuts.late) throw new Error('no cut came in the middle of saving');
+
+    // The one moment that luck wouldn't hit: see halfway.js. Not every save can be set back to it, so it takes a few.
+    let count;
+    for (let tries = 1; ; tries++) {
+      count = await deed();
+      await wait(200);
+      await board.cutPower();
+      const there = halfway(flash);
+      await start('fine');
+      if (there) break;
+      if (tries === 12) throw new Error('no save could be set back to its middle');
+    }
+    const then = await deed();
+    if (then !== count) throw new Error(`a save that was cut in its middle left ${then - 1} deeds of ${count - 1}`);
+    say('a save was cut between the text and its index: only the last deed is missing');
 
     await board.cutPower();
     await start('fine');
