@@ -88,6 +88,7 @@ function resources(about) {
 function base(ours) {
   const packed = path.join(work, 'resources.zip'), linked = path.join(work, 'linked'), made = path.join(work, 'made');
   run(tool('aapt2'), ['compile', '--dir', path.join(ours, 'res'), '-o', packed]);
+  fs.mkdirSync(linked);
   run(tool('aapt2'), ['link', '--proto-format', '--output-to-dir', '-o', linked, '-I', platform, '--manifest', path.join(ours, 'AndroidManifest.xml'),
     '--java', made, '--extra-packages', 'org.love2d.android', '--min-sdk-version', String(about_engine.oldest), '--target-sdk-version', String(TARGET), packed]);
 
