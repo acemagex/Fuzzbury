@@ -50,11 +50,15 @@ final class Hand: XCTestCase {
         glass = safari
         safari.activate()
         said = "\(Int(safari.frame.width)) \(Int(safari.frame.height))"
+      case "board": // for our own app: XCUITest would wait for a game to stand still before it touches it
+        glass = board
+        said = "\(Int(board.frame.width)) \(Int(board.frame.height))"
       case "tap": point(n[0], n[1]).tap()
       case "twice": point(n[0], n[1]).doubleTap()
       case "stroke": point(n[0], n[1]).press(forDuration: 0.05, thenDragTo: point(n[2], n[3]))
       case "turn":
-        XCUIDevice.shared.orientation = words[2] == "left" ? .landscapeLeft : words[2] == "right" ? .landscapeRight : .portrait
+        XCUIDevice.shared.orientation = words[2] == "left" ? .landscapeLeft : words[2] == "right" ? .landscapeRight
+          : words[2] == "down" ? .portraitUpsideDown : .portrait
       case "home":
         XCUIDevice.shared.press(.home)
         glass = board

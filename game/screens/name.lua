@@ -1,12 +1,13 @@
--- A card to type a name on. Its keys are our own, so it works alike where there is no keyboard: on a phone's
--- web page, on a Raspberry Pi with nothing but a touch screen, with a mouse alone. A real keyboard works too.
+-- A card to type a name on. Its keys are our own, so it works alike where there is no keyboard: on a phone, on a
+-- touch screen alone, with nothing but a mouse. A real keyboard works too. Where nobody can type, or the keys would be too
+-- small for a finger, it only suggests names.
 
 -- A name is one word with at most three digits (knowledge/technical/names-and-friends.md).
 local LONGEST, MOST_DIGITS = 12, 3
-local LETTER = "[%z\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
+local LETTER = "[\1-\127\194-\244][\128-\191]*" -- one letter, however many bytes it takes
 
 return function(app, name, done)
-  local screen = {}
+  local screen, typing = {}, app.world.can.type
   local letters, asked = {}, app.names
 
   local rows, on_keys = {}, {}
@@ -37,7 +38,7 @@ return function(app, name, done)
     if #letters < LONGEST and fits(letter) then letters[#letters + 1] = letter end
   end
   local function type_all(all) for letter in string.gmatch(all, LETTER) do type_in(letter) end end
-  type_all(name or "")
+  for letter in string.gmatch(name or "", LETTER) do letters[#letters + 1] = letter end -- as it is, whatever is in it
   local function delete() letters[#letters] = nil end
   local function finish()
     local result = text()
@@ -47,15 +48,22 @@ return function(app, name, done)
   end
   local function another()
     letters = {}
-    type_all(asked[1 + math.floor(app.world.random() * #asked)])
+    type_all(asked[app.core.plain.between(app.world.random, 1, #asked)])
   end
 
   function screen.spots()
-    local stage, spots = app.view.stage, {}
+    local view, stage, spots = app.view, app.view.stage, {}
     local function add(id, x, y, w, h, act, label)
       spots[#spots + 1] = { id = id, x = stage.x + x, y = stage.y + y, w = w, h = h, act = act, label = label }
     end
-    for r, keys in ipairs(rows) do
+    if view.small then
+      stage = { x = 0, y = 0 }
+      local left, right = view.split(view.rows(1, 44)[1])
+      add("another", left.x, left.y, left.w, left.h, another, app.words("adopt_other"))
+      add("done", right.x, right.y, right.w, right.h, finish, app.words("name_done"))
+      return spots
+    end
+    for r, keys in ipairs(typing and rows or {}) do
       local wide = math.min(15, math.floor(150 / #keys))
       local left = math.floor((160 - wide * #keys) / 2)
       for i, letter in ipairs(keys) do
@@ -63,28 +71,28 @@ return function(app, name, done)
       end
     end
     local low = 42 + #rows * 20
-    add("delete", 114, low, 40, 19, delete, "<")
+    if typing then add("delete", 114, low, 40, 19, delete, "<") end
     add("another", 6, low + 26, 72, 24, another, app.words("adopt_other"))
     add("done", 82, low + 26, 72, 24, finish, app.words("name_done"))
     return spots
   end
 
-  screen.text = type_all
+  if typing then screen.text = type_all end
 
   -- Real keys type; only the arrows move between the keys on the card.
   function screen.key(key)
-    if key == "backspace" then delete() return true end
+    if typing and key == "backspace" then delete() return true end
     if (key == "return" or key == "kpenter") and not app.touch.focus then finish() return true end
   end
 
-  function screen.draw(paint)
+  function screen.draw(look)
     local stage = app.view.stage
-    local middle = stage.x + 80
-    paint.card(stage)
-    paint.text(app.words("name_title"), middle, stage.y + 7, "ink", "center")
-    paint.fill("snow+", stage.x + 20, stage.y + 19, 120, 16)
-    paint.text(table.concat(letters) .. "_", middle, stage.y + 23, "ink-", "center")
-    for _, spot in ipairs(screen.spots()) do paint.button(spot, spot.label) end
+    local middle, top = stage.x + 80, app.view.small and math.floor(app.view.h / 2) - 40 or stage.y
+    look.card(stage)
+    look.text(app.words("name_title"), middle, top + 7, "ink", "center")
+    look.fill("snow+", stage.x + 20, top + 19, 120, 16)
+    look.text(table.concat(letters) .. (typing and "_" or ""), middle, top + 23, "ink-", "center")
+    for _, spot in ipairs(screen.spots()) do look.button(spot, spot.label) end
   end
 
   return screen

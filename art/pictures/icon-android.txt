@@ -1,5 +1,5 @@
 # Android's icon. Each phone cuts its own shape out of the middle 48x48, so the ground goes on around it.
-# The iPhone gets the middle 60x60 (tools/icon.js).
+# The iPhone gets the middle 60x60 or, as an app, 64x64 (tools/icon.js).
 size 72x72
 make png scale=6
 part ground outline=no shade=no

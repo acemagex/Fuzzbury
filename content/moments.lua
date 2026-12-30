@@ -4,7 +4,7 @@
 --   path      where it goes meanwhile: x,y in whole pixels, spread evenly over the time
 --   walk      it goes to another place in the room
 --   hold      one of the drawing's own movements (art/species/), held still: "blink" for shut eyes
---   sign      what floats above it, from content/signs.lua
+--   sign      what floats above it, from art/signs/
 --   sound     from content/sounds.lua; "voice" is the pet's own (content/species/)
 
 return {

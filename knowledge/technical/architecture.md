@@ -7,23 +7,24 @@ updated: 2026-12-30
 covers:
   - core/
   - tests/core/
-  - tools/test-core.js
+  - tools/test-luas.js
   - tools/get-luas.sh
 ---
 
 # Architecture
 
-The [engine](../decisions/0002-engine.md) is a proposal until the author settles it. Of the folders below, `core/`, `content/`, `game/`, `art/`, `web/` and a first `pocket/` exist.
+The [engine](../decisions/0002-engine.md) is a proposal until the author settles it. Of the folders below, `core/`, `content/`, `game/`, `love2d/`, `art/`, `web/` and a first `pocket/` exist.
 
 ## The one rule
 
-**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, on a [pocket board](pocket-boards.md) and on Roblox. The same is being done for the screens and the content: [One game, every platform](one-game.md).
+**The game's rules know nothing about the screen.** Needs, moods, ages, unlocking, coins, saving and merging live in plain Lua that draws nothing, plays nothing, and is told what time it is. So the same rules can run in the game, in a test without a window, on a [pocket board](pocket-boards.md) and on Roblox. The screens and the content know no platform either: [One game, every platform](one-game.md).
 
 | Folder | What it holds |
 |---|---|
 | `core/` | the rules, in the plain Lua that 5.1, 5.5, LuaJIT and Roblox's Luau all understand |
 | `content/` | species, sounds and every word, later decor, outfits and minigames, as tables of data |
-| `game/` | screens, drawing, sound, touch and saving to disk, in LÖVE: [the game program](game.md) |
+| `game/` | screens, how everything looks, touch and saving, for every platform: [the game program](game.md) |
+| `love2d/` | the thin part below it that draws, plays and stores with LÖVE |
 | `pocket/` | [the small player](pocket-boards.md#the-player) for pocket boards, in C |
 | `art/`, `sound/` | the sources that images and sounds are made from; `art/` is [text](../../art/README.md), which `node tools/art.js pack` turns into what LÖVE and the boards load |
 | `web/`, `cloud/`, `roblox/` | the web page, the account server, the Roblox version |
@@ -58,7 +59,7 @@ local text = core.save.write(h)
 
 **A new rule about saves or merging** is tried against `core/` with random lives before it goes on a page. One that was only worked out on paper doubled coins in 1,458 of 2,000. See first that the trial finds a mistake you know of: lives that hardly ever got into debt showed one in only 3 of 4,000. Vary also when something happens for the first time: 20,000 lives that all began with a talk to the cloud lost nothing, 4,000 with the first talk at any time lost 230 deeds.
 
-**Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. The [pocket boards](pocket-boards.md) run them too, but only by hand after a change to `core/` alone. The emulator is over 100 times as slow and gives up after 6 minutes: a test that takes 3 s in LuaJIT with `jit.off()` was too much. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
+**Tests:** `node tools/check.js` runs them on LuaJIT. GitHub also runs them on Lua 5.1, on Luau, and on Lua 5.5 with 32-bit numbers, as on the pocket boards. There every Lua also tells the same sixty lives (`tests/core/story.lua`), and one line or save that differs turns the check red. The screens are tested alike: [One game](one-game.md#how-we-know-that-it-holds). The [pocket boards](pocket-boards.md) run them too, but only by hand after a change to `core/` alone. The emulator is over 100 times as slow and gives up after 6 minutes: a test that takes 3 s in LuaJIT with `jit.off()` was too much. A pet takes about 1.1 KB of memory in LuaJIT, a save with one pet 0.6 KB.
 
 ## Saves and accounts
 

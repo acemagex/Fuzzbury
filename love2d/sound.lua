@@ -6,7 +6,10 @@
 
 local SLICE = 0.004 -- seconds of work on the tune in one step
 
-return function(synth, sounds, music, clock, say)
+return function(load, clock, say)
+  local sounds, music = load("content.sounds"), load("content.music")
+  local function new(count, rate) return love.sound.newSoundData(count, rate, 16, 1) end
+  local synth = load("love2d.synth")(new, love.math.random)
   local sound = {}
   local volumes = { effects = 0, music = 0 }
   local made, asked = {}, {}
@@ -20,13 +23,14 @@ return function(synth, sounds, music, clock, say)
     return made[recipe]
   end
 
-  -- `voice` is a species' own recipe, for the sound called "voice". A higher `pitch` is a smaller pet.
-  function sound.play(name, voice, pitch)
-    local recipe = name == "voice" and voice or sounds[name] or error("content/sounds.lua has no " .. tostring(name))
-    if volumes.effects == 0 or #recipe == 0 then return end
+  -- A higher `pitch` is a smaller pet.
+  function sound.play(name, pitch)
+    local species = string.match(name, "^voice%-(.+)$")
+    local recipe = species and load("content.species." .. species).voice or sounds[name] or error("content/sounds.lua has no " .. name)
+    if volumes.effects == 0 then return end
     local one = source(recipe)
     one:stop()
-    one:setPitch(pitch or 1)
+    one:setPitch(pitch)
     one:setVolume(strength(volumes.effects))
     one:play()
     asked[name] = one
@@ -59,7 +63,7 @@ return function(synth, sounds, music, clock, say)
       end
     else
       for _, recipe in pairs(sounds) do
-        if #recipe > 0 and not made[recipe] then
+        if not made[recipe] then
           source(recipe)
           break
         end

@@ -1,22 +1,19 @@
 -- Reads the packed drawings, which `node tools/art.js pack` makes from art/. It knows their form and
 -- nothing else: which species, coats, things and rooms there are, and how big, stands in the pack.
 --
--- `read_table(path)` gives the table in a Lua file, or nil while it isn't there. On the web page a species
--- may still be on its way; `want(part)` asks for it.
+-- `load` is the one of game/platform.lua: a species may still be on its way.
 
-return function(read_table, want)
-  local pack = { index = read_table("art/pack.lua") or error("the drawings are missing: node tools/art.js pack") }
+return function(load)
+  local pack = { index = load("art.pack") or error("the drawings are missing: node tools/art.js pack") }
   if pack.index.form ~= 1 then error("game/pack.lua can't read drawings of form " .. tostring(pack.index.form)) end
 
   local tables, rooms = {}, {}
-  function pack.drawing(folder, name)
-    local path = folder .. "/" .. name
-    if not tables[path] then
-      tables[path] = read_table("art/" .. path .. ".lua")
-      if not tables[path] then want(path) end
-    end
+  -- A drawing by its path, such as "species/dog", or nil while it isn't there.
+  function pack.at(path)
+    if not tables[path] then tables[path] = load("art." .. string.gsub(path, "/", ".")) end
     return tables[path]
   end
+  function pack.drawing(folder, name) return pack.at(folder .. "/" .. name) end
 
   -- One age of a species: { w, h, shadow, breath, moments, frames, picture }, or nil while it isn't there.
   function pack.species(name, age)
@@ -30,6 +27,14 @@ return function(read_table, want)
     local names = {}
     for i, coat in ipairs(drawing.coats) do names[i] = coat.name end
     return names
+  end
+
+  -- Which of its coats has this name; the first one if none has.
+  function pack.coat(drawing, name)
+    for i, coat in ipairs(drawing.coats) do
+      if coat.name == name then return i end
+    end
+    return 1
   end
 
   function pack.size(thing)

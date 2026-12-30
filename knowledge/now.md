@@ -13,7 +13,7 @@ status: stable
 
 - on [Windows, Raspberry Pi and Mac](technical/desktop.md), ready to start; the last two only on GitHub's machines so far
 - as a [web page](technical/web-page.md), also in the iPhone's Safari, there only in Apple's simulator so far
-- as an [Android app](technical/android.md), only in the emulator so far
+- as an [Android app](technical/android.md) and an [iPhone app](technical/iphone-app.md), only in emulators so far
 
 **Drafts that wait for a decision:** [accounts](decisions/0003-account-server.md) and [Roblox](technical/roblox.md). The [pocket boards](technical/pocket-boards.md) have a first pet, so far only in their emulator.
 

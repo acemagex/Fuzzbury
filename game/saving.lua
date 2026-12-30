@@ -9,8 +9,7 @@
 --                            else could have done some. It stays on this device too
 --
 -- A copy is a line "copy <number> <when> <check>", and below it what core/ made of the home.
--- `disk` is handed in: read(name) gives a text or nil; write(name, text) gives true, or nil and why. On the web
--- page also kept(): whether the browser has stored all that was written.
+-- `disk` is the platform's (game/platform.lua).
 
 local SLOTS = { "home-a.txt", "home-b.txt" }
 local DAY, HAND, CLOUD = "home-day.txt", "hand.txt", "cloud.txt"
@@ -18,7 +17,7 @@ local A_DAY = 24 * 60 * 60
 local CLOCK_IS_SET = 363 * A_DAY -- there was no game before 30 December 2026: such a clock was never set
 
 return function(core, disk, random)
-  local saving = {}
+  local saving, digits = {}, core.plain.digits
   local number, slot = 0, 1 -- of the newest copy, and where the next one goes
   local newest, body_of_it -- its whole text, and the home in it
   local tried = {} -- the texts of the writes that failed since then; one may have arrived all the same
@@ -36,7 +35,7 @@ return function(core, disk, random)
 
   -- One wrong digit here would pass an older copy off as the newest, so the line has a check of its own.
   local function first_line(count, when)
-    return string.format("copy %.0f %.0f %.0f\n", count, when, (count * 31 + when) % 9973)
+    return "copy " .. digits(count) .. " " .. digits(when) .. " " .. digits((count * 31 + when) % 9973) .. "\n"
   end
 
   -- A copy of the disk: its home, or `why` there is none: "damaged", "newer" or "unknown", see core/save.lua.
@@ -104,7 +103,7 @@ return function(core, disk, random)
   end
   local function keep_note() -- only once the hand is on the disk
     hear()
-    local text = string.format("sent %s %.0f\n", hand, sent) .. start
+    local text = "sent " .. hand .. " " .. digits(sent) .. "\n" .. start
     if text == note then return true end
     local fine, why = put(CLOUD, text)
     if fine then note = text end -- else the old one still counts as known, or it would pass for another window's
@@ -325,7 +324,7 @@ return function(core, disk, random)
     local home = core.save.read(body_of_it)
     sent = math.max(sent, own_deeds(home))
     if not keep_hand() or not keep_note() then return nil end
-    if disk.kept and not disk.kept() then return nil end
+    if not disk.kept() then return nil end
     given = body_of_it
     return body_of_it, base
   end

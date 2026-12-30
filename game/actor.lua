@@ -5,6 +5,8 @@
 
 local WALK = { steps = 20, glides = 8 } -- art pixels a second
 local REST = { 3, 9 } -- seconds between two small movements
+-- A pocket board's numbers have 24 bits: a clock that only counts on would get rough there, and stand still after weeks.
+local LONG = 1000
 
 return function(moments, home, random)
   local actor = {
@@ -52,6 +54,9 @@ return function(moments, home, random)
 
   function actor.update(dt)
     actor.clock = actor.clock + dt
+    if actor.clock > LONG and actor.drawing then -- back by whole breaths, so nobody sees it
+      actor.clock = actor.clock % (actor.drawing.breath.length / 10)
+    end
     local act = actor.act
     if act then
       act.at = act.at + dt

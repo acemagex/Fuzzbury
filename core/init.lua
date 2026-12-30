@@ -9,4 +9,4 @@ local pet = require("core.pet")(numbers, plain)
 local household = require("core.household")(numbers, plain, pet)
 local save = require("core.save")(numbers, plain, pet, household, upgrades)
 
-return { numbers = numbers, pet = pet, household = household, save = save }
+return { numbers = numbers, pet = pet, household = household, save = save, plain = plain }

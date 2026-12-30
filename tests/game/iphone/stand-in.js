@@ -2,6 +2,7 @@
 // spending minutes on GitHub's Mac. It answers the same calls as simulator.js. What it finds says
 // nothing about Safari.
 'use strict';
+require('../../hidden.js')();
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');

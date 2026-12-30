@@ -7,7 +7,7 @@ function love.conf(t)
   t.window.height = 640
   t.window.minwidth = 240
   t.window.minheight = 232
-  t.window.fullscreen = love._os == "Android" -- else the phone's own bars stay on the screen
+  t.window.fullscreen = love._os == "Android" or love._os == "iOS" -- else the phone's own bars stay on the screen
   t.window.resizable = true -- on a web page this makes the picture follow the page's size
   t.window.highdpi = true -- use every pixel of a sharp screen...
   t.window.usedpiscale = false -- ...and count in real pixels everywhere

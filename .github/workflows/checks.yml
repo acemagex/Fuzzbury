@@ -15,7 +15,7 @@ concurrency:
 jobs:
   luas:
     # On Linux, where a minute costs half as much. The next job turns red when this one does.
-    name: core/ on Lua 5.1, Lua 5.5 and Luau
+    name: core/ and game/ on Lua 5.1, Lua 5.5 and Luau
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -31,7 +31,7 @@ jobs:
         if: steps.kept.outputs.cache-hit != 'true'
         run: bash tools/get-luas.sh ~/luas
       - id: test
-        run: FUZZBURY_LUA51=~/luas/lua51 FUZZBURY_LUA55=~/luas/lua55 FUZZBURY_LUAU=~/luas/luau node tools/test-core.js lua51 lua55 luau
+        run: FUZZBURY_LUA51=~/luas/lua51 FUZZBURY_LUA55=~/luas/lua55 FUZZBURY_LUAU=~/luas/luau node tools/test-luas.js lua51 lua55 luau
 
   checks:
     # tools/task.js looks for a job of this name before it merges. It runs even when the job above
@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Fetch LÖVE 11.5, whose LuaJIT runs the tests of core/
+      - name: Fetch LÖVE 11.5, whose LuaJIT runs the tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
