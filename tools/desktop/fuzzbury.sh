@@ -39,20 +39,27 @@ URL=$menu
 END
 }
 
+# Puts a finished file in its place. The file manager looks the moment a file appears, and would go on showing
+# "fuzzbury.desktop" as the icon's name if it met an empty one.
+place() {
+  cat > "$program/new.desktop"
+  chmod "$1" "$program/new.desktop"
+  mv "$program/new.desktop" "$2"
+}
+
 case ${1:-} in
   menu)
     mkdir -p "$(dirname "$menu")" "$HOME/.local/bin"
-    entry > "$menu"
+    entry | place 644 "$menu"
     ln -sf "$program/fuzzbury" "$HOME/.local/bin/fuzzbury"
     if [ -d "$desktop" ]; then
       if command -v pcmanfm-pi > /dev/null || command -v pcmanfm > /dev/null; then
         # What the Raspberry Pi's own "Add to desktop" writes. A copy of the entry that may be run would make
         # the file manager ask at every double click what to do with it.
-        link > "$desktop/fuzzbury.desktop"
+        link | place 644 "$desktop/fuzzbury.desktop"
       else
         # Other desktops start an entry only if it may be run, and some want to be told that it is trusted.
-        entry > "$desktop/fuzzbury.desktop"
-        chmod +x "$desktop/fuzzbury.desktop"
+        entry | place 755 "$desktop/fuzzbury.desktop"
         gio set "$desktop/fuzzbury.desktop" metadata::trusted true 2> /dev/null || true
       fi
     fi
@@ -60,7 +67,7 @@ case ${1:-} in
   autostart)
     if [ "${2:-}" = on ]; then
       mkdir -p "$(dirname "$autostart")"
-      entry > "$autostart"
+      entry | place 644 "$autostart"
     else
       rm -f "$autostart"
     fi

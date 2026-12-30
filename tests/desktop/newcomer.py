@@ -109,7 +109,10 @@ class Remote:
 def switch_on(size="1280x720"):
     """Starts the Pi's own desktop session, as after its start."""
     global desktop, remote
-    subprocess.run(["rm", "-rf", RUNTIME])
+    # What a real start finds empty.
+    for name in ("gvfs", "doc"):
+        subprocess.run(["umount", "--lazy", f"{RUNTIME}/{name}"], stderr=subprocess.DEVNULL)
+    subprocess.run(["rm", "-rf", RUNTIME, "/tmp/.X11-unix", *(f"/tmp/{n}" for n in os.listdir("/tmp") if n.startswith(".X"))])
     os.makedirs(RUNTIME, 0o700)
     os.chown(RUNTIME, FRIEND.pw_uid, FRIEND.pw_gid)
     os.makedirs("/tmp/.X11-unix", 0o1777, exist_ok=True)
