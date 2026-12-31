@@ -78,8 +78,13 @@ static int on_read(lua_State *L)
 {
     const char *name = luaL_checkstring(L, 1);
     size_t length;
-    char *text = disk_read(name, &length);
-    if (!text) return 0;
+    const char *why;
+    char *text = disk_read(name, &length, &why);
+    if (!text) {
+        lua_pushnil(L);
+        lua_pushstring(L, why); // nil when there is none
+        return 2;
+    }
     lua_pushlstring(L, text, length);
     free(text);
     return 1;
