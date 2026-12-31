@@ -1,11 +1,12 @@
-# Builds the player for pocket boards and tries it in Espressif's emulator. About 7 minutes.
-# By hand: gh workflow run pocket.yml
+# Builds the player for pocket boards and tries it on emulated ones: pocket/try.js. About 20 minutes.
+# By hand: gh workflow run pocket.yml --ref <branch>
 name: pocket
 
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['pocket/**', '.github/workflows/pocket.yml']
+    # checks.yml tries the game itself on every Lua. This is for what only the boards have.
+    paths: ['pocket/**', '.github/workflows/pocket.yml', 'game/platform.lua', 'tests/game/platform.lua', 'tools/art-pack.js', 'tools/sounds.*']
 
 permissions:
   contents: read
@@ -17,29 +18,50 @@ concurrency:
 jobs:
   pocket:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     env:
       # espressif/idf:v6.1.1
       IMAGE: espressif/idf@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        id: kept
+        with:
+          path: ~/luas
+          key: luas-ubuntu-24.04-${{ hashFiles('tools/get-luas.sh') }}
+      - name: Build Lua 5.5 with 32 bits
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: bash tools/get-luas.sh ~/luas
+      - name: Gather the game, its drawings and its sounds
+        run: |
+          export FUZZBURY_LUA55=~/luas/lua55
+          node tools/art.js pack
+          node pocket/files.js
+          node pocket/files.js tests
       - name: Fetch Espressif's tools
         run: df -h / && docker pull -q "$IMAGE" && df -h /
-      - name: Pack the drawings
-        run: node tools/art.js pack && mkdir -p build/pocket
-      - name: Build, and run in the emulator
+      - name: Build
         run: docker run --rm -v "$PWD:/fuzzbury" -w /fuzzbury "$IMAGE" bash pocket/build.sh
-      - name: Make pictures of what the screens would show
-        run: for b in 1.8 1.75; do node pocket/picture.js build/pocket/$b.log build/pocket/$b.png; done
+      - name: Take the emulator out of the image, so that its power can be cut at once
+        run: |
+          sudo apt-get update -y -q > /dev/null
+          sudo apt-get install -y -q --no-install-recommends libgcrypt20 libpixman-1-0 libsdl2-2.0-0 libslirp0 > /dev/null
+          mkdir -p ~/emulator
+          docker run --rm -v ~/emulator:/to "$IMAGE" bash -c 'cp -r "$(dirname "$(which qemu-system-xtensa)")"/.. /to'
+          ~/emulator/bin/qemu-system-xtensa --version
+      - name: Try it on emulated boards
+        run: QEMU=~/emulator/bin/qemu-system-xtensa FUZZBURY_LUA55=~/luas/lua55 node pocket/try.js 1.8 1.75
       - name: Keep what came out
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: pocket
           path: |
-            build/pocket/*.bin
+            build/pocket/1.8.bin
+            build/pocket/1.75.bin
             build/pocket/*.log
-            build/pocket/*.png
+            build/pocket/day/
+            build/pocket/player/
             build/pocket/sdkconfig
             pocket/dependencies.lock
           retention-days: 14

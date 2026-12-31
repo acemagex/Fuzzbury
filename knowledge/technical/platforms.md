@@ -27,7 +27,7 @@ Read in the platforms' own pages on 2026-12-29, unless it says otherwise. They c
 |---|---|---|
 | Web page | a domain | nothing |
 | [Windows, Raspberry Pi, Mac](desktop.md) | nothing; opening without a warning costs extra on Windows and Mac | nothing |
-| Pocket boards | nothing, apart from a board to test on | its own version, sharing the rules and the art |
+| Pocket boards | nothing, apart from a board to test on | a player of its own below the same game: [it exists](pocket-boards.md), untried on a real board |
 | Android | $25 once | a new personal account needs a test with 12 people for 14 days |
 | [iPhone and iPad](iphone-app.md) | $99 a year | building needs a Mac; an app must be more than a repackaged website |
 | Steam | $100 for each game | 21 days between paying and releasing |

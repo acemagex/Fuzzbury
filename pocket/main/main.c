@@ -1,37 +1,19 @@
-// The player for pocket boards: one pet in one room, with the rules of core/.
-// It paints at half of the screen's size, and every pixel becomes 2x2 on the way to the screen.
-#include <assert.h>
+// The player for pocket boards. The game is the same as everywhere, in game/; this hands it the board's part of
+// the list in game/platform.lua, and tells it of the finger and of the time.
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include "art.h"
-#include "board.h"
+#include "disk.h"
+#include "draw.h"
 #include "esp_heap_caps.h"
-#include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "rules.h"
-#include "screen.h"
-
-#define STRIP 16 // so many of our rows go to the screen at once
-#define DAY (24 * 60 * 60)
-
-typedef struct {
-    const drawing_t *drawing;
-    const age_t *age;
-    int coat, x, y;
-    bool flip;
-} actor_t;
-
-static const board_t *board;
-static canvas_t canvas;
-static uint16_t *strip;       // the finished rows, at the screen's size
-static uint16_t colours[256]; // the palette as the screen wants it: RGB565, high byte first
-
-static const drawing_t *room;
-static int view_x, view_y; // the part of the room that the screen shows
-static actor_t *things, pet;
+#include "lauxlib.h"
+#include "parts.h"
+#include "platform.h"
+#include "sound.h"
+#ifdef TESTS
+#include "tests.h"
+#endif
 
 static void memory(const char *when)
 {
@@ -40,141 +22,98 @@ static void memory(const char *when)
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
-static int within(int number, int low, int high) { return number < low ? low : number > high ? high : number; }
+#ifndef TESTS
+static lua_State *L; // the game's own table is always the first thing on its stack
 
-static void open_picture(void)
+static void tell_place(const char *what, int x, int y)
 {
-    canvas = (canvas_t){ board->w / 2, board->h / 2, NULL };
-    canvas.px = heap_caps_calloc(canvas.w, canvas.h, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    strip = heap_caps_malloc(board->w * STRIP * 2 * sizeof(*strip), MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-    assert(canvas.px && strip);
-    const colour_t *list;
-    int count = art_colours(&list);
-    for (int i = 0; i < count; i++) {
-        colours[i] = __builtin_bswap16((list[i].r >> 3) << 11 | (list[i].g >> 2) << 5 | list[i].b >> 3);
-    }
+    lua_getfield(L, 1, what);
+    lua_pushinteger(L, x);
+    lua_pushinteger(L, y);
+    platform_call(L, 2, 0);
 }
 
-// Every screen keeps the middle square of the room, and shows as much around it as fits.
-static void open_room(const char *name)
+static void start(const board_t *board)
 {
-    room = art_drawing("rooms", name);
-    const age_t *size = art_age(room, "one");
-    view_x = within(room->middle_x + (room->middle_w - canvas.w) / 2, 0, size->w - canvas.w);
-    view_y = within(room->middle_y + (room->middle_h - canvas.h) / 2, 0, size->h - canvas.h);
-    things = calloc(room->things, sizeof(*things));
-    assert(things);
-    for (int i = 0; i < room->things; i++) {
-        const placed_t *p = art_things(room) + i;
-        const drawing_t *d = art_drawing("things", p->name);
-        things[i] = (actor_t){ d, art_age(d, "one"), p->coat, p->x, p->y, p->flip };
-    }
+    L = platform_open();
+    lua_pushcfunction(L, platform_load);
+    lua_pushstring(L, "game.app");
+    platform_call(L, 1, 1);
+    platform_push(L);
+    platform_call(L, 1, 1);
+
+    lua_getfield(L, 1, "resize");
+    lua_pushinteger(L, board->w);
+    lua_pushinteger(L, board->h);
+    lua_pushnil(L); // the whole screen is free
+    lua_createtable(L, 0, 2);
+    lua_pushinteger(L, board->finger);
+    lua_setfield(L, -2, "finger");
+    lua_pushinteger(L, board->corner);
+    lua_setfield(L, -2, "corner");
+    platform_call(L, 4, 0);
 }
 
-static void open_pet(void)
+static bool lively(void)
 {
-    look_t look = rules_look();
-    printf("LOOK %s, %s, %s, %s\n", look.species, look.coat, look.age, look.mood);
-    const drawing_t *d = art_drawing("species", look.species);
-    pet = (actor_t){ d, art_age(d, look.age), art_coat(d, look.coat),
-                     room->middle_x + room->middle_w / 2, room->middle_y + room->middle_h * 9 / 10, false };
+    lua_getfield(L, 1, "lively");
+    platform_call(L, 0, 1);
+    bool is = lua_toboolean(L, -1);
+    lua_pop(L, 1);
+    return is;
 }
 
-static void paint_actor(const actor_t *a, int frame)
+static void play(void)
 {
-    int x = a->x - view_x, y = a->y - view_y;
-    if (a->age->shadow != NO_SHADOW) art_paint(&canvas, a->drawing, a->age, a->age->shadow, a->coat, x, y, a->flip);
-    art_paint(&canvas, a->drawing, a->age, frame, a->coat, x, y, a->flip);
-}
+    int64_t last = esp_timer_get_time(), drawn = -1;
+    bool down = false;
+    int x = 0, y = 0;
+    for (;;) {
+        int new_x = x, new_y = y;
+        bool now_down = touch_read(&new_x, &new_y);
+        if (now_down && !down) tell_place("press", new_x, new_y);
+        else if (now_down && (new_x != x || new_y != y)) tell_place("move", new_x, new_y);
+        else if (!now_down && down) tell_place("release", x, y);
+        down = now_down, x = new_x, y = new_y;
 
-static void paint(int pet_frame)
-{
-    art_paint(&canvas, room, art_age(room, "one"), 0, 0, -view_x, -view_y, false);
-    bool painted = false;
-    for (int i = 0; i < room->things; i++) {
-        // The pet stands before what is further back, and behind the rest.
-        if (!painted && things[i].drawing->place == STANDS && things[i].y > pet.y) {
-            paint_actor(&pet, pet_frame);
-            painted = true;
+        int64_t now = esp_timer_get_time();
+        float seconds = (now - last) / 1e6f;
+        last = now;
+        lua_getfield(L, 1, "update");
+        lua_pushnumber(L, seconds < 0.25f ? seconds : 0.25f);
+        platform_call(L, 1, 0);
+
+        // A pet sits still most of the time, so a new picture comes when something moves, or ten times a second.
+        if (lively() || now / 100000 != drawn) {
+            if (drawn < 0) memory("before the first picture");
+            lua_getfield(L, 1, "draw");
+            platform_call(L, 0, 0);
+            if (drawn < 0) printf("[ready] %d ms after the start\n", (int)(esp_timer_get_time() / 1000));
+            drawn = now / 100000;
         }
-        paint_actor(&things[i], art_frame(things[i].drawing, things[i].age, 0, NULL, 0));
-    }
-    if (!painted) paint_actor(&pet, pet_frame);
-}
-
-static void show(void)
-{
-    int w = board->w;
-    for (int y = 0; y < canvas.h; y += STRIP) {
-        int rows = canvas.h - y < STRIP ? canvas.h - y : STRIP;
-        for (int r = 0; r < rows; r++) {
-            const uint8_t *from = canvas.px + (y + r) * canvas.w;
-            uint16_t *to = strip + r * 2 * w;
-            for (int x = 0; x < canvas.w; x++) to[x * 2] = to[x * 2 + 1] = colours[from[x]];
-            memcpy(to + w, to, w * sizeof(*to));
-        }
-        screen_send(y * 2, rows * 2, strip);
+        vTaskDelay(1); // 10 ms at most, and the chip rests
     }
 }
-
-// One of the pet's small movements; those with a higher weight come more often.
-static const moment_t *any_moment(void)
-{
-    int all = 0;
-    for (int i = 0; i < pet.age->moments; i++) all += art_moment(pet.drawing, pet.age, i)->weight;
-    if (!all) return NULL;
-    int at = esp_random() % all, i = 0;
-    while (at >= art_moment(pet.drawing, pet.age, i)->weight) at -= art_moment(pet.drawing, pet.age, i++)->weight;
-    return art_moment(pet.drawing, pet.age, i);
-}
-
-static void live(int32_t now)
-{
-    int second = art_ticks(), pictures = 0, moment_tick = 0;
-    const moment_t *moment = NULL;
-    int64_t painting = 0, sending = 0;
-    TickType_t woke = xTaskGetTickCount();
-    for (int tick = 0;; tick++) {
-        if (tick % second == 0 && rules_step(now + tick / second)) {
-            moment = any_moment();
-            moment_tick = 0;
-        }
-        int64_t start = esp_timer_get_time();
-        paint(art_frame(pet.drawing, pet.age, tick, moment, moment_tick++));
-        int64_t painted = esp_timer_get_time();
-        show();
-        painting += painted - start;
-        sending += esp_timer_get_time() - painted;
-        if (++pictures == 100) {
-            memory("while it lives");
-            printf("STACK %u bytes never used\n", (unsigned)uxTaskGetStackHighWaterMark(NULL));
-            printf("LIFE goes on. A picture took %d us to paint and %d us to send\n", (int)(painting / 100), (int)(sending / 100));
-            painting = sending = pictures = 0;
-        }
-        vTaskDelayUntil(&woke, pdMS_TO_TICKS(1000 / second));
-    }
-}
+#endif
 
 void app_main(void)
 {
-    board = board_named(BOARD);
+    const board_t *board = board_named(BOARD);
     printf("BOARD %s, %dx%d\n", board->name, board->w, board->h);
     memory("at the start");
-    rules_test();
-
-    rules_open();
-    memory("with Lua and the rules");
-    int32_t now = 364 * DAY; // there is no clock yet
-    rules_start(now);
-    memory("with one pet");
-    rules_day(now);
-    printf("LUA holds %d KB\n", rules_kilobytes());
-
-    open_picture();
-    open_room("mint");
-    open_pet();
-    memory("with the picture");
+    disk_open();
     screen_open(board);
-    memory("with the screen");
-    live(now + DAY);
+    draw_open(board->w, board->h);
+    sound_open();
+#ifdef TESTS
+    tests_run(board);
+#else
+    touch_open(board);
+    speaker_open(board);
+    sound_start();
+    memory("with the board's parts");
+    start(board);
+    memory("with the game");
+    play();
+#endif
 }

@@ -45,6 +45,7 @@ return {
   save_failed = "this isn't saved yet. if that stays, the disk may be full.", -- the web page says this one, too
   save_newer = "a newer fuzzbury saved this home. please update the game. nothing was changed.",
   save_unknown = "this fuzzbury can't read your home. an update should help. nothing was changed.",
+  save_unread = "your home can't be read right now. nothing was changed. please start fuzzbury again.",
 
   -- The web page says these itself, when the game can't (tools/game.js hands them over).
   web_tab = "Your home is open in another tab. Tap to go on here.",

@@ -21,7 +21,12 @@ return function(say, ahead, arrived)
   end
 
   local disk = {
-    read = function(name) return love.filesystem.getInfo(name, "file") and love.filesystem.read(name) or nil end,
+    read = function(name)
+      if not love.filesystem.getInfo(name, "file") then return nil end
+      local text, why = love.filesystem.read(name)
+      if text then return text end -- LÖVE gives its size too
+      return nil, tostring(why)
+    end,
     write = love.filesystem.write,
     kept = function() return true end,
   }

@@ -104,7 +104,7 @@ A room also says `floor 146`, where the wall ends, and `middle 40,80 160x160`, t
 - **One file for each species, thing, sign and room,** so that each can be loaded alone.
 - **Frames:** finished looks, cut to what is painted. Each knows where the pet stands in it: the middle of its lower edge, on the ground. A room's corner is its upper left one. Mirrored means mirrored around that point.
 - **A pixel is a small number of the drawing's own.** 0 is empty. A **coat** says for each number which colour of the palette it is, so another coat is another list, not another picture. The first coat is the usual one.
-- **Colours 1 and 2 aren't paint.** 1 (shade) makes what lies beneath one tone darker, 2 (lit) lighter. The palette gives each colour's darker and lighter neighbour. Where a program can't look at what lies beneath, it uses the see-through colours that the palette has for the two.
+- **Colours 1 and 2 aren't paint.** 1 (shade) makes what lies beneath one tone darker, 2 (lit) lighter. LÖVE and the boards mix them in, as the see-through colours that the palette has for the two. It also gives each colour's darker and lighter neighbour, for a program that can't mix.
 - **Breath and moments** are lists of steps. Time counts in ticks, ten a second. The breath goes on all the time, also during a moment, so each step of a moment has one frame for each step of the breath.
 - **The shadow** is a frame of its own, painted before the pet or thing. It never moves, also when the game lets the pet hop.
 

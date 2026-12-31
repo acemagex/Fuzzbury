@@ -15,7 +15,7 @@ covers:
 
 # The game program
 
-One home, one pet, and all rules of `core/`. The pictures, icons, sounds, the tune and the English words are stand-ins.
+One home, one pet, and all rules of `core/`. Pictures, sounds, the tune and the English words are stand-ins.
 
 ```
 node tools/art.js pack       the drawings, once and after each change to art/
@@ -58,10 +58,11 @@ The check tells what is missing. No word stands anywhere but in `content/words/`
 
 Each deed is on the disk before the next picture.
 
-- **Two files in turn,** so the newest good copy is never written over, and a third that is renewed once a day. What was written is read back.
-- **A damaged copy** gives way to the one before, with a word to the player and a new hand, which is on the disk before the home is saved again. If no copy is left, or the broken ones hold a pet that the opened one lacks, they are kept in `home-broken.txt` before anything is written over them. No later loss takes that place: it goes to `home-broken-2.txt`.
-- **A save that isn't ours to change** gets a notice, and nothing is written. That is a newer game's, or one that isn't damaged and still can't be read: a mistake of ours, which an update can put right. So that there is never such a one, a home is only written if `core.save.read` can read it.
-- **A failed write** is told to the player, and the next deed brings everything.
+- **Two files in turn,** so the newest good copy is never written over, and a third that is renewed once a day. Each is read back.
+- **A damaged copy** gives way to the one before, with a word to the player and a new hand, which is on the disk before the home is saved again. If no copy is left, or the broken ones hold a pet that the opened one lacks, they are kept in `home-broken.txt` before anything goes over them. The next loss goes to `home-broken-2.txt`.
+- **A copy that can't be read just now** may be whole the next time. The game goes on only if one of the two newest gives a home with a pet. Else it shows a notice and writes nothing.
+- **A save that isn't ours to change** gets a notice too. That is a newer game's, or one that makes no sense though nothing is damaged: a mistake of ours, which an update can put right. So a home is only written if `core.save.read` can read it.
+- **A failed write** is told to the player; the next deed brings everything.
 - **Two windows with the same home:** the later one notices that the save has moved on, and opens it before it writes.
 
 **Where:** a finished program keeps them in `%APPDATA%/fuzzbury` on Windows, and in [its folder on each other system](desktop.md#where-the-pets-live). A `.love` file has another folder, `%APPDATA%/LOVE/fuzzbury`. So players only ever get finished programs.
@@ -76,7 +77,7 @@ Each deed is on the disk before the next picture.
 - **When only a part comes back:** without `hand.txt` the device has a new hand anyway. If `cloud.txt` is missing or damaged, or doesn't fit the save because only one of the two came back, the device starts from the home it has: that costs at most a new hand, unless the whole folder came back before that.
 - **What can count twice:** nobody can tell when a folder came back. So whatever the device did between the cloud's last answer and the backup counts twice, if it has reached the cloud as well. For a device that has never talked to a cloud, that is all since its first start. The same goes for a copy that breaks after an answer that never came. Only a mark of each start in the save itself could tell more.
 - **What can still get lost:** if `cloud.txt` breaks after a folder has come back and before the cloud is asked, the deeds in between. Also if it is missing there and can't be written. The home is saved all the same.
-- **A folder copied to a second PC** makes two devices with [one hand](architecture.md). Used by turns they lose nothing, also without a connection, unless a save that one of them sent never arrives. Deeds can count twice as above. At the same time they lose some.
+- **A folder copied to a second PC** makes two devices with [one hand](architecture.md). Used by turns they lose nothing, also offline, unless a save that one of them sent never arrives. Deeds can count twice as above. At the same time they lose some.
 - `hand.txt` and `cloud.txt` must never get into a [backup](platforms.md#backups). Any other new file of the save has to be named in Android's rules for one.
 - A home on the web is only safe with an account, because of [Safari](accounts.md#every-device-is-lost). Our page asks browsers to keep the save, but developers report that Safari deletes it all the same.
 
@@ -102,7 +103,7 @@ How it loads, keeps its saves and does on the iPhone: [The web page](web-page.md
 
 | Command | What it does |
 |---|---|
-| `node tools/test-game.js` | plays without a window or a sound, in about 4 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes, the keyboard, sounds, words. Part of `node tools/check.js` |
+| `node tools/test-game.js` | plays without a window or a sound, in 4 seconds: every care, all ages, damaged saves, a full disk, 17 screen sizes. Part of `node tools/check.js` |
 | `node tools/test-luas.js` | plays one fixed day in every Lua: [One game](one-game.md#how-we-know-that-it-holds) |
 | `node tests/game/pictures.js` | the same day in pictures, and what differs from an earlier version |
 | `tests/game/windows.ps1` | plays the real program twice on a hidden desktop, with pictures and the sound in a file; with `-Program <Fuzzbury.exe>` the finished one |

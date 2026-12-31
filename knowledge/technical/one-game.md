@@ -35,13 +35,11 @@ Measured on 2026-12-30.
 | | Lines | LÖVE | Boards | Roblox (Luau) |
 |---|---|---|---|---|
 | `core/` | 930 | used | used | tested |
-| `content/` | 183 | used | **not used** | tested |
-| `game/` | 1,908 | used | **not used** | tested |
-| each platform's own part | | 589, `love2d/` | 652 lines of C, for the pet alone | nothing yet |
+| `content/` | 183 | used | used | tested |
+| `game/` | 1,908 | used | used | tested |
+| each platform's own part | | 589, `love2d/` | 1,138 of C, `pocket/main/` | nothing yet |
 
-The six platforms with LÖVE run the very same program, and Steam will. What is missing for the rest:
-
-- **The boards have a copy of their own** of how a pet moves and in what order a room is drawn (`pocket/main/main.c`). They leave out which movement it is, the droppings, the signs, the sounds and the buttons. A new movement in `content/` doesn't show up there.
+The six platforms with LÖVE and the [boards](pocket-boards.md) run the very same program, and Steam will. The boards do so only in their emulator so far. Roblox still lacks its own part.
 
 ## What a platform provides
 
@@ -75,8 +73,8 @@ What isn't on it, and why:
 - `game/` and `content/` run in the same cage as `core/` (`tests/core/cage.lua`): whoever reaches for LÖVE, a file or the time gets an error.
 - **No line of them names a platform** (`tools/check-platforms.js`), not even one that no test reaches. Comments may.
 - **One day, played on every Lua,** for each pull request (`tests/game/day.lua`): adopt, care, play, leave, come back, damaged saves, on six kinds of screen, two of them pocket boards. Every picture, sound and save becomes part of a line for its scene, and one line that differs turns the check red. `node tools/test-luas.js "phone, adopted"` shows all that is in one.
-- **The same day in pictures,** by hand before and after a change to how the game draws: `node tests/game/pictures.js` takes 290 on Windows or on the web page, and finds each pixel that differs from an earlier version.
-- **Each platform's own part passes one small test** of the list above, `tests/game/platform.lua`: files, time, chance, a disk that changes no byte, every sound, and that each area, drawing and letter lies where it should in its own colours, pixel by pixel. LÖVE's does. Without a window it is part of `node tools/check.js`; with real pictures `pictures.js` runs it first.
+- **The same day in pictures,** by hand before and after a change to how the game draws: `node tests/game/pictures.js` takes 290 on Windows or on the web page, and finds each pixel that differs from an earlier version, or from what a board shows.
+- **Each platform's own part passes one small test** of the list above, `tests/game/platform.lua`: files, time, chance, a disk that changes no byte, every sound, and that each area, drawing and letter lies where it should in its own colours, pixel by pixel. LÖVE's and the boards' do. Without a window it is part of `node tools/check.js`; with real pictures `pictures.js` runs it first.
 - **Content is checked as data,** on every Lua (`tests/game/content.lua`): a species, movement or language that lacks a word, a sound, a sign, a drawing or a letter turns the check red. So does a text that sticks out of its button, bar or card, or lies on another one. The longest words and the widest name are tried on the narrowest screen of each kind, and every picture of the day is looked at the same way. On a small screen nothing to read or to touch may lie under a round corner, and no button may be narrower than a finger.
 - **Art stays small enough for a board** (`tools/check-content.js`). The limits stand there and are guesses until a real board has run the game.
 

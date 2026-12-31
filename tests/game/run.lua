@@ -1,5 +1,5 @@
 -- Runs game/ and content/ in whatever Lua loads this file, in the cage of tests/core/cage.lua: a few tests, those of
--- content.lua, and then the day of day.lua, whose pictures, sounds and saves become one line for each scene. All Luas have to tell the same.
+-- content.lua, and then the day of day.lua, with one line for each scene (lines.lua). All Luas have to tell the same.
 -- Start it with: node tools/test-luas.js
 --
 -- FUZZBURY_FILES holds the files as texts. With FUZZBURY_SCENE, such as "phone, adopted", it also tells everything that
@@ -243,15 +243,6 @@ end
 
 -- ---- The day ----
 
-local lines, pictures, things, sum = {}, 0, 0, 0
-local everything = {} -- what goes into the next line, for FUZZBURY_SCENE
-local function tell(text)
-  things = things + 1
-  if FUZZBURY_SCENE then everything[things] = text end
-  for i = 1, #text do sum = (sum * 31 + string.byte(text, i)) % 65521 end
-  sum = (sum * 31 + 10) % 65521
-end
-
 -- The English words, but one that isn't there is an error. The game itself shows the name of the word instead.
 local function strict(words, path)
   local copy = {}
@@ -261,6 +252,7 @@ end
 local english = strict(load_module("content.words.en"), "")
 
 local digits = load_module("core.plain").digits
+local lines = part("tests/game/lines.lua")(digits, FUZZBURY_SCENE)
 local note, fits, see = part("tests/game/note.lua"), part("tests/game/fits.lua"), nil
 local fine, why = pcall(function()
   part("tests/game/day.lua")({
@@ -268,24 +260,20 @@ local fine, why = pcall(function()
       if name == "content.words.en" then return english end
       return load_module(name)
     end,
-    chance = cage.chance, tell = tell,
+    chance = cage.chance, tell = lines.tell,
     draw = function(load_here)
       local draw
-      draw, see = fits(note(load_here, digits, tell), load_module("game.letters")(load_module("art.pack").letters))
+      draw, see = fits(note(load_here, digits, lines.tell), load_module("game.letters")(load_module("art.pack").letters))
       return draw
     end,
     picture = function(app, screen)
-      pictures = pictures + 1
+      lines.picture()
       see(app, screen)
       app.draw()
     end,
     scene = function(screen, name)
-      local title = screen .. ", " .. name
-      lines[#lines + 1] = string.format("%s: %s pictures, %s things, %s", title, digits(pictures), digits(things), digits(sum))
-      if title == FUZZBURY_SCENE then
-        for _, one in ipairs(everything) do print("detail: " .. string.gsub(one, "\n", "\ndetail:   ")) end
-      end
-      pictures, things, sum, everything = 0, 0, 0, {}
+      local _, everything = lines.scene(screen .. ", " .. name)
+      for _, one in ipairs(everything) do print("detail: " .. string.gsub(one, "\n", "\ndetail:   ")) end
     end,
   })
 end)

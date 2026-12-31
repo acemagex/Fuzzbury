@@ -390,6 +390,120 @@ return function(t)
     same(core.household.changes(start({ disk = disk }).app.household), core.household.changes(game.app.household), "the deeds after a restart")
   end)
 
+  -- "Can't be read just now" is neither "there is none" nor "damaged": the next start may find it whole.
+  for what, names in pairs({ ["everything"] = true, ["the two newest copies"] = { [SLOTS[1]] = true, [SLOTS[2]] = true } }) do
+    test(what .. " can't be read just now: the player hears of it, and nothing is written", function()
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      game.pass(2 * DAY)
+      for _ = 1, 3 do game.tap("pet") end
+      yes(disk.files["home-day.txt"], "there is a copy from an earlier day")
+      local before, writes = files_of(disk), disk.writes
+      disk.blind = names
+      local again = start({ disk = disk, clock = game.clock })
+      yes(again.has_said("[home] unread"), "it says so: " .. again.has_said("[home]"))
+      yes(again.has_said("[home]"):find("no answer", 1, true), "the log says why")
+      same(again.app.screen.name, "notice", "the screen")
+      yes(has_text(again.draw(), "start"), "the player hears what to do")
+      again.pass(DAY, 10)
+      again.app.press(400, 300)
+      again.app.release(400, 300)
+      again.app.key("return")
+      again.app.back_in_front()
+      same(disk.writes, writes, "the writes")
+      for name, text in pairs(disk.files) do same(text, before[name], name) end
+
+      disk.blind = nil
+      again = start({ disk = disk, clock = game.clock })
+      same(again.has_said("[home]"), "[home] fine ", "the next start")
+      same(core.household.changes(again.app.household), core.household.changes(game.app.household), "the deeds")
+    end)
+  end
+
+  for _, which in ipairs({ "newest", "older" }) do
+    test("the " .. which .. " copy can't be read just now: the other is opened, and written over is only what a deed replaces", function()
+      local disk = t.stand_ins.disk()
+      local game = adopt({ disk = disk })
+      for _ = 1, 4 do game.tap("pet") end
+      local deeds, before = core.household.changes(game.app.household), files_of(disk)
+      local last, other = newest(disk)
+      local blind = which == "newest" and last or other
+      disk.blind = { [blind] = true }
+      local again = start({ disk = disk, clock = game.clock })
+      yes(again.has_said("[home] older"), "it says so: " .. again.has_said("[home]"))
+      local had = core.household.changes(again.app.household)
+      same(had, which == "newest" and deeds - 1 or deeds, "the deeds in the other copy")
+      for name, text in pairs(disk.files) do same(text, before[name], name .. ", before any deed") end
+
+      disk.blind = nil
+      again = start({ disk = disk, clock = game.clock })
+      same(again.has_said("[home]"), "[home] fine ", "a start where it can be read again")
+      same(core.household.changes(again.app.household), deeds, "the deeds there")
+
+      disk.blind = { [blind] = true }
+      again = start({ disk = disk, clock = game.clock })
+      for _ = 1, 3 do again.tap("pet") end
+      yes(not again.has_said("[save failed]"), "each deed is saved")
+      again = start({ disk = disk, clock = game.clock })
+      same(again.has_said("[home]"), "[home] fine ", "the start after three deeds")
+      same(core.household.changes(again.app.household), had + 3, "the deeds then")
+    end)
+  end
+
+  test("the pet is only in a copy that can't be read just now: nobody is asked to adopt another", function()
+    local disk = t.stand_ins.disk()
+    adopt({ disk = disk })
+    for _, name in ipairs(ALL) do disk.files[name] = "rubbish" end
+    local game = start({ disk = disk }) -- a new home without a pet, twice
+    game.tap("adopt")
+    local last, before = newest(disk), files_of(disk)
+    disk.blind = { [last] = true, ["home-day.txt"] = true }
+    local again = start({ disk = disk, clock = game.clock })
+    yes(again.has_said("[home] unread"), "it says so: " .. again.has_said("[home]"))
+    same(again.app.screen.name, "notice", "the screen")
+    for name, text in pairs(disk.files) do same(text, before[name], name) end
+  end)
+
+  test("a lost home that can't be read just now is not written over by the next one", function()
+    local disk = t.stand_ins.disk()
+    adopt({ disk = disk }).tap("pet")
+    for _, name in ipairs(ALL) do disk.files[name] = (disk.files[name] or ""):gsub("name %a+", "name Second", 1) end
+    local first = "copy 1 1 32\nfuzzbury\npet x name First\n"
+    disk.files["home-broken.txt"], disk.blind = first, { ["home-broken.txt"] = true }
+    local game = start({ disk = disk })
+    yes(game.has_said("[home] lost"), "it says so: " .. game.has_said("[home]"))
+    same(disk.files["home-broken.txt"], first, "home-broken.txt")
+    yes(disk.files["home-broken-2.txt"]:find("name Second", 1, true), "the next one has a file of its own")
+  end)
+
+  test("no lost home finds a place while nothing can be read: it doesn't look for ever", function()
+    local disk = t.stand_ins.disk()
+    adopt({ disk = disk }).tap("pet")
+    for _, name in ipairs(ALL) do disk.files[name] = (disk.files[name] or ""):gsub("name %a+", "name Bo", 1) end
+    disk.blind = setmetatable({}, { __index = function(_, name) return name:find("broken") ~= nil end })
+    local before = files_of(disk)
+    local game = start({ disk = disk })
+    yes(game.has_said("[home] lost"), "it says so: " .. game.has_said("[home]"))
+    game.tap("adopt")
+    yes(game.has_said("[save failed]") and game.app.news, "the player hears that the new home isn't saved")
+    for _, name in ipairs(ALL) do same(disk.files[name], before[name], name) end
+  end)
+
+  test("LÖVE's part tells a file that can't be read from one that isn't there", function()
+    love.graphics, love.audio = t.stand_ins.graphics(), t.stand_ins.audio()
+    local disk = require("love2d.platform")(function() end, 0, function() end).disk
+    yes(love.filesystem.write("home-a.txt", "there"), "it is there")
+    local read = love.filesystem.read
+    love.filesystem.read = function() return nil, "no answer" end
+    local text, why = disk.read("home-a.txt")
+    local none, nothing = disk.read("home-b.txt")
+    love.filesystem.read = read
+    same(text, nil, "what it reads")
+    same(why, "no answer", "why it can't")
+    same(none == nil and nothing, nil, "why there is no other")
+    same(select("#", disk.read("home-a.txt")), 1, "what comes with a text")
+  end)
+
   test("a write that arrives although the disk reports an error costs nothing", function()
     local disk = t.stand_ins.disk()
     local game = adopt({ disk = disk })

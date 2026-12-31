@@ -9,9 +9,8 @@ CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 
-# Lua runs our rules on this stack. The tests of core/ used 5 KB of it.
+# Lua runs the game on this stack. The tests need 5 KB of it.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
-CONFIG_LUA_USE_PSRAM=y
 
-# The tests of core/ keep the chip busy for minutes, and that is fine.
+# The tests keep the chip busy for minutes, and that is fine.
 CONFIG_ESP_TASK_WDT_INIT=n
