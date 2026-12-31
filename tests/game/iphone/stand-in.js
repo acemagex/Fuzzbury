@@ -6,6 +6,7 @@ require('../../hidden.js')();
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { load, hangs } = require('./machine.js');
 
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find((f) => fs.existsSync(f));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,7 +16,7 @@ module.exports = async (folder) => {
   // Two browsers that know nothing of each other: one is Safari, the other the page on the home screen.
   const profiles = { false: path.join(folder, 'edge'), true: path.join(folder, 'edge-app') };
   let child, over, ws, id = 0, turned = 'up', said = [], address, runs;
-  const waiting = {};
+  const waiting = {}, trouble = hangs();
   const send = (method, params = {}) => new Promise((r) => { waiting[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
   const bar = () => (phone.alone ? 0 : BAR[turned]);
   const size = () => (turned === 'up' ? { w: 390, h: 844 } : { w: 844, h: 390 });
@@ -59,14 +60,33 @@ module.exports = async (folder) => {
     if (child && runs !== phone.alone) await kill();
     if (!child) await launch();
     said = [];
+    const wrong = trouble();
+    if (wrong === 'silent') return void await send('Page.navigate', { url: 'about:blank' });
+    let hides;
+    if (wrong === 'hidden') { // as a page of an app that isn't on the screen yet
+      hides = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        let hidden = true;
+        Object.defineProperty(document, 'hidden', { get: () => hidden });
+        setTimeout(() => { hidden = false; document.dispatchEvent(new Event('visibilitychange')); }, 1500);
+      })()` })).result.identifier;
+    }
+    if (wrong === 'thrown') await send('Fetch.enable', { patterns: [{ urlPattern: '*love.js' }] }); // held back, so the game can't begin
     await send('Page.navigate', { url });
+    if (hides) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: hides });
+    if (wrong === 'thrown') { // once its first line is out
+      await wait(800);
+      send('Page.crash');
+      await wait(1000);
+      await send('Fetch.disable');
+      await send('Page.navigate', { url });
+    }
   };
 
   const phone = {
     name: 'stand-in (Edge)',
     alone: false,
     start: launch,
-    load: () => 'no load measured',
+    load,
     open: (url) => { address = url; return open(url); },
     install: async () => {},
     open_icon: () => { phone.alone = true; return open(address); },
@@ -81,6 +101,7 @@ module.exports = async (folder) => {
     turn: async (side) => { turned = side; await shape(); },
     home: async () => {},
     tree: async () => 'nothing to tell',
+    web_log: async () => 'the stand-in keeps none',
     picture: async (file) => fs.writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')),
     kill,
     listen: async () => { said = []; return async () => said; },

@@ -21,6 +21,8 @@
 // clock   the clock was a day ahead for one visit: later saves arrive all the same
 // full    the browser refuses to store: the player hears of it, and it is made up for
 // early   the page is left before its files have arrived: that deletes nothing
+// waits   a start that stands still, at the storage or in the middle of a file, says so and gets in by itself; one that is
+//         only slow says nothing
 // 4g      a phone on ordinary mobile data: 9 Mbit/s, 165 ms, a processor slowed down 4 times; then a second visit
 // slow    a cheap phone on bad mobile data: 1.6 Mbit/s, 300 ms, slowed down 6 times; then a second visit
 // sizes   turns the running page from upright to wide, to 480x320 and to a desktop's size
@@ -50,6 +52,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Like a plain web host: files packed with gzip, kept by the browser for ten minutes.
 const packed = {};
+let halts = ''; // this file stops in the middle for 15 seconds, once
 const server = http.createServer((ask, answer) => {
   const name = ask.url.split('?')[0].slice(1) || 'index.html';
   const file = path.join(site, name);
@@ -61,7 +64,11 @@ const server = http.createServer((ask, answer) => {
     // The two headers that the release build can't start without.
     ...(which === 'release' ? { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' } : {}),
   });
-  answer.end(packed[name]);
+  if (halts !== name) return answer.end(packed[name]);
+  halts = '';
+  const half = packed[name].length >> 1;
+  answer.write(packed[name].subarray(0, half));
+  setTimeout(() => answer.end(packed[name].subarray(half)), 15000);
 });
 
 // Runs in the page before anything else. Notes when each line was printed, and listens to what goes to
@@ -285,12 +292,15 @@ const comes_back = async (profile, deeds) => {
   await b.kill();
 };
 
-// Whatever the page begins in the storage never ends by itself: each answer asks the next question.
-const HOLD = `{ const { transaction } = IDBDatabase.prototype; IDBDatabase.prototype.transaction = function (...a) {
-  const one = transaction.apply(this, a), store = one.objectStore('FILE_DATA'), ask = () => { try { store.count().onsuccess = ask; } catch (e) { /* the page has ended it */ } };
+// Whatever the page begins in the storage doesn't end by itself: each answer asks the next question, for ever or until the
+// page is so many seconds old.
+const hold = (seconds = Infinity) => `{ const { transaction } = IDBDatabase.prototype; IDBDatabase.prototype.transaction = function (...a) {
+  const one = transaction.apply(this, a), store = one.objectStore('FILE_DATA');
+  const ask = () => { try { store.count().onsuccess = performance.now() < ${seconds * 1000} ? ask : null; } catch (e) { /* the page has ended it */ } };
   ask();
   return one;
 }; }`;
+const HOLD = hold();
 
 const REFUSES = 'Storage.prototype.setItem = function () { throw new DOMException("no room", "QuotaExceededError"); };'; // no page can leave a mark
 
@@ -749,6 +759,49 @@ const jobs = {
     must(same(await stored(b), had), 'leaving it deletes nothing: ' + (Object.keys(await stored(b)).join(', ') || 'the storage is empty'));
     await b.kill();
     await comes_back(profile, 2);
+  },
+
+  async waits(profile) {
+    const b = await browser(profile);
+    await b.visit(30);
+    for (const deed of ['adopt', 'feed']) await b.listen(deed, 1000);
+    const had = await stored(b);
+    // What the note says and when, and when the page changes something in the storage.
+    await before(b, `window.said = []; window.changed = [];
+      setInterval(() => { const n = document.getElementById('note'), now = !n || n.hidden ? '' : n.textContent;
+        if (n && (!said.length || said[said.length - 1][1] !== now)) said.push([performance.now(), now]); }, 100);
+      for (const how of ['put', 'delete', 'clear']) { const real = IDBObjectStore.prototype[how];
+        IDBObjectStore.prototype[how] = function (...a) { changed.push(performance.now()); return real.apply(this, a); }; }`);
+    const start = async (query, picture) => {
+      await b.send('Page.navigate', { url: `http://localhost:${server.address().port}/${query}` });
+      let slow = null, ready;
+      for (const end = Date.now() + 90000; !ready && Date.now() < end; await wait(100)) {
+        ready = (await b.lines()).find((l) => l[1].startsWith('[ready]'));
+        slow = slow || (await b.run('return window.said || []')).find((n) => /longer than usual/.test(n[1]));
+        if (slow && picture) { await b.picture(picture); picture = ''; }
+      }
+      if (!ready) throw new Error(query + ' never got in');
+      await wait(300);
+      const [home, early] = await b.run(`const home = test.lines.find((l) => l[1].startsWith('[home]')); return [home[1], changed.filter((at) => at < home[0]).length]`);
+      return { slow: slow && slow[0], ready: ready[0], home, early, still: await resting(b), says: slow ? slow[1] : 'nothing' };
+    };
+    const stands_still = async (what, got) => {
+      must(got.slow > 9000 && got.slow < got.ready, `${what}: after ${s(got.slow || 0)} it says: ${got.says}`);
+      must(got.home === '[home] fine ' && !got.still && !got.early && same(await stored(b), had),
+        `then it gets in by itself after ${s(got.ready)}: ${got.home}, the page says ${got.still || 'nothing more'}, ${got.early} changes in the storage before that`);
+    };
+    const free = await before(b, hold(15));
+    await stands_still('the storage hangs', await start('?held', '11-takes-long'));
+    await free();
+    await b.send('Network.setCacheDisabled', { cacheDisabled: true });
+    halts = 'love.wasm';
+    await stands_still('the engine stops halfway', await start('?halted'));
+    await b.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 0.5e6 / 8, uploadThroughput: 1e6 / 8 });
+    const got = await start('?slow');
+    must(!got.slow && got.ready > 20000, `a slow line that goes on: ready after ${s(got.ready)}, and meanwhile it says ${got.says}`);
+    b.no_errors();
+    await b.kill();
+    await comes_back(profile, 3);
   },
 
   '4g': (profile) => slowed(profile, 9, 165, 4),

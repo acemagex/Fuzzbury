@@ -5,7 +5,7 @@ name: iphone
 #   gh workflow run iphone.yml -f phones=both
 #   gh workflow run iphone.yml -f phones=newest -f parts="start homescreen"
 #
-# About 13 minutes for both phones. What the page did and the pictures are in the run's files.
+# Between 5 and 30 minutes for each phone, as busy as GitHub's Mac is. What the page did and the pictures are in the run's files.
 on:
   workflow_dispatch:
     inputs:
@@ -31,7 +31,7 @@ jobs:
         phone: ${{ fromJSON(inputs.phones == 'both' && '["oldest", "newest"]' || format('["{0}"]', inputs.phones || 'oldest')) }}
     # The oldest and the newest iPhone system that GitHub has are on two different machines.
     runs-on: ${{ matrix.phone == 'oldest' && 'macos-15' || 'xcode-27' }}
-    timeout-minutes: 30
+    timeout-minutes: 55 # the test stops by itself before that
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.phone == 'oldest' && '16.4' || '27.2' }}.app/Contents/Developer
     steps:
@@ -45,7 +45,7 @@ jobs:
           sparse-checkout: src/compat
           persist-credentials: false
       - run: node tools/art.js pack && node tools/game.js web
-      - run: node tests/game/iphone/measure.js ${{ matrix.phone == 'oldest' && '"iPhone 16e" 18.5' || '"iPhone 17" 27.2' }} 25 $PARTS
+      - run: node tests/game/iphone/measure.js ${{ matrix.phone == 'oldest' && '"iPhone 16e" 18.5' || '"iPhone 17" 27.2' }} 45 $PARTS
         env:
           PARTS: ${{ inputs.parts }}
       - if: always()
@@ -58,3 +58,4 @@ jobs:
             build/iphone/*.txt
             build/iphone/*.json
             build/iphone/*.log
+            build/iphone/*.ips

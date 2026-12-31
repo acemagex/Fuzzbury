@@ -35,7 +35,25 @@
   try { language = localStorage.getItem('language') || navigator.language.slice(0, 2); } catch (e) { /* English, then */ }
   const word = (key) => (WORDS[language] || {})[key] || WORDS.en[key];
   const show = (key) => { note.textContent = word(key); note.hidden = false; };
-  const fail = (why) => { if (leaving) return; console.error('the game stopped:', why); show('web_failed'); };
+  const fail = (why) => { if (leaving) return; clearInterval(waiting); console.error('the game stopped:', why); show('web_failed'); };
+
+  // ---- A start that stands still ----
+  // A phone can let a page wait for a file or for its storage, and the player can't see whether anything still happens.
+  // So after ten seconds in which nothing went on, the page says so. That is all it does: once whatever held it lets go, the
+  // game gets in by itself. A slow line is no standstill, so whatever moves the start on calls moves(). Seconds in which the
+  // page sleeps or nobody sees it don't count.
+  let still = 0;
+  const moves = () => { still = 0; };
+  const waiting = setInterval(() => { if (!document.hidden && !resting && ++still === 10) show('web_slow'); }, 1000);
+  // Follows the bytes of a big file. It reads a copy: the original has to reach the browser untouched, or it wouldn't keep
+  // the finished engine for the next visit.
+  const follow = (r) => {
+    try {
+      const bytes = r.clone().body.getReader(), next = () => bytes.read().then(({ done }) => { moves(); return done || next(); });
+      next().catch(() => {}); // whoever needs the file hears of it
+    } catch (e) { /* then only the whole file counts */ }
+    return r;
+  };
 
   // Once a newer tab has the home, this one hears no keys; its note covers it from fingers and the mouse.
   // This comes first, so that it is asked before anything else on the page.
@@ -140,7 +158,8 @@
     IDBDatabase.prototype.transaction = function (...a) {
       const one = transaction.apply(this, a);
       inside.add(one);
-      for (const end of ['complete', 'abort']) one.addEventListener(end, () => inside.delete(one));
+      moves();
+      for (const end of ['complete', 'abort']) one.addEventListener(end, () => { inside.delete(one); moves(); });
       return one;
     };
   }
@@ -225,8 +244,8 @@
   // ---- The game ----
   // The engine is the big file, so ask for it at once and hand it over later. Marked as "preload" it came
   // twice in Safari.
-  const engine = fetch('love.wasm').then((r) => { if (!r.ok) throw new Error('love.wasm ' + r.status); return r; });
-  const program = fetch('first.love').then((r) => { if (!r.ok) throw new Error('first.love ' + r.status); return r.arrayBuffer(); });
+  const engine = fetch('love.wasm').then((r) => { if (!r.ok) throw new Error('love.wasm ' + r.status); return follow(r); });
+  const program = fetch('first.love').then((r) => { if (!r.ok) throw new Error('first.love ' + r.status); return follow(r).arrayBuffer(); });
   // Trying things out is for our own PC: ?later=12 starts with the clock 12 hours ahead, ?cloud says what could be
   // sent to one (love2d/main.lua).
   const trial = new URLSearchParams(location.hostname === 'localhost' ? location.search : '');
@@ -249,13 +268,16 @@
         .then((made) => done(made.instance, made.module)).catch((e) => fail(e.message));
       return {};
     },
+    monitorRunDependencies: moves, // love.js begins or ends something that the start waits for
     print(line) {
       console.log(line);
+      moves();
       const [, what, more] = /^\[([a-z ]+)\] ?(.*)$/.exec(line) || [];
       if (what === 'home') opened = true; // its files are there, so there is something to copy
       if (what === 'wrote') wrote = more;
       if (what === 'home' || what === 'wrote') keepSoon();
       if (what === 'ready') {
+        clearInterval(waiting);
         if (resting) Module.pauseMainLoop();
         else note.hidden = true;
       }
@@ -277,6 +299,6 @@
     }],
   };
 </script>
-<script async src="love.js" onload="Love(Module)" onerror="fail('love.js is missing')"></script>
+<script async src="love.js" onload="moves(); Love(Module)" onerror="fail('love.js is missing')"></script>
 </body>
 </html>
