@@ -244,22 +244,30 @@ const stored = () => run(STORED);
 const newest = (files) => Math.max(0, ...Object.values(files).map((t) => +(/^copy (\d+) /.exec(t) || [])[1] || 0));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// Taps a point of the page and tells what the page felt.
-async function tap_point(x, y, how = 'tap') {
+// Taps a point of the page and tells what the page felt. A page that `goes` at the tap, to load anew or elsewhere, can be
+// gone before it has told: on a slow Mac its last note got lost. Then the page that comes next says that the tap arrived.
+async function tap_point(x, y, how = 'tap', goes = false) {
   const where = held(), [left, top] = shift[where];
-  const seen = page.notes.length;
+  const seen = page.notes.length, before = loads.length;
   await phone[how](x + left, y + top);
-  const felt = await until('the page feels the tap', 15, () => page.notes.slice(seen).find((n) => n[1] === 'touch' && n[2].type === 'touchend' && n[2].real));
-  shift[where] = [left + x - felt[2].x, top + y - felt[2].y];
+  const felt = await until('the page feels the tap', 15, () => page.notes.slice(seen).find((n) => n[1] === 'touch' && n[2].type === 'touchend' && n[2].real)
+    || (goes && loads.length > before && 'gone'));
+  if (felt !== 'gone') shift[where] = [left + x - felt[2].x, top + y - felt[2].y];
   return felt;
 }
-async function tap(place, how) {
+async function tap(place, how, goes) {
   const { canvas: [x, y], pixels, sharp, page: [wide, high], screen: all } = await run(LOOK), at = places(...pixels)[place];
   if (!shift[held()]) { // A guess where Safari puts the page: sideways it reaches down to the edge. A tap on the empty wall tells.
     shift[held()] = [0, phone.alone ? 0 : wide > high ? Math.min(...all) - high : 55];
     if (place !== 'nothing') await tap('nothing');
   }
-  return tap_point(x + at[0] / sharp, y + at[1] / sharp, how);
+  return tap_point(x + at[0] / sharp, y + at[1] / sharp, how, goes);
+}
+// Taps a page that rests because its home is open in another tab.
+async function wake() {
+  const before = loads.length;
+  await tap('nothing', 'tap', true);
+  await fresh(before, 60);
 }
 // A deed of the player: it has to be done, heard, and in the browser's storage. `home` counts them.
 async function deed(place, home) {
@@ -365,11 +373,7 @@ const parts = {
     if (!await run(NOTE)) await deed('wash', home);
     const again = await go('history.back()');
     say('back to the older one:', again, '| it says:', await run(NOTE) || 'nothing');
-    if (await run(NOTE)) {
-      const before = loads.length;
-      await tap('nothing');
-      await fresh(before, 60);
-    }
+    if (await run(NOTE)) await wake();
     must(known() === '[home] fine' && !await run(NOTE), 'after a tap it goes on:', known());
     await deed('pet', home);
   },
@@ -386,16 +390,12 @@ const parts = {
           keepFiles(done);
           setTimeout(() => { location.href = '/?later=12&after=${after}'; }, ${Number(after) || 0});
         })`);
-      await tap('pet'); // that always counts, also with a pet that needs nothing
+      await tap('pet', 'tap', true); // that always counts, also with a pet that needs nothing
       const [at] = await fresh(before, 40), there = newest(await stored());
       must(known() === '[home] fine' && there >= home.deeds, `left ${after === 'never ends' ? 'with a copy that never ends' : `${after} ms after a copy began`}: the next page is ready after ${s(at)}, ${known()}, the deed is ${there > home.deeds ? 'there' : 'LOST'}`);
       const had = await stored(), back = await go('history.back()'), says = await run(NOTE);
       must(same(await stored(), had) && (back === 'loaded anew' ? known() === '[home] fine' : /another tab/.test(says)), `back to the one before: ${back}, it says: ${says || 'nothing'}, and leaves the storage alone`);
-      if (says) {
-        const before = loads.length;
-        await tap('nothing');
-        await fresh(before, 60);
-      }
+      if (says) await wake();
       home.deeds = there;
     }
     // The storage hangs at the start and then lets go: the page says that it takes long, and gets in by itself.
@@ -535,18 +535,30 @@ function finish() {
   phone = stand_in ? await require('./stand-in.js')(folder) : await require('./simulator.js')(name, system, folder, say, hung);
   try {
     await phone.start();
-    for (const what of args.length ? args : Object.keys(parts)) {
+    const all = args.length ? args : Object.keys(parts);
+    for (const [i, what] of all.entries()) {
       say(`---- ${what}`);
       try { await parts[what](); } catch (e) {
         failed(e);
         await picture('failed-' + what);
         await system_log('failed-' + what);
         await phone.tree().then((t) => fs.writeFileSync(path.join(folder, `failed-${what}.txt`), t), () => {});
-        if (what === 'start') break; // nothing else can work
+        const left = all.slice(i + 1).join(' ');
+        if (!left) break;
+        if (what === 'start') { say('not played, as they need the pet:', left); break; }
         if (side !== 'up') await phone.turn(side = 'up').catch(() => {});
-        // Whatever was counted wrong here must not make the next parts look wrong.
-        if (!phone.alone && page) home.deeds = await stored().then(newest, () => 0) || home.deeds;
+        // What was counted wrong here, or a page that is gone, must not make the next parts look wrong.
+        let there = phone.alone ? null : await stored().then(newest, () => null);
         phone.alone = false;
+        if (there === null) {
+          try {
+            say('the page gives no answer. Safari ended,', await phone.kill(), 'programs, and the page opened anew for the next part');
+            await wait(3000);
+            await open(url());
+            there = newest(await stored());
+          } catch (again) { failed(again); say('not played, as no page opens any more:', left); break; }
+        }
+        home.deeds = there || home.deeds;
       }
     }
   } catch (e) { failed(e); }

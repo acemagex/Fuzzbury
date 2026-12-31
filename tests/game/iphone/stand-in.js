@@ -70,13 +70,14 @@ module.exports = async (folder) => {
         setTimeout(() => { hidden = false; document.dispatchEvent(new Event('visibilitychange')); }, 1500);
       })()` })).result.identifier;
     }
+    if (wrong === 'thrown') await send('Fetch.enable', { patterns: [{ urlPattern: '*love.js' }] }); // held back, so the game can't begin
     await send('Page.navigate', { url });
     if (hides) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: hides });
-    if (wrong === 'thrown') { // its first line is out, the game has not begun
-      await send('Page.stopLoading');
+    if (wrong === 'thrown') { // once its first line is out
       await wait(800);
       send('Page.crash');
       await wait(1000);
+      await send('Fetch.disable');
       await send('Page.navigate', { url });
     }
   };

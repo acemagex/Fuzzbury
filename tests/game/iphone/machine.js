@@ -12,7 +12,8 @@ const swamped = () => on_mac && os.loadavg()[0] > 10 * os.cpus().length;
 // The limits in the tests fit the slowest evening so far. With this they fit a Mac that is twice as slow.
 const room = on_mac ? 2 : 1;
 // So many seconds without any sign of life, and an app or a page is started once again; then it gets twice as long.
-// On a slow Mac the first sign takes 14 seconds, a first page 51, and once it came only after 114.
+// On a slow Mac the first sign takes 14 seconds, a first page 51. Twice it came only after 114 and 158. The latter app was
+// started once again meanwhile, and was there after 14.
 const silence = on_mac ? 150 : 5;
 
 // An error that knows whose fault it is: 'machine', 'game', 'late' for what came too late or never, 'unclear'.
