@@ -22,7 +22,7 @@ return function(core, disk, random)
   local newest, body_of_it -- its whole text, and the home in it
   local tried = {} -- the texts of the writes that failed since then; one may have arrived all the same
   local day -- when the copy in home-day.txt was made
-  local locked -- "newer" or "unknown": a save lies here that isn't ours to change, so write nothing
+  local locked -- "newer", "unknown" or "unread": a save lies here that isn't ours to change, so write nothing
   local lost -- broken copies that may be all that is left of a home: { text, name }
   local hand, hand_on_disk
   local home_first -- the hand goes onto the disk after the home, not before it
@@ -40,9 +40,10 @@ return function(core, disk, random)
 
   -- A copy of the disk: its home, or `why` there is none: "damaged", "newer" or "unknown", see core/save.lua.
   -- `sure` when its first line is right. Without that nobody knows how old it is.
+  -- Nil when there is none; nil and why when it couldn't be read.
   local function look(name)
-    local text = disk.read(name)
-    if not text then return nil end
+    local text, why = disk.read(name)
+    if not text then return nil, why end
     local first, body = string.match(text, "^(copy [^\n]*\n)(.*)$")
     local count, when = string.match(first or "", "^copy (%d+) (%d+) ")
     count, when = tonumber(count), tonumber(when)
@@ -58,7 +59,8 @@ return function(core, disk, random)
     return copy.why == "newer" or copy.why == "unknown" and (not than or copy.number > than)
   end
 
-  -- Whether another window of the game has saved since.
+  -- Whether another window of the game has saved since. A copy that can't be read doesn't stop the saving: the next one
+  -- that goes to its place makes it whole.
   function saving.moved()
     for _, name in ipairs(SLOTS) do
       local copy = look(name)
@@ -72,7 +74,8 @@ return function(core, disk, random)
   local function put(name, text)
     local fine, why = disk.write(name, text)
     if not fine then return nil, tostring(why) end
-    if disk.read(name) ~= text then return nil, "it reads back differently" end
+    local there, why_not = disk.read(name)
+    if there ~= text then return nil, why_not or "it reads back differently" end
     return true
   end
 
@@ -114,18 +117,19 @@ return function(core, disk, random)
     if (not day or math.abs(when - day) >= A_DAY) and put(DAY, text) then day = when end
   end
 
-  -- Keeps broken copies in the first file that has no other home in it.
+  -- Keeps broken copies in the first file that has no other home in it. One that can't be read may have one. No name when
+  -- nothing at all can be read.
   local function place_for(text)
-    local n, name, there = 1, "home-broken.txt", nil
-    while true do
-      there = disk.read(name)
-      if not there or there == text or not string.find(there, "\npet ", 1, true) then return name end
-      n = n + 1
-      name = "home-broken-" .. n .. ".txt"
+    for n = 1, 99 do
+      local name = n == 1 and "home-broken.txt" or "home-broken-" .. n .. ".txt"
+      local there, why = disk.read(name)
+      if not why and (not there or there == text or not string.find(there, "\npet ", 1, true)) then return name end
     end
   end
   local function keep_lost()
     if not lost then return true end
+    lost.name = lost.name or place_for(lost.text)
+    if not lost.name then return nil, "there is no place for the home that was lost" end
     if disk.read(lost.name) ~= lost.text then
       local fine, why = put(lost.name, lost.text)
       if not fine then return nil, why end
@@ -142,7 +146,7 @@ return function(core, disk, random)
   end
 
   -- Gives true once the home is on the disk; else nil and why:
-  --   "newer", "unknown"   the save isn't ours to change
+  --   "newer", "unknown", "unread"   the save isn't ours to change
   --   "moved"              another window has saved since: open it again, or its deeds get lost
   function saving.write(home, now)
     if locked then return nil, locked end
@@ -186,18 +190,20 @@ return function(core, disk, random)
   -- Opens the newest copy that can be read. Gives the home and what happened:
   --   "new"      there was none
   --   "fine"     as it was left
-  --   "older"    the newest one was damaged or gone, and this is the one before
+  --   "older"    the newest one was damaged or gone, or couldn't be read, and this is the one before
   --   "lost"     no copy with a pet could be read: a new home, and the broken copies are kept
   --   "newer", "unknown"   the save isn't ours to change: no home, and nothing gets written
+  --   "unread"   the disk doesn't give it now, and may the next time: no home, and nothing gets written
   -- The third value is for a log.
   function saving.open(now)
     number, slot, newest, body_of_it, tried, locked, lost = 0, 1, nil, nil, {}, nil, nil
     home_first, sent, note, start, asked, base, given = false, 0, nil, nil, false, nil, nil
     local found, best, from = {}, nil, nil
-    local broken, details = {}, {}
+    local broken, details, unread = {}, {}, {}
     for _, name in ipairs({ SLOTS[1], SLOTS[2], DAY }) do
-      local copy = look(name)
-      found[name] = copy
+      local copy, why = look(name)
+      found[name], unread[name] = copy, why
+      if why then details[#details + 1] = name .. " can't be read: " .. why end
       if copy and copy.home and (not best or copy.number > best.number) then best, from = copy, name end
       if copy and (copy.why == "damaged" or not copy.sure) then
         broken[#broken + 1] = copy.text
@@ -212,6 +218,19 @@ return function(core, disk, random)
       end
     end
 
+    hand, unread[HAND] = disk.read(HAND)
+    if unread[HAND] then details[#details + 1] = HAND .. " can't be read: " .. unread[HAND] end
+    if hand and not string.find(hand, "^[a-z0-9]+$") then hand = nil end
+
+    -- What can't be read now may be whole the next time, and what is opened instead would soon be written over it. So one
+    -- of the two newest copies has to be there, where at most one deed is missing, and that isn't the adoption.
+    local hidden = unread[SLOTS[1]] or unread[SLOTS[2]]
+    local function will_do(copy) return copy and copy.home and (not hidden or next(copy.home.pets)) end
+    if next(unread) and not will_do(found[SLOTS[1]]) and not will_do(found[SLOTS[2]]) then
+      locked = "unread"
+      return nil, locked, table.concat(details, "; ")
+    end
+
     local without -- a pet is in the broken copies, and not in the one that is opened
     if #broken > 0 then
       local text = table.concat(broken, "\n\n")
@@ -221,13 +240,10 @@ return function(core, disk, random)
       if (from == SLOTS[1] or from == SLOTS[2]) and not without then -- at most one deed is gone with it
         if place_for(text) == "home-broken.txt" then put("home-broken.txt", text) end
       else
-        lost = { text = text, name = place_for(text) }
+        lost = { text = text }
         keep_lost() -- if there is no room now, it is tried again before each write
       end
     end
-
-    hand = disk.read(HAND)
-    if hand and not string.find(hand, "^[a-z0-9]+$") then hand = nil end
 
     -- One of the two, broken or missing, may have been the newest. Only a home that was saved
     -- a single time has one copy.
@@ -236,7 +252,7 @@ return function(core, disk, random)
     local state
     if not best then
       state = (#broken > 0 or hand) and "lost" or "new"
-    elseif whole(a) and (whole(b) or not b and a.number == 1) then
+    elseif whole(a) and (whole(b) or not b and not hidden and a.number == 1) then
       state = "fine"
     elseif without and not next(best.home.pets) then
       state = "lost" -- the opened one is from after an earlier loss, before the adoption
@@ -269,7 +285,7 @@ return function(core, disk, random)
 
     if state == "fine" then
       renew_day(best.text, best.when)
-    elseif state ~= "new" then -- make both copies whole again; the first write goes over the bad one
+    elseif state ~= "new" and not hidden then -- make both copies whole again; the first write goes over the bad one
       for _ = 1, 2 do saving.write(home, now) end
     end
     return home, state, table.concat(details, "; ")

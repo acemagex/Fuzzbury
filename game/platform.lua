@@ -12,7 +12,8 @@
 --
 --   can.type               whether a name can be typed there. Without it one can only be chosen
 --
---   disk.read(name)        the text in a file, or nil
+--   disk.read(name)        the text in a file; nil when there is none; nil and why when it couldn't be read. The next try
+--                          may find it whole, so the game must not take that for "there is none"
 --   disk.write(name, text) true, or nil and why not
 --   disk.kept()            whether all that was written is safe, whatever happens to the device now
 --
