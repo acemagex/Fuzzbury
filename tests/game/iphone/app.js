@@ -53,12 +53,15 @@ function must(right, what) { if (!right) throw fault('game', what); }
 
 // What simulator.js can't do yet, because Safari's page didn't need it.
 function withApp(phone) {
-  const { simctl, run } = phone;
+  const { simctl, ask } = phone;
+  let data; // where the simulator keeps the app's files among the Mac's own; another place after each installation
   return Object.assign(phone, {
-    install: () => simctl(180, 'install', phone.id, app),
-    uninstall: () => simctl(60, 'uninstall', phone.id, APP),
-    // The folder with the saves; the simulator keeps it among the Mac's own files.
-    saves: async () => path.join((await simctl(60, 'get_app_container', phone.id, APP, 'data')).trim(), 'Library', 'Application Support', 'fuzzbury'),
+    install: () => { data = null; return simctl(180, 'install', phone.id, app); },
+    uninstall: () => { data = null; return simctl(60, 'uninstall', phone.id, APP); },
+    async saves() {
+      data = data || (await ask(60, 'xcrun', 'simctl', 'get_app_container', phone.id, APP, 'data')).trim();
+      return path.join(data, 'Library', 'Application Support', 'fuzzbury');
+    },
     // Starts the app and passes on what it prints. Gives an object that has `ended` once the app is gone.
     launch(hear) {
       return follow(spawn('xcrun', ['simctl', 'launch', '--console', phone.id, APP], { stdio: ['ignore', 'pipe', 'pipe'] }), hear);
@@ -70,7 +73,7 @@ function withApp(phone) {
       must(id, 'the app does not run, so it cannot be ended');
       process.kill(id, 'SIGKILL');
     },
-    marks: (what) => run(20, 'xattr', '-l', what),
+    marks: (what) => ask(20, 'xattr', '-l', what),
     log: () => simctl(90, 'spawn', phone.id, 'log', 'show', '--last', '2m', '--style', 'compact', '--predicate', 'process == "Fuzzbury"'),
   });
 }

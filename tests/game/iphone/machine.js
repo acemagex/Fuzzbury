@@ -18,6 +18,15 @@ const silence = on_mac ? 150 : 5;
 // An error that knows whose fault it is: 'machine', 'game', 'late' for what came too late or never, 'unclear'.
 const fault = (whose, text) => Object.assign(new Error(text), { whose });
 
+// Asks once again when the machine gave no answer. Only for questions: they change nothing, so nothing is forgiven by it.
+async function ask_again(hung, question) {
+  try { return await question(); } catch (e) {
+    if (e.whose !== 'machine') throw e;
+    hung('asked once again:', e.message.slice(0, 300));
+    return question();
+  }
+}
+
 function verdict(say) {
   const count = { game: 0, machine: 0, unclear: 0 };
   let hung = 0;
@@ -70,4 +79,4 @@ function hangs() {
   return () => all[++n];
 }
 
-module.exports = { load, room, silence, fault, verdict, reports, hangs };
+module.exports = { load, room, silence, fault, ask_again, verdict, reports, hangs };

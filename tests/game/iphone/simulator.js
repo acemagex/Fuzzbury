@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
-const { load, room, silence, fault } = require('./machine.js');
+const { load, room, silence, fault, ask_again } = require('./machine.js');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (seconds, program, ...args) => new Promise((good, bad) => {
@@ -66,9 +66,11 @@ module.exports = async (name, system, folder, say, hung) => {
   const built = path.join(folder, 'built'), log = path.join(folder, 'hand.log');
   const xcode = ['-project', path.join(folder, 'Hand.xcodeproj'), '-scheme', 'Hand', '-derivedDataPath', built];
   let id, hand, orders = 0, turned = 'up';
+  // For what only asks and changes nothing: `simctl get_app_container` once hung for two minutes (run 52867563356).
+  const ask = (seconds, program, ...args) => ask_again(hung, () => run(seconds, program, ...args));
 
   async function boot() {
-    const devices = JSON.parse(await simctl(300, 'list', '-j', 'devices', 'available')).devices;
+    const devices = JSON.parse(await ask(300, 'xcrun', 'simctl', 'list', '-j', 'devices', 'available')).devices;
     const systems = Object.keys(devices).filter((k) => /\.iOS-/.test(k) && devices[k].length);
     say('iPhone systems here:', systems.map((k) => k.split('.iOS-')[1].replace(/-/g, '.')).sort().join(', '));
     const there = devices['com.apple.CoreSimulator.SimRuntime.iOS-' + system.replace(/\./g, '-')] || [];
@@ -129,7 +131,7 @@ module.exports = async (name, system, folder, say, hung) => {
   const phone = {
     name: `${name}, iOS ${system}`,
     get id() { return id; },
-    simctl, run,
+    simctl, ask,
     async start() {
       await Promise.all([boot(), build()]);
       await startHand();
@@ -200,7 +202,7 @@ module.exports = async (name, system, folder, say, hung) => {
       phone.alone = true;
     },
     // The numbers of the programs whose line fits. pgrep fails when there is none.
-    running: (line) => run(20, 'pgrep', '-f', line).then((all) => all.split('\n').filter(Boolean).map(Number), (e) => { if (e.whose === 'machine') throw e; return []; }),
+    running: (line) => ask(20, 'pgrep', '-f', line).then((all) => all.split('\n').filter(Boolean).map(Number), (e) => { if (e.whose === 'machine') throw e; return []; }),
     web_log: () => simctl(90, 'spawn', id, 'log', 'show', '--last', '4m', '--style', 'compact', '--predicate',
       '(subsystem == "com.apple.WebKit" OR process == "Web" OR process == "runningboardd") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "respons" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "reload" OR eventMessage CONTAINS[c] "exit" OR eventMessage CONTAINS[c] "suspend")'),
     // What a phone does when it needs the memory: no goodbye.
