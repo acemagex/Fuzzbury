@@ -52,7 +52,7 @@ It draws ten pictures a second, and as many as the screen can show only while so
 | language | a copy of `content/words/en.lua` named after it, such as `de.lua`. Its button shows up in the settings by itself. A missing word is shown in English. Its letters have to be in `art/font.txt` |
 | sound, movement, sign | a line in `content/sounds.lua` or `moments.lua`, a drawing in `art/signs/` |
 
-The check tells what is missing. No word stands anywhere but in `content/words/`. The web page's own two sentences are there as well (`web_…`), and `tools/game.js` hands them over.
+The check tells what is missing. No word stands anywhere but in `content/words/`. The web page's own sentences are there as well (`web_…`), and `tools/game.js` hands them over.
 
 ## Saving
 

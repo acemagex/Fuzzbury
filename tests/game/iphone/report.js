@@ -13,11 +13,13 @@
   test.leave = (how) => { leaves = true; setTimeout(() => { quiet = true; }, 400); setTimeout(how, 800); };
 
   // Whatever the page begins in the storage from now on doesn't end by itself: each answer asks the next question, for ever
-  // or until the page is so many seconds old.
+  // or for so many seconds since the first time.
   test.hold = (seconds = Infinity) => {
     const { transaction } = IDBDatabase.prototype;
+    let until = 0;
     IDBDatabase.prototype.transaction = function (...a) {
-      const one = transaction.apply(this, a), store = one.objectStore('FILE_DATA'), next = () => { try { store.count().onsuccess = performance.now() < seconds * 1000 ? next : null; } catch { /* the page has ended it */ } };
+      until = until || performance.now() + seconds * 1000;
+      const one = transaction.apply(this, a), store = one.objectStore('FILE_DATA'), next = () => { try { store.count().onsuccess = performance.now() < until ? next : null; } catch { /* the page has ended it */ } };
       next();
       return one;
     };
@@ -53,6 +55,12 @@
   }
 
   const step = (what) => { if (!home) note('step', what); };
+  let says = '';
+  const looking = setInterval(() => {
+    const n = document.getElementById('note'), now = n && !n.hidden ? n.textContent : '';
+    if (now !== says) step('it says: ' + (says = now));
+    if (home) clearInterval(looking);
+  }, 200);
   document.addEventListener('readystatechange', () => step('page ' + document.readyState));
   if (window.PerformanceObserver) new PerformanceObserver((list) => {
     for (const e of list.getEntries()) if (!/\/(report|orders)\?/.test(e.name)) step(`has ${e.name.split('/').pop()}, asked for at ${Math.round(e.startTime)}`);

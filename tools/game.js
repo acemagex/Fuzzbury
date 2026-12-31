@@ -127,7 +127,7 @@ function pageWords() {
     const found = [...fs.readFileSync(path.join(folder, f), 'utf8').matchAll(/^\s*(web_\w+|save_failed) = ("(?:[^"\\]|\\["\\n])*"),?\s*(?:--.*)?$/gm)];
     words[f.slice(0, -4)] = Object.fromEntries(found.map(([, key, text]) => [key, JSON.parse(text)]));
   }
-  if (!words.en.web_tab || !words.en.web_failed || !words.en.save_failed) throw new Error('content/words/en.lua lacks what the web page says');
+  if (['web_tab', 'web_failed', 'web_slow', 'save_failed'].some((key) => !words.en[key])) throw new Error('content/words/en.lua lacks what the web page says');
   return words;
 }
 

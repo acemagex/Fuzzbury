@@ -18,6 +18,14 @@ covers:
 
 The page also wakes the sound at the first tap and is silent while hidden.
 
+## A start that stands still
+
+A phone can let a page wait, for a file or for its storage. After ten seconds in which nothing went on, the page says that it takes longer than usual, that nothing is changed meanwhile, and that closing Fuzzbury and opening it again may help. It does nothing else. The message goes once the game gets in, and nothing is written before the home has been read.
+
+A slow line isn't a standstill: each piece of the engine that arrives counts as progress, as does each step of love.js, of the storage and of the game. Only the script `love.js` (under 100 KB on the line) counts as a whole. Seconds in which the page sleeps or lies in the background don't count.
+
+**Not explained yet:** on 2026-12-30, in Apple's simulator on a busy Mac, a second start from the home screen didn't get to the game. As far as its log goes, it was still waiting for its files and hadn't come to the storage. About 17 seconds after its first line the browser loaded the page anew by itself, and the game was there 1.5 seconds later, with the pet. Whether that was the machine is open. The test now logs each step of a start and does this one three times.
+
 ## Saves
 
 love.js has the files in memory. The page has them copied into the browser's storage each time the game says that it has written something (`[wrote] 7`, its seventh write), and asks the browser not to throw them away. Nothing is copied while a page closes: a deed is there even if the player leaves at the moment it is saved.
@@ -66,4 +74,4 @@ A deed was heard at most 0.3 seconds after the finger left.
 
 **What only Safari showed,** repaired in `web/page.html`: a sleeping page kept the storage locked, and the game didn't start again; on the home screen the picture was squeezed, because the page got its last size late; and turned upright again, that page was scrolled by the height of the clock.
 
-A simulator is no iPhone: [what it can't show](../decisions/0002-engine.md).
+A simulator is no iPhone: [what it can't show](../decisions/0002-engine.md). And its Mac can hang: [what the test does then](iphone-app.md#when-githubs-mac-hangs).

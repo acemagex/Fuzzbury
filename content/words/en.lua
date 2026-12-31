@@ -50,4 +50,5 @@ return {
   -- The web page says these itself, when the game can't (tools/game.js hands them over).
   web_tab = "Your home is open in another tab. Tap to go on here.",
   web_failed = "Something went wrong. Please load the page again.",
+  web_slow = "This is taking longer than usual. Nothing is changed while you wait. Closing Fuzzbury and opening it again may help.",
 }

@@ -119,6 +119,7 @@ async function begin(open_it) {
 }
 // How far each page since then has come, by its own clock, and what the host was asked for meanwhile.
 const steps = (one) => one.notes.filter((n) => n[1] === 'step').map((n) => n[2]);
+const took_long = (one) => steps(one).some((what) => /longer than usual/.test(what));
 const has_home = (one) => one.notes.some((n) => n[1] === 'log' && n[2].startsWith('[home]'));
 const at_storage = (one) => !has_home(one) && steps(one).some((what) => what.startsWith('storage'));
 function story(before) {
@@ -397,9 +398,10 @@ const parts = {
       }
       home.deeds = there;
     }
-    // The storage hangs at the start and then lets go: the page waits and gets in by itself.
-    await open(url('?later=12&held=8'));
-    must(known() === '[home] fine' && newest(await stored()) === home.deeds, 'a storage that hangs until the page is 8 seconds old: ready after', s(printed('[ready]')[0][0]) + ',', known());
+    // The storage hangs at the start and then lets go: the page says that it takes long, and gets in by itself.
+    await open(url('?later=12&held=15'));
+    must(known() === '[home] fine' && newest(await stored()) === home.deeds && !await run(NOTE), 'a storage that hangs for 15 seconds: ready after', s(printed('[ready]')[0][0]) + ',', known());
+    must(took_long(page), 'and meanwhile', steps(page).filter((what) => what.startsWith('it says')).pop());
     const before = await begin(() => phone.open(url('?held')));
     page = await until('the page opens', 40, () => front(before));
     await wait(2000);
@@ -510,6 +512,7 @@ async function turn(to, wide) {
 function finish() {
   const told = loads.flatMap((l, i) => l.notes.filter((n) => ['error', 'warn'].includes(n[1])).map((n) => `\n          load ${i + 1}, ${s(n[0])}, ${n[1]}: ${n[2]}`));
   say('errors and warnings that the page itself noticed, in all', loads.length, 'loads:', told.join('') || 'none');
+  say('starts that said that they take longer than usual:', loads.map((l, i) => took_long(l) && i + 1).filter(Boolean).join(', ') || 'none');
   const moved = loads.flatMap((l) => l.notes.filter((n) => n[1] === 'moved' && (n[2].zoom !== 1 || n[2].scroll.some(Boolean))).map((n) => JSON.stringify(n[2])));
   say('scrolled or zoomed by a finger:', [...new Set(moved)].join(' ') || 'never');
   for (const { file, why } of reports(folder, /WebKit|^Web|Safari/)) say('the system ended a program of the browser:', file, why);
