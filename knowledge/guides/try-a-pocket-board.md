@@ -19,10 +19,10 @@ It replaces what is on the board. Waveshare's own program can be put back in the
 1. Plug the board into the computer, with a USB-C cable that also carries data.
 2. Open <https://espressif.github.io/esptool-js/> in Chrome or Edge. It is made by Espressif, who make the chip.
 3. Press **Connect** and pick the board from the list. If it isn't there: unplug it, hold its **BOOT** button, plug it in, let go, and try again.
-4. Set **Flash Address** to `0x0`, choose the file, and press **Program**. Wait until it has finished.
+4. Set **Flash Address** to `0x0`, choose the file, **leave "Erase all" off**, and press **Program**. Wait until it has finished.
 5. Unplug the board and plug it in again. If it stays dark, press its **PWR** button.
 
-**A newer file** goes onto the board with the same steps, and the pet stays. Only **Erase Flash** takes it away.
+**A newer file** goes onto the board with the same steps, and the pet stays. Only **Erase Flash** and the checkbox **Erase all** take it away.
 
 ## What should happen
 

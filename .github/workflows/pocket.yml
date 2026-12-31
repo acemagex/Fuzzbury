@@ -19,19 +19,11 @@ jobs:
   pocket:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        disk: [now, before] # ONLY FOR A WHILE
     env:
       # espressif/idf:v6.1.1
       IMAGE: espressif/idf@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - if: matrix.disk == 'before'
-        run: git checkout f59c6c5 -- pocket/main/disk.c pocket/main/disk.h pocket/main/platform.c
       - uses: actions/cache@v6
         id: kept
         with:
@@ -63,7 +55,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pocket-${{ matrix.disk }}
+          name: pocket
           path: |
             build/pocket/1.8.bin
             build/pocket/1.75.bin
