@@ -2,18 +2,19 @@
 //
 // Touches, turning, the home button and Safari's menus come from Hand.swift, a test for Apple's own XCUITest, which this
 // file builds and starts. Everything else is Apple's `simctl`. Each thing it calls has a time limit,
-// because GitHub's machines are known to hang here (actions/runner-images issues 15553 and 15609).
+// because GitHub's machines are known to hang here (actions/runner-images issues 15553 and 15609). The limits are for a
+// slow evening; machine.js gives them room.
 'use strict';
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
+const { load, room, silence, fault } = require('./machine.js');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (seconds, program, ...args) => new Promise((good, bad) => {
-  execFile(program, args, { timeout: seconds * 1000, killSignal: 'SIGKILL', maxBuffer: 1 << 28 }, (e, out, err) => {
+  execFile(program, args, { timeout: seconds * room * 1000, killSignal: 'SIGKILL', maxBuffer: 1 << 28 }, (e, out, err) => {
     if (!e) return good(out);
-    bad(new Error(`${program} ${args.slice(0, 3).join(' ')}: ${e.killed ? `not done after ${seconds} s` : 'ended with ' + e.code} ${(err + out).trim().slice(-3000)}`));
+    bad(fault(e.killed ? 'machine' : 'unclear', `${program} ${args.slice(0, 3).join(' ')}: ${e.killed ? `not done after ${seconds * room} s` : 'ended with ' + e.code} ${(err + out).trim().slice(-3000)}`));
   });
 });
 const simctl = (seconds, ...args) => run(seconds, 'xcrun', 'simctl', ...args);
@@ -61,7 +62,7 @@ function writeProject(folder) {
 }
 
 // name and system as Apple calls them: 'iPhone 16e', '18.5'. The log and the project go into `folder`.
-module.exports = async (name, system, folder, say) => {
+module.exports = async (name, system, folder, say, hung) => {
   const built = path.join(folder, 'built'), log = path.join(folder, 'hand.log');
   const xcode = ['-project', path.join(folder, 'Hand.xcodeproj'), '-scheme', 'Hand', '-derivedDataPath', built];
   let id, hand, orders = 0, turned = 'up';
@@ -89,10 +90,10 @@ module.exports = async (name, system, folder, say) => {
     hand = spawn('xcodebuild', ['test-without-building', ...xcode, '-destination', 'platform=iOS Simulator,id=' + id, '-destination-timeout', '120', '-parallel-testing-enabled', 'NO', '-resultBundlePath', path.join(folder, `hand-${Date.now()}.xcresult`)], { stdio: ['ignore', out, out] });
     const mine = hand;
     hand.on('exit', () => { if (hand === mine) hand = null; });
-    // xcodebuild sometimes hangs right after its first lines, without a word (run 52835339374). A slow Mac takes 55 seconds.
-    try { await answered(0, 150); } catch (e) {
+    // xcodebuild sometimes hangs right after its first lines, without a word (run 52835339374). A slow Mac takes 76 seconds.
+    try { await answered(0, again ? silence : 2 * silence); } catch (e) {
       if (!again) throw e;
-      say('the hand is started again:', e.message.slice(0, 300));
+      hung('the hand is started once again:', e.message.slice(0, 300));
       mine.kill('SIGKILL');
       return startHand(again - 1);
     }
@@ -103,16 +104,16 @@ module.exports = async (name, system, folder, say) => {
       let text = '';
       try { text = fs.readFileSync(path.join(folder, 'answer.txt'), 'utf8'); } catch { /* not there yet */ }
       if (text.startsWith(n + ' ')) return text.slice(String(n).length + 1);
-      if (!hand) throw new Error('the hand is gone: ' + fs.readFileSync(log, 'utf8').slice(-3000));
+      if (!hand) throw fault('machine', 'the hand is gone: ' + fs.readFileSync(log, 'utf8').slice(-3000));
     }
-    throw new Error(`the hand did not answer order ${n} within ${seconds} s`);
+    throw fault('machine', `the hand did not answer order ${n} within ${seconds} s`);
   }
   async function order(...words) {
     if (!hand) await startHand();
     const n = ++orders;
     fs.writeFileSync(path.join(folder, 'order.new'), `${n} ${words.join(' ')}`);
     fs.renameSync(path.join(folder, 'order.new'), path.join(folder, 'order.txt'));
-    return answered(n, 90);
+    return answered(n, 90 * room);
   }
 
   // Only the simulator's programs: their files lie inside its own copy of the iPhone's system.
@@ -133,7 +134,7 @@ module.exports = async (name, system, folder, say) => {
       await Promise.all([boot(), build()]);
       await startHand();
     },
-    load: () => 'load ' + os.loadavg().map((n) => n.toFixed(0)).join('/') + ` on ${os.cpus().length} cores`,
+    load,
     async open(url) {
       for (let i = 1; ; i++) {
         try { await simctl(120, 'openurl', id, url); break; } catch (e) { if (i === 3) throw e; say('opening the page again:', e.message.slice(0, 300)); await wait(3000); }
@@ -149,7 +150,7 @@ module.exports = async (name, system, folder, say) => {
     home: () => order('home'),
     tree: () => order('tree'),
     async picture(file) {
-      await simctl(60, 'io', id, 'screenshot', '--mask=black', file);
+      await simctl(30, 'io', id, 'screenshot', '--mask=black', file); // a test goes on without it
       // Turned the way the player holds the phone. Xcode 27 does that itself, 16 gives the upright phone's.
       const head = fs.readFileSync(file), wide = head.readUInt32BE(16) > head.readUInt32BE(20);
       if ((turned === 'left' || turned === 'right') && !wide) await run(60, 'sips', '--rotate', turned === 'left' ? '270' : '90', file);
@@ -195,13 +196,15 @@ module.exports = async (name, system, folder, say) => {
         await picture('menu-5-home-screen');
         found = await press('board', 1, title);
       }
-      if (!found) { await write('5-home-screen', 'board'); throw new Error('it is not on the home screen'); }
+      if (!found) { await write('5-home-screen', 'board'); throw fault('unclear', 'it is not on the home screen'); }
       phone.alone = true;
     },
+    // The numbers of the programs whose line fits. pgrep fails when there is none.
+    running: (line) => run(20, 'pgrep', '-f', line).then((all) => all.split('\n').filter(Boolean).map(Number), (e) => { if (e.whose === 'machine') throw e; return []; }),
     // What a phone does when it needs the memory: no goodbye.
     async kill() {
-      const ids = (await run(20, 'pgrep', '-f', SAFARI)).split('\n').filter(Boolean);
-      for (const p of ids) try { process.kill(+p, 'SIGKILL'); } catch { /* it went with another */ }
+      const ids = await phone.running(SAFARI);
+      for (const p of ids) try { process.kill(p, 'SIGKILL'); } catch { /* it went with another */ }
       return ids.length;
     },
     // Listens to the page's console from now on; what comes back ends that and gives the lines.
@@ -212,10 +215,10 @@ module.exports = async (name, system, folder, say) => {
       ear.stderr.on('data', (d) => { wrong += d; });
       let gone = false;
       const over = new Promise((r) => ear.on('close', () => { gone = true; r(); }));
-      for (const end = Date.now() + 90000; !out.includes('listening') && !gone && Date.now() < end;) await wait(100);
+      for (const end = Date.now() + 90000 * room; !out.includes('listening') && !gone && Date.now() < end;) await wait(100);
       return async () => {
         ear.stdin.end();
-        await Promise.race([over, wait(10000)]);
+        await Promise.race([over, wait(10000 * room)]);
         ear.kill('SIGKILL');
         const got = JSON.parse(out.split('\n').find((l) => l.startsWith('{')) || JSON.stringify({ console: [], trace: [wrong] }));
         if (wrong) say('the listener:', wrong.trim().slice(-2000));

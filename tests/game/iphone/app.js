@@ -17,12 +17,15 @@
 // full      a first start on a phone that had no room to make the folder device/: the game makes it and saves
 //
 // A part that fails doesn't stop the others. The game says where its buttons are ("[spots]", see game/app.lua).
-// Everything lands in build/iphone/: result.txt, what the game printed, the hand's log, and the pictures.
+// Everything lands in build/iphone/: result.txt, what the game printed, the hand's log, and the pictures. The last line
+// says whether the game or the machine was at fault. The rehearsal can hang too: HANGS="silent:3 stuck:5 gone:7" is an
+// app that says nothing at its third start, only the system's line at its fifth, and is gone after it at its seventh.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { room, silence, fault, verdict } = require('./machine.js');
 
 const [system = 'stand-in', most] = process.argv.slice(2);
 const rehearsal = system === 'stand-in';
@@ -39,20 +42,19 @@ const folder = path.join(root, 'build', 'iphone');
 const wait = (ms) => new Promise((r) => setTimeout(r, rehearsal ? Math.min(ms, 50) : ms));
 const began = Date.now();
 const written = [];
-const problems = [];
 const say = (...a) => {
   const line = `${((Date.now() - began) / 1000).toFixed(0).padStart(4)} s  ${a.join(' ')}`;
   written.push(line);
   console.log(line);
 };
-function must(right, what) { if (!right) throw new Error(what); }
+const { blame, hung, last: verdict_line } = verdict(say);
+function must(right, what) { if (!right) throw fault('game', what); }
 
 // ---- The phone, and the app on it ----
 
 // What simulator.js can't do yet, because Safari's page didn't need it.
 function withApp(phone) {
   const { simctl, run } = phone;
-  const found = (line) => run(20, 'pgrep', '-f', line).then((all) => Number(all.split('\n')[0]), () => 0);
   return Object.assign(phone, {
     install: () => simctl(180, 'install', phone.id, app),
     uninstall: () => simctl(60, 'uninstall', phone.id, APP),
@@ -63,14 +65,18 @@ function withApp(phone) {
       return follow(spawn('xcrun', ['simctl', 'launch', '--console', phone.id, APP], { stdio: ['ignore', 'pipe', 'pipe'] }), hear);
     },
     back: () => simctl(60, 'launch', phone.id, APP), // an app that runs already only comes to the front
-    pid: () => found('Fuzzbury.app/Fuzzbury'),
-    async end() { process.kill(await phone.pid(), 'SIGKILL'); },
+    pid: async () => (await phone.running('Fuzzbury.app/Fuzzbury'))[0] || 0,
+    async end() {
+      const id = await phone.pid();
+      must(id, 'the app does not run, so it cannot be ended');
+      process.kill(id, 'SIGKILL');
+    },
     marks: (what) => run(20, 'xattr', '-l', what),
     log: () => simctl(90, 'spawn', phone.id, 'log', 'show', '--last', '2m', '--style', 'compact', '--predicate', 'process == "Fuzzbury"'),
   });
 }
 function follow(child, hear) {
-  const one = { ended: false };
+  const one = { ended: false, drop: () => child.kill('SIGKILL') };
   for (const stream of [child.stdout, child.stderr]) {
     let rest = '';
     stream.on('data', (d) => {
@@ -86,11 +92,11 @@ function follow(child, hear) {
 let phone, kind, glass, side, running, heard;
 
 async function until(what, seconds, look) {
-  for (const end = Date.now() + seconds * 1000; ;) {
+  for (const end = Date.now() + seconds * room * 1000; ;) {
     const found = look();
     if (found) return found;
-    if (running.ended) throw new Error(`the app is gone while waiting for ${what}. Its last words:\n${heard.slice(-15).join('\n')}`);
-    if (Date.now() > end) throw new Error(`${what} never came. The last that was heard:\n${heard.slice(-15).join('\n') || '(nothing)'}`);
+    if (running.ended) throw fault('game', `the app is gone while waiting for ${what}. Its last words:\n${heard.slice(-15).join('\n')}`);
+    if (Date.now() > end) throw fault('late', `${what} never came in ${seconds * room} s. The last that was heard:\n${heard.slice(-15).join('\n') || '(nothing)'}`);
     await new Promise((r) => setTimeout(r, 40));
   }
 }
@@ -103,10 +109,35 @@ function view() {
   return { w, h, left: x, top: y, right: w - x - free_w, bottom: h - y - free_h };
 }
 
+// Starts the app and waits for its first line, whoever prints it: the system does so before the game can. An app without
+// one hasn't begun, and is started once again. After that line nothing is forgiven any more.
+async function begin() {
+  for (let left = 1; ; left--) {
+    const seconds = left ? silence : 2 * silence, mark = heard.length;
+    let given_up = false;
+    const mine = running = phone.launch((line) => { if (line && !given_up) heard.push(line); });
+    const lines = () => heard.slice(mark).filter((l) => l !== '' && !/^test\.fuzzbury: \d+$/.test(l)); // simctl's own, about the number
+    const refused = () => lines().some((l) => /^An error was encountered processing the command/.test(l)); // simctl's own too
+    for (const end = Date.now() + seconds * 1000; !mine.ended && !lines().length && Date.now() < end;) await new Promise((r) => setTimeout(r, 40));
+    if (lines().length && !refused()) return mark;
+    if (mine.ended && !refused()) throw fault('game', 'the app is gone without a word');
+    if (refused()) await wait(1000); // for the rest of what it says
+    const there = await phone.pid().catch(() => 0);
+    const what = refused() ? 'the simulator refused to start the app: ' + lines().join(' ') : `no sign of life from the app in ${seconds} s, its program ${there ? 'is there' : "isn't there"}`;
+    fs.writeFileSync(path.join(folder, `${kind}-silent-${mark}.txt`), await phone.log().catch((e) => e.message));
+    given_up = true;
+    mine.drop();
+    await phone.end().catch(() => {}); // it may not have come that far
+    running = null;
+    if (!left) throw fault(refused() ? 'unclear' : 'machine', what + ', twice');
+    hung(what + '. It is started once again');
+    await wait(3000);
+  }
+}
+
 // Gives how the app found its home.
 async function start() {
-  const mark = heard.length, at = Date.now();
-  running = phone.launch((line) => { if (line) heard.push(line); });
+  const at = Date.now(), mark = await begin();
   const [ready] = await said(/^\[ready\] .*/, mark, 90);
   await said(/^\[spots\]/, mark);
   say(`${ready} after ${((Date.now() - at) / 1000).toFixed(1)} s | ${last(/^\[view\] .*/)[0]}`);
@@ -164,7 +195,7 @@ async function find_way() {
     if (i) say(`held ${side}, the hand needs its way number ${i}`);
     return open('back', 'home');
   }
-  throw new Error(`held ${side}, no tap lands`);
+  throw fault('late', `held ${side}, no tap lands`);
 }
 
 // Does something for the pet: the game has to do it and to have it on the disk. Gives how many deeds the home has seen.
@@ -387,7 +418,7 @@ async function play(what) {
   kind = what;
   [heard, running, side, way] = [[], null, 'up', { up: flat }];
   if (rehearsal) phone = require('./app-stand-in.js')(kind, folder, follow);
-  else phone = withApp(await require('./simulator.js')(NAMES[system][kind], system, folder, say));
+  else phone = withApp(await require('./simulator.js')(NAMES[system][kind], system, folder, say, hung));
   let played = 0;
   try {
     await phone.start();
@@ -396,18 +427,23 @@ async function play(what) {
     say(`${phone.name}: the glass is ${glass.w}x${glass.h} points`);
     for (const [name, todo] of Object.entries(parts)) {
       if (wanted.length && !wanted.includes(name)) continue;
-      if (Date.now() - began > minutes * 60000) { say(`NOT TRIED  ${kind} ${name}: ${minutes} minutes are over`); problems.push(`${kind} ${name}: no time left`); continue; }
+      if (Date.now() - began > minutes * 60000) { say(`NOT TRIED  ${kind} ${name}: ${minutes} minutes are over,`, blame({ whose: 'machine' })); continue; }
       const at = Date.now();
       try {
         const found = await todo();
         say(`ok     ${kind} ${name} (${((Date.now() - at) / 1000).toFixed(0)} s): ${found}`);
         played++;
       } catch (e) {
-        problems.push(`${kind} ${name}: ${e.message}`);
-        say(`WRONG  ${kind} ${name}: ${e.stack}`);
+        say(`WRONG  ${kind} ${name} (${blame(e)}): ${e.stack}`);
         await picture('problem-' + name);
         const log = await phone.log().catch((x) => x.message);
         fs.writeFileSync(path.join(folder, `${kind}-problem-${name}.txt`), log);
+        if (running) { // the next part gets an app of its own, or it would fail because of this one
+          await phone.end().catch(() => {});
+          running.drop();
+          running = null;
+          await wait(1000);
+        }
         if (name === 'adopt') break; // without a pet there is nothing to try
       }
     }
@@ -419,31 +455,38 @@ async function play(what) {
 }
 
 // Why the system says that the game ended, from its report. SIGTERM_TIMEOUT is no crash: the simulator was shut down, and
-// on a slow Mac the game was still busy with a picture.
+// on a slow Mac the game was still busy with a picture. Whatever the system ends goes with SIGKILL; the rest are crashes.
 function whyEnded(report) {
   try {
     const { captureTime, exception = {}, termination = {} } = JSON.parse(report.slice(report.indexOf('\n') + 1));
-    return [captureTime, exception.type, exception.signal, termination.indicator].filter(Boolean).join(', ');
-  } catch (e) { return 'a report that reads differently: ' + e.message; }
+    return { crashed: Boolean(exception.signal) && exception.signal !== 'SIGKILL', why: [captureTime, exception.type, exception.signal, termination.indicator].filter(Boolean).join(', ') };
+  } catch (e) { return { crashed: false, why: 'a report that reads differently: ' + e.message }; }
+}
+
+function finish() {
+  const crashes = path.join(os.homedir(), 'Library', 'Logs', 'DiagnosticReports');
+  for (const f of !rehearsal && fs.existsSync(crashes) ? fs.readdirSync(crashes) : []) {
+    if (!/^Fuzzbury.*\.ips$/.test(f)) continue;
+    fs.copyFileSync(path.join(crashes, f), path.join(folder, f));
+    const { crashed, why } = whyEnded(fs.readFileSync(path.join(crashes, f), 'utf8'));
+    say(crashed ? `WRONG  it crashed (${blame()}):` : 'the system ended it:', f, why);
+  }
+  const wrong = verdict_line();
+  fs.writeFileSync(path.join(folder, 'result.txt'), written.join('\n') + '\n');
+  process.exit(wrong ? 1 : 0);
 }
 
 (async () => {
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
   if (!rehearsal) must(!/UsageDescription/.test(fs.readFileSync(path.join(app, 'Info.plist'), 'utf8').replace(/<!--[^]*?-->/, '')), 'the app asks for a permission');
+  // Between two parts the test looks at the clock itself. This is for a part that hangs, before GitHub cuts the job off.
+  setTimeout(() => {
+    say(`STOPPED in the middle of a part, after ${minutes + 8} minutes (${blame({ whose: 'late' })})`);
+    finish();
+  }, (minutes + 8) * 60000);
   try {
     for (const each of devices) if (!await play(each)) break; // where nothing played, the next one would only cost minutes
-  } catch (e) {
-    problems.push(e.message);
-    say('WRONG ', e.stack);
-  }
-  const crashes = path.join(os.homedir(), 'Library', 'Logs', 'DiagnosticReports');
-  for (const f of !rehearsal && fs.existsSync(crashes) ? fs.readdirSync(crashes) : []) {
-    if (!/^Fuzzbury.*\.ips$/.test(f)) continue;
-    fs.copyFileSync(path.join(crashes, f), path.join(folder, f));
-    say('it crashed, or was ended by the system:', f, whyEnded(fs.readFileSync(path.join(crashes, f), 'utf8')));
-  }
-  say(problems.length ? `${problems.length} problem(s)` : 'everything went well');
-  fs.writeFileSync(path.join(folder, 'result.txt'), written.join('\n') + '\n');
-  process.exit(problems.length ? 1 : 0);
+  } catch (e) { say(`WRONG  (${blame(e)}):`, e.stack); }
+  finish();
 })();

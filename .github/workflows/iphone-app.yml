@@ -16,8 +16,9 @@ on:
         type: choice
         options: [both, oldest, newest, none]
       devices:
-        description: iPhone, iPad or both
-        default: iPhone iPad
+        description: Which of them; each gets a Mac of its own
+        type: choice
+        options: [both, iPhone, iPad]
       parts:
         description: Which parts of tests/game/iphone/app.js; empty for all
         default: ''
@@ -121,16 +122,18 @@ jobs:
           path: app.tar.gz
 
   play:
-    name: ${{ matrix.phone }}
+    name: ${{ matrix.phone }}, ${{ matrix.device }}
     needs: app
     if: ${{ !cancelled() && needs.app.result == 'success' && inputs.phones != 'none' }}
     strategy:
       fail-fast: false
       matrix:
         phone: ${{ fromJSON(inputs.phones == 'both' && '["oldest", "newest"]' || format('["{0}"]', inputs.phones)) }}
+        device: ${{ fromJSON(inputs.devices == 'both' && '["iPhone", "iPad"]' || format('["{0}"]', inputs.devices)) }}
     # The oldest and the newest system that GitHub has are on two different machines.
     runs-on: ${{ matrix.phone == 'newest' && 'xcode-27' || 'macos-15' }}
-    timeout-minutes: 25
+    # One device took 17 minutes on the slowest evening so far. The test stops by itself, 8 minutes after its own limit at the latest.
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.phone == 'newest' && '27.2' || '16.4' }}.app/Contents/Developer
     steps:
@@ -139,14 +142,14 @@ jobs:
         with:
           name: iphone-app
       - run: mkdir -p build/iphone-app && tar -xzf app.tar.gz -C build/iphone-app
-      - run: node tests/game/iphone/app.js ${{ matrix.phone == 'newest' && '27.2' || '18.5' }} 20
+      - run: node tests/game/iphone/app.js ${{ matrix.phone == 'newest' && '27.2' || '18.5' }} 40
         env:
-          DEVICES: ${{ inputs.devices }}
+          DEVICES: ${{ matrix.device }}
           PARTS: ${{ inputs.parts }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: iphone-app-${{ matrix.phone }}
+          name: iphone-app-${{ matrix.phone }}-${{ matrix.device }}
           retention-days: 5
           path: |
             build/iphone/*.png
