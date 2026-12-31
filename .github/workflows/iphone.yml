@@ -5,7 +5,7 @@ name: iphone
 #   gh workflow run iphone.yml -f phones=both
 #   gh workflow run iphone.yml -f phones=newest -f parts="start homescreen"
 #
-# Between 5 and 20 minutes for each phone, as busy as GitHub's Mac is. What the page did and the pictures are in the run's files.
+# Between 5 and 30 minutes for each phone, as busy as GitHub's Mac is. What the page did and the pictures are in the run's files.
 on:
   workflow_dispatch:
     inputs:

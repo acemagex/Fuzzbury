@@ -26,6 +26,8 @@ A slow line isn't a standstill: each piece of the engine that arrives counts as 
 
 **Not explained yet:** on 2026-12-30, in Apple's simulator on a busy Mac, a second start from the home screen didn't get to the game. As far as its log goes, it was still waiting for its files and hadn't come to the storage. About 17 seconds after its first line the browser loaded the page anew by itself, and the game was there 1.5 seconds later, with the pet. Whether that was the machine is open. The test now logs each step of a start and does this one three times.
 
+Two runs later that evening had nothing wrong in those starts. But in both the very first one in Safari waited for its files, 22 and 13 seconds, with 450 programs in line for the Mac's 3 cores. The page said so after ten, and got in by itself. So such a Mac can hold up the files alone; that the browser loads the page anew hasn't come again.
+
 ## Saves
 
 love.js has the files in memory. The page has them copied into the browser's storage each time the game says that it has written something (`[wrote] 7`, its seventh write), and asks the browser not to throw them away. Nothing is copied while a page closes: a deed is there even if the player leaves at the moment it is saved.
@@ -61,6 +63,8 @@ The web page was played in Apple's simulator on 2026-12-30, with Apple's own tes
 | From the home screen, the first time | 1.4 s | 2.1 and 2.4 s |
 | From the home screen, later | 0.7 s | 1.2 and 1.6 s |
 | The page on the home screen, in points | 390x797 of 390x844 | 402x812 of 402x874 |
+
+These times are from a quieter hour. With 450 programs in line for its cores, the newest system took 25 and 37 seconds for a first start, and 2 to 3 from the home screen later.
 
 A deed was heard at most 0.3 seconds after the finger left.
 

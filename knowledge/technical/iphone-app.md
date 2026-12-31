@@ -1,6 +1,6 @@
 ---
 title: The iPhone App
-summary: How the app for iPhone and iPad is made on GitHub's Mac, what was tried in Apple's simulator, and what still stands between it and the store.
+summary: How the app for iPhone and iPad is made on GitHub's Mac, what was tried in Apple's simulator, what the tests do when that Mac hangs, and what still stands between the app and the store.
 kind: spec
 status: active
 updated: 2026-12-30
@@ -10,6 +10,7 @@ covers:
   - tests/game/iphone/app.js
   - tests/game/iphone/app-stand-in.js
   - tests/game/iphone/app-stand-in.lua
+  - tests/game/iphone/machine.js
 ---
 
 # The iPhone app
@@ -25,7 +26,7 @@ A Mac does only what no other machine can. That keeps a run short.
 | `tools/iphone/engine.sh` compiles [LÖVE 11.5](https://github.com/love2d/love) with its [libraries for Apple](https://github.com/love2d/love-apple-dependencies), both fetched by the number of a commit | Mac, 41 s | when a line in it changes. GitHub keeps the result until nobody has used it for a week |
 | `program.sh` links it with `main.m` and packs the pictures | Mac, seconds | when one of them changes, even in a comment; GitHub keeps the program for 90 days. So put right with the next real change to `main.m`: the disk it speaks of is in `love2d/platform.lua` now |
 | `build.js app` puts in the game, `Info.plist`, `PrivacyInfo.xcprivacy` and the licences | Linux | each time |
-| `tests/game/iphone/app.js` plays it | Mac | each time |
+| `tests/game/iphone/app.js` plays it | a Mac for each device | each time |
 
 - **Size:** 6.2 MB unpacked. The game itself is 0.07 MB of it.
 - **Reach:** iOS 15 and later, which runs on every device that has iOS 13.
@@ -49,21 +50,34 @@ On 2026-12-30, on GitHub's oldest and newest system: iPhone 16e and iPad (A16) w
 - to the home screen while the radio plays, and back by the app's icon: the radio rests meanwhile, and the same program goes on
 - ended without a goodbye: the next start finds the pet and every deed
 - the folder `device/` has Apple's mark and the saves don't. The app installed anew and only the saves put back, as on a new phone: the pet is there, under a new hand. Apple's own backup wasn't tried
-
-Only in the rehearsal on a PC so far: a first start without the folder `device/` (part `full` of the test).
+- only on iOS 27.2: a first start without the folder `device/`, as on a full phone. The game makes it and saves; the mark is there after the next start
 
 | | iOS 18.5 | iOS 27.2 |
 |---|---|---|
-| From the start to the first picture | 1.5 to 2.4 s | 5.1 to 7.1 s |
-| Minutes for iPhone and iPad together | 6 | 13 |
+| From the start to the first picture | 1.5 to 2.4 s | 4.8 to 14.2 s |
+| Minutes on the Mac | 6 for both on one | 12 for the iPad, 17 for the iPhone |
 
-The newest system's times come from its simulator, which is just as slow with the web page.
+The newest system's times come from its simulator and a busy Mac: the web page is just as slow there.
 
 **Seen in the pictures:** an iPad's round corner takes a few pixels of the settings button, because the system calls that corner free. On iOS 27.2 the bar at the bottom doesn't show, though its place is kept free; why wasn't looked into. The taps' own sound lasts 0.05 s and is mostly over before the game looks whether it plays, so it prints `[no sound] tap`.
 
 A simulator is no iPhone. It can't show speed, heat, the mute switch, a phone call in the middle, or memory running short.
 
 **Before a run on the Mac,** play the same script here: `node tests/game/iphone/app.js stand-in`. It is the real game in a window that nobody sees, told that it is on an iPhone.
+
+## When GitHub's Mac hangs
+
+On a busy evening up to 770 programs wait there for 3 cores, and a red run may say nothing about the game. So the app's test and the [web page's](web-page.md#the-iphone) do this (`tests/game/iphone/machine.js`):
+
+- **The last line says whose fault it was:** the game's (or the test's own), the machine's, or that it can't be told. GitHub shows that line above the log too. What only came too late counts as the game's, unless more than ten programs wait for each core: then it can't be told.
+- **Whatever gives no sign of life is started once again,** after 150 seconds: the app, the page, and Apple's test tool. What only asks the system something is asked again, too. The log says `THE MACHINE HUNG`, with the load.
+- **After a first line nothing is forgiven.** For the app that line is mostly the system's own, for the page it is the test's, so both come before the game. An app that is gone without a word counts as the game's fault too.
+- **The newest load of a page counts.** Safari can throw one away and load it anew by itself. If the game in it had begun, or it stood at the storage, that counts as the game's fault.
+- **A start that doesn't get to the game tells where it stood:** at which file, at the engine or at the storage, what the test's web host was asked for meanwhile, and what the system says about its browser (`log-….txt` beside the result). At the storage it is always the game's fault: a player could sit there, too.
+- **One failure isn't counted twice.** After a part that failed, the app or a page that no longer answers is ended and opened anew for the next part. If no page opens any more, the log names the parts that weren't played.
+- **Limits leave room** for a Mac twice as slow as on 2026-12-30.
+
+The rehearsals can hang in the same ways, with `HANGS="silent:2"` in front: see the top of `app.js` and `measure.js`.
 
 ## What still stands between this and the store
 
