@@ -5,7 +5,7 @@
 // 1. pocket/tests.lua: the small test for a platform's part, all sounds, and the day of tests/game/day.lua. Its lines have to
 //    be the ones that a PC tells. The pictures of its scenes go into build/pocket/day/.
 // 2. The finished player, by finger alone: somebody adopts a pet and cares for it, the power goes in the middle of saving,
-//    a newer program is installed, and each time the pet has to be there again.
+//    the storage is damaged, a newer program is installed, and each time the pet has to be there again.
 //
 // Everything that a board says is in build/pocket/<board>-*.log.
 'use strict';
@@ -16,10 +16,11 @@ const { spawn } = require('child_process');
 const { build } = require('../tools/game.js');
 const { testLuas } = require('../tools/test-luas.js');
 const { album } = require('./picture.js');
-const { halfway } = require('./halfway.js');
+const damage = require('./damage.js');
 
 const OUT = path.join(build, 'pocket');
 const FLASH = 16 * 1024 * 1024;
+const SAVES = 0xfc0000; // pocket/partitions.csv; they go up to the end
 const CUTS = 24;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const BROKEN = /^(LUA STOPPED|board\.c has no|DISK .*can't be read|abort\(\)|assert failed|Guru Meditation|Rebooting)/;
@@ -195,22 +196,45 @@ async function player(name, say) {
     say(`the power went ${CUTS} times while a deed was being saved, which takes ${saving} ms here: ${cuts.early} times the home didn't have it afterwards, ${cuts.late} times it did. None was damaged`);
     if (!cuts.early || !cuts.late) throw new Error('no cut came in the middle of saving');
 
-    // The one moment that luck wouldn't hit: see halfway.js. Not every save can be set back to it, so it takes a few.
-    let count;
-    for (let tries = 1; ; tries++) {
-      count = await deed();
-      await wait(200);
-      await board.cutPower();
-      const there = halfway(flash);
-      await start('fine');
-      if (there) break;
-      if (tries === 12) throw new Error('no save could be set back to its middle');
-    }
-    const then = await deed();
-    if (then !== count) throw new Error(`a save that was cut in its middle left ${then - 1} deeds of ${count - 1}`);
-    say('a save was cut between the text and its index: only the last deed is missing');
-
+    // What luck wouldn't bring: damage.js does it to the storage while the power is off, each time from this same home.
+    const had = await deed();
+    await wait(200);
     await board.cutPower();
+    const whole = fs.readFileSync(flash), wrong = [];
+    const trial = async (what, harm, then) => {
+      const all = Buffer.from(whole);
+      try {
+        harm(all.subarray(SAVES));
+        fs.writeFileSync(flash, all);
+        await then(all.subarray(SAVES));
+        say(`${what}: fine`);
+      } catch (e) {
+        wrong.push(`${what}: ${e.message}`);
+      }
+      if (!board.off) await board.cutPower();
+    };
+    await trial('the power went between a text and its index', damage.halfway, async () => {
+      await start('fine');
+      const then = await deed();
+      if (then !== had + 1) throw new Error(`${had} deeds became ${then - 1}`);
+    });
+    await trial('one text of the home is damaged', damage.flipped, async () => {
+      await start('fine');
+      const first = await deed(), second = await deed();
+      if (first < had || second !== first + 1) throw new Error(`${had} deeds, and after two more ${second}`);
+      await board.cutPower();
+      await start('fine');
+      if (await deed() !== second + 1) throw new Error('what was done afterwards is gone');
+    });
+    await trial('the storage can\'t be opened', damage.full, async (saves) => {
+      await start('unread');
+      await picture('a home that cannot be read');
+      await board.cutPower();
+      if (!fs.readFileSync(flash).subarray(SAVES).equals(saves)) throw new Error('something was written');
+    });
+    fs.writeFileSync(flash, whole);
+    if (wrong.length) throw new Error(wrong.join('\n    '));
+
     await start('fine');
     const before = await deed();
     await wait(200);
