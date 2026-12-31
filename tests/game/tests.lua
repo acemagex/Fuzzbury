@@ -443,7 +443,7 @@ return function(t)
       disk.blind = { [blind] = true }
       again = start({ disk = disk, clock = game.clock })
       for _ = 1, 3 do again.tap("pet") end
-      yes(not again.has_said("[save failed]"), "it saves: " .. tostring(again.has_said("[save failed]")))
+      yes(not again.has_said("[save failed]"), "each deed is saved")
       again = start({ disk = disk, clock = game.clock })
       same(again.has_said("[home]"), "[home] fine ", "the start after three deeds")
       same(core.household.changes(again.app.household), had + 3, "the deeds then")
