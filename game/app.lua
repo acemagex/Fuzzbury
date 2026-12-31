@@ -118,7 +118,7 @@ return function(platform)
   function app.open_home()
     local home, state, details = saving.open(world.now())
     world.say("[home] %s %s", state, details or "")
-    if not home then return app.open("notice", app.words("save_" .. state)) end -- newer, or unknown
+    if not home then return app.open("notice", app.words("save_" .. state)) end -- newer, unknown or unread
     app.household = home
     look_again()
     app.open(app.pet and "home" or "adopt")
@@ -130,7 +130,7 @@ return function(platform)
     local fine, why = saving.write(app.household, world.now())
     if fine then
       world.say("[save] %.0f", core.household.changes(app.household))
-    elseif why == "moved" or why == "newer" or why == "unknown" then
+    elseif why == "moved" or why == "newer" or why == "unknown" or why == "unread" then
       app.open_home() -- another window went on with this home; its save is the one that counts
     else
       world.say("[save failed] %s", why)

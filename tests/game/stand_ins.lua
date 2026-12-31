@@ -84,10 +84,14 @@ function stand_ins.audio()
 end
 
 -- A disk in memory that can be made to fail: "full", "half" (it stops halfway and says nothing), "arrives" (it
--- reports an error for what it has written). `refuses`: no room for new files with this in their name.
+-- reports an error for what it has written). `refuses`: no room for new files with this in their name. `blind`: true, or a
+-- table of names, for what can't be read just now. One that is written anew can be read again.
 function stand_ins.disk()
   local disk = { files = {}, writes = 0, fails = nil, refuses = nil }
-  function disk.read(name) return disk.files[name] end
+  function disk.read(name)
+    if disk.blind == true or disk.blind and disk.blind[name] then return nil, "no answer" end
+    return disk.files[name]
+  end
   function disk.kept() return true end
   function disk.write(name, text)
     if disk.fails == "full" then return nil, "no space left" end
@@ -96,6 +100,7 @@ function stand_ins.disk()
       return nil, "no space left"
     end
     disk.writes = disk.writes + 1
+    if type(disk.blind) == "table" then disk.blind[name] = nil end
     disk.files[name] = disk.fails == "half" and text:sub(1, math.floor(#text / 2)) or text
     if disk.fails == "arrives" then return nil, "error while closing" end
     return true

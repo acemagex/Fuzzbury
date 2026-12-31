@@ -17,6 +17,7 @@ One line for each: the rule, why, and the date. Better still is a check that cat
 | [Android](android.md) | you work on the Android app, or run Android's emulator |
 | [Desktop](desktop.md) | you work on the builds for Windows, Raspberry Pi or Mac, or try them |
 | [LÖVE](love.md) | you write a shader, a test that starts LÖVE, or anything for the iPhone app |
+| [Pocket boards](pocket-boards.md) | you work on `pocket/`, or take a newer version of one of Espressif's libraries |
 | [GitHub](github.md) | you start or write a workflow, or merge several pull requests in a row |
 
 When a subject fills up (Roblox), it gets its own page, with `covers:` naming the files it is about.

@@ -36,7 +36,9 @@ end
 
 local function the_disk(disk)
   for _, name in ipairs({ "home-a.txt", "hand.txt", "cloud.txt", "settings.txt" }) do
-    yes(disk.read(name) == nil, "there is a " .. name .. " already. This test needs an empty disk, and must never see a player's")
+    local text, why = disk.read(name)
+    yes(text == nil, "there is a " .. name .. " already. This test needs an empty disk, and must never see a player's")
+    yes(why == nil, "a file that isn't there passes for one that can't be read: " .. tostring(why))
   end
   local all = {}
   for byte = 0, 255 do all[byte + 1] = string.char(byte) end

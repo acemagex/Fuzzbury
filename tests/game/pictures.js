@@ -6,10 +6,15 @@
 //   node tests/game/pictures.js windows [--of <folder>] [--to <folder>]    in LÖVE, on a hidden desktop
 //   node tests/game/pictures.js web [--of <folder>] [--to <folder>]        as a web page, in a hidden Edge
 //   node tests/game/pictures.js compare <folder> <folder>                  ends with 1 when a picture differs
+//   node tests/game/pictures.js compare <folder> <folder> --board          the second one is from an emulated pocket board
+//                                                                          (pocket/try.js)
 //
 // --of names another checkout, such as one of main: its game and its own day. Its drawings have to be packed as well. The
 // pictures land in build/day-windows/ or build/day-web/. They don't go into git. Chance, clock and fingers are fixed, and
 // there is no sound. Pictures from another graphics card may differ, so take both here.
+//
+// A board plays only the scenes of its own screens, and shows 5, 6 and 5 bits of red, green and blue. So with --board only
+// the board's pictures count, and the others are rounded to the same colours first.
 'use strict';
 const args = process.argv.slice(2);
 const what = args.shift();
@@ -173,10 +178,19 @@ function pixels(file) {
   return { w, h, data };
 }
 
+// The nearest colours that a board's screen has.
+function asOnBoard(image) {
+  for (let i = 0; i < image.data.length; i++) {
+    const steps = [31, 63, 31, 1][i % 4];
+    image.data[i] = Math.round(Math.floor((image.data[i] * steps + 127) / 255) * 255 / steps);
+  }
+  return image;
+}
+
 // How two pictures differ, in words, or null.
-function difference(one, other) {
+function difference(one, other, board) {
   if (fs.readFileSync(one).equals(fs.readFileSync(other))) return null;
-  const a = pixels(one), b = pixels(other);
+  const a = board ? asOnBoard(pixels(one)) : pixels(one), b = pixels(other);
   if (a.w !== b.w || a.h !== b.h) return `${a.w}x${a.h} and ${b.w}x${b.h}`;
   let count = 0, left = a.w, top = a.h, right = 0, bottom = 0;
   for (let i = 0; i < a.w * a.h; i++) {
@@ -189,14 +203,14 @@ function difference(one, other) {
   return count ? `${count} pixels, between ${left},${top} and ${right},${bottom}` : null;
 }
 
-function compare(one, other) {
+function compare(one, other, board) {
   const list = (folder) => fs.readdirSync(folder).filter((f) => f.endsWith('.png'));
-  const all = [...new Set([...list(one), ...list(other)])].sort();
+  const all = [...new Set([...(board ? [] : list(one)), ...list(other)])].sort();
   let wrong = 0;
   for (const name of all) {
     const files = [one, other].map((folder) => path.join(folder, name));
     const missing = files.find((f) => !fs.existsSync(f));
-    const why = missing ? 'only in one of them' : difference(...files);
+    const why = missing ? 'only in one of them' : difference(...files, board);
     if (why) { wrong++; console.log(`  ${name}: ${why}`); }
   }
   if (!all.length) throw new Error('there are no pictures');
@@ -206,6 +220,7 @@ function compare(one, other) {
 
 (async () => {
   if (what === 'compare' && args.length === 2) return compare(...args);
+  if (what === 'compare' && args.length === 3 && args[2] === '--board') return compare(args[0], args[1], true);
   if (what !== 'windows' && what !== 'web') {
     console.error('node tests/game/pictures.js windows | web | compare <folder> <folder>');
     return 2;
