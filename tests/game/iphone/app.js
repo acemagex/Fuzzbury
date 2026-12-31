@@ -22,10 +22,9 @@
 // app that says nothing at its third start, only the system's line at its fifth, and is gone after it at its seventh.
 'use strict';
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { room, silence, fault, verdict } = require('./machine.js');
+const { room, silence, fault, verdict, reports } = require('./machine.js');
 
 const [system = 'stand-in', most] = process.argv.slice(2);
 const rehearsal = system === 'stand-in';
@@ -454,23 +453,8 @@ async function play(what) {
   return played;
 }
 
-// Why the system says that the game ended, from its report. SIGTERM_TIMEOUT is no crash: the simulator was shut down, and
-// on a slow Mac the game was still busy with a picture. Whatever the system ends goes with SIGKILL; the rest are crashes.
-function whyEnded(report) {
-  try {
-    const { captureTime, exception = {}, termination = {} } = JSON.parse(report.slice(report.indexOf('\n') + 1));
-    return { crashed: Boolean(exception.signal) && exception.signal !== 'SIGKILL', why: [captureTime, exception.type, exception.signal, termination.indicator].filter(Boolean).join(', ') };
-  } catch (e) { return { crashed: false, why: 'a report that reads differently: ' + e.message }; }
-}
-
 function finish() {
-  const crashes = path.join(os.homedir(), 'Library', 'Logs', 'DiagnosticReports');
-  for (const f of !rehearsal && fs.existsSync(crashes) ? fs.readdirSync(crashes) : []) {
-    if (!/^Fuzzbury.*\.ips$/.test(f)) continue;
-    fs.copyFileSync(path.join(crashes, f), path.join(folder, f));
-    const { crashed, why } = whyEnded(fs.readFileSync(path.join(crashes, f), 'utf8'));
-    say(crashed ? `WRONG  it crashed (${blame()}):` : 'the system ended it:', f, why);
-  }
+  for (const { file, crashed, why } of reports(folder, /^Fuzzbury/)) say(crashed ? `WRONG  it crashed (${blame()}):` : 'the system ended it:', file, why);
   const wrong = verdict_line();
   fs.writeFileSync(path.join(folder, 'result.txt'), written.join('\n') + '\n');
   process.exit(wrong ? 1 : 0);

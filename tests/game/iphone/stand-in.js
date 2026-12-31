@@ -100,6 +100,7 @@ module.exports = async (folder) => {
     turn: async (side) => { turned = side; await shape(); },
     home: async () => {},
     tree: async () => 'nothing to tell',
+    web_log: async () => 'the stand-in keeps none',
     picture: async (file) => fs.writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')),
     kill,
     listen: async () => { said = []; return async () => said; },

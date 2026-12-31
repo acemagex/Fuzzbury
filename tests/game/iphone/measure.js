@@ -18,7 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const host = require('../../engine/web/host.js');
-const { room, silence, fault, verdict } = require('./machine.js');
+const { room, silence, fault, verdict, reports } = require('./machine.js');
 
 const args = process.argv.slice(2);
 const name = args.shift() || 'stand-in', stand_in = name === 'stand-in';
@@ -46,6 +46,7 @@ const loads = []; // each time a page was loaded: { load, at, notes }
 const hungry = {}; // a page that waits for its next order
 let orders = 0;
 let asked = []; // the files that the browser fetched
+const fetched = []; // the same, each with its time
 const scripts = [path.join(root, 'tests', 'engine', 'web', 'listen.js'), path.join(__dirname, 'report.js')]
   .map((f) => `<script>${fs.readFileSync(f, 'utf8')}</script>`).join('');
 const extra = {
@@ -74,6 +75,7 @@ const extra = {
       return true;
     }
     asked.push(ask.url);
+    fetched.push({ at: Date.now(), url: ask.url });
     return false;
   },
 };
@@ -115,19 +117,40 @@ async function begin(open_it) {
     await wait(3000);
   }
 }
+// How far each page since then has come, by its own clock, and what the host was asked for meanwhile.
+const steps = (one) => one.notes.filter((n) => n[1] === 'step').map((n) => n[2]);
+const has_home = (one) => one.notes.some((n) => n[1] === 'log' && n[2].startsWith('[home]'));
+const at_storage = (one) => !has_home(one) && steps(one).some((what) => what.startsWith('storage'));
+function story(before) {
+  const from = loads[before] ? loads[before].at - 3000 : 0;
+  return loads.slice(before).map((l) => `\n          load ${loads.indexOf(l) + 1}, first heard ${((l.at - from) / 1000).toFixed(1)} s: `
+    + l.notes.filter((n) => ['open', 'step', 'life', 'log', 'error'].includes(n[1])).slice(0, 40).map((n) => `${n[0]} ${n[1] === 'open' ? 'first line' : n[2]}`).join(' | ')).join('')
+    + '\n          the host was asked for: ' + (fetched.filter((f) => f.at >= from).map((f) => `${((f.at - from) / 1000).toFixed(1)} s ${f.url}`).join(', ') || 'nothing');
+}
+// What the system itself says about its browser in the last minutes, for whoever reads it later.
+const system_log = async (what) => { try { fs.writeFileSync(path.join(folder, `log-${what}.txt`), await phone.web_log()); } catch (e) { say('no log of the system:', e.message.slice(0, 300)); } };
 // Waits for a page to be loaded anew, and for the game in it to be ready.
 async function fresh(before, seconds) {
   page = await until('the page opens', seconds, () => front(before));
   return ready(before, seconds);
 }
-// The browser can throw a page away and load it anew by itself, so the newest one counts. That is the machine's doing as
-// long as the game in it hadn't begun. A page in another tab says that it is hidden; one that was thrown away says nothing.
+// The browser can throw a page away and load it anew by itself, so the newest one counts. That is the machine's doing only
+// if the page hadn't come to the storage yet: a start that stands there may mean a player who doesn't get to the pet.
+// A page in another tab says that it is hidden; one that was thrown away says nothing.
 async function ready(before, seconds) {
-  const found = await until('the game is ready', seconds, () => { page = front(before) || page; return printed('[ready]')[0]; });
+  let found;
+  try {
+    found = await until('the game is ready', seconds, () => { page = front(before) || page; return printed('[ready]')[0]; });
+  } catch (e) {
+    say('how far it came:', story(before));
+    await system_log('not-ready-' + before);
+    throw at_storage(page) ? fault('game', e.message + ', it stood at the storage') : e;
+  }
   for (const one of loads.slice(before, loads.indexOf(page))) {
     if (about(one).hidden || life(one, 'hidden') || life(one, 'pagehide')) continue;
-    if (one.notes.some((n) => n[1] === 'log')) must(false, 'the browser threw the page away after the game in it had begun. Its last words:', one.notes.slice(-3).map((n) => n[2]).join(' '));
-    else hung('the browser threw a page away before the game in it had begun, and loaded it anew by itself');
+    if (at_storage(one) || one.notes.some((n) => n[1] === 'log')) must(false, 'the browser threw the page away', at_storage(one) ? 'while it stood at the storage:' : 'after the game in it had begun:', story(before));
+    else hung('the browser threw a page away before it had come to the storage, and loaded it anew by itself:', story(before));
+    await system_log('thrown-away-' + before);
   }
   return found;
 }
@@ -374,10 +397,14 @@ const parts = {
       }
       home.deeds = there;
     }
+    // The storage hangs at the start and then lets go: the page waits and gets in by itself.
+    await open(url('?later=12&held=8'));
+    must(known() === '[home] fine' && newest(await stored()) === home.deeds, 'a storage that hangs until the page is 8 seconds old: ready after', s(printed('[ready]')[0][0]) + ',', known());
     const before = await begin(() => phone.open(url('?held')));
     page = await until('the page opens', 40, () => front(before));
     await wait(2000);
     say('a page that reads for ever:', known() || 'no home yet', '|', await run(NOTE));
+    must(at_storage(page), 'and it says where it stands:', steps(page).pop());
     say('another one in its tab:', await go('location.href = "/?later=12&next"'), known());
     must(known() === '[home] fine', 'gets in');
     await deed('pet', home);
@@ -456,11 +483,14 @@ const parts = {
     await looks('and upright again:');
     await picture('11-app-upright-again');
 
+    // The system ends an app whenever it needs the room, so this is every player's day.
     const kept = await stored();
-    say('ended,', await phone.kill(), 'programs');
-    await wait(3000);
-    await start('its second start');
-    must(known() === '[home] fine' && same(await stored(), kept), 'the pet is there:', known());
+    for (const which of ['second', 'third', 'fourth']) {
+      say('ended,', await phone.kill(), 'programs');
+      await wait(3000);
+      await start(`its ${which} start`);
+      must(known() === '[home] fine' && same(await stored(), kept), 'the pet is there:', known());
+    }
     await deed('play', app);
     await picture('12-app-after-ending');
 
@@ -482,6 +512,7 @@ function finish() {
   say('errors and warnings that the page itself noticed, in all', loads.length, 'loads:', told.join('') || 'none');
   const moved = loads.flatMap((l) => l.notes.filter((n) => n[1] === 'moved' && (n[2].zoom !== 1 || n[2].scroll.some(Boolean))).map((n) => JSON.stringify(n[2])));
   say('scrolled or zoomed by a finger:', [...new Set(moved)].join(' ') || 'never');
+  for (const { file, why } of reports(folder, /WebKit|^Web|Safari/)) say('the system ended a program of the browser:', file, why);
   const wrong = last();
   fs.writeFileSync(path.join(folder, 'result.txt'), written.join('\n') + '\n');
   fs.writeFileSync(path.join(folder, 'notes.json'), JSON.stringify(loads, null, 1));
@@ -506,6 +537,7 @@ function finish() {
       try { await parts[what](); } catch (e) {
         failed(e);
         await picture('failed-' + what);
+        await system_log('failed-' + what);
         await phone.tree().then((t) => fs.writeFileSync(path.join(folder, `failed-${what}.txt`), t), () => {});
         if (what === 'start') break; // nothing else can work
         if (side !== 'up') await phone.turn(side = 'up').catch(() => {});

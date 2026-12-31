@@ -58,3 +58,4 @@ jobs:
             build/iphone/*.txt
             build/iphone/*.json
             build/iphone/*.log
+            build/iphone/*.ips

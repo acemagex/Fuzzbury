@@ -201,6 +201,8 @@ module.exports = async (name, system, folder, say, hung) => {
     },
     // The numbers of the programs whose line fits. pgrep fails when there is none.
     running: (line) => run(20, 'pgrep', '-f', line).then((all) => all.split('\n').filter(Boolean).map(Number), (e) => { if (e.whose === 'machine') throw e; return []; }),
+    web_log: () => simctl(90, 'spawn', id, 'log', 'show', '--last', '4m', '--style', 'compact', '--predicate',
+      '(subsystem == "com.apple.WebKit" OR process == "Web" OR process == "runningboardd") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "respons" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "reload" OR eventMessage CONTAINS[c] "exit" OR eventMessage CONTAINS[c] "suspend")'),
     // What a phone does when it needs the memory: no goodbye.
     async kill() {
       const ids = await phone.running(SAFARI);

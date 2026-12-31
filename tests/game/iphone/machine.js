@@ -1,7 +1,9 @@
 // GitHub's Macs can be so busy that a program doesn't get its turn for minutes, or never (issue 87). What measure.js and
 // app.js do about that: how long they wait, when they start something once again, and whose fault a problem was.
 'use strict';
+const fs = require('fs');
 const os = require('os');
+const path = require('path');
 
 const on_mac = process.platform === 'darwin';
 const load = () => (on_mac ? 'load ' + os.loadavg().map((n) => n.toFixed(0)).join('/') + ` on ${os.cpus().length} cores` : 'no load measured');
@@ -42,6 +44,24 @@ function verdict(say) {
   };
 }
 
+// Why the system says that a program ended, from its report. SIGTERM_TIMEOUT is no crash: the simulator was shut down, and
+// on a slow Mac the game was still busy with a picture. Whatever the system ends goes with SIGKILL; the rest are crashes.
+function why_ended(report) {
+  try {
+    const { captureTime, exception = {}, termination = {} } = JSON.parse(report.slice(report.indexOf('\n') + 1));
+    return { crashed: Boolean(exception.signal) && exception.signal !== 'SIGKILL', why: [captureTime, exception.type, exception.signal, termination.indicator].filter(Boolean).join(', ') };
+  } catch (e) { return { crashed: false, why: 'a report that reads differently: ' + e.message }; }
+}
+// The reports about programs with such a name. They are copied into `folder`.
+function reports(folder, which) {
+  const from = path.join(os.homedir(), 'Library', 'Logs', 'DiagnosticReports');
+  if (!on_mac || !fs.existsSync(from)) return [];
+  return fs.readdirSync(from).filter((f) => f.endsWith('.ips') && which.test(f)).map((file) => {
+    fs.copyFileSync(path.join(from, file), path.join(folder, file));
+    return { file, ...why_ended(fs.readFileSync(path.join(from, file), 'utf8')) };
+  });
+}
+
 // For the stand-ins, so that a rehearsal can hang too: HANGS="silent:2 stuck:5" is trouble with the second and the fifth
 // start. Each stand-in says which kinds it knows.
 function hangs() {
@@ -50,4 +70,4 @@ function hangs() {
   return () => all[++n];
 }
 
-module.exports = { load, room, silence, fault, verdict, hangs };
+module.exports = { load, room, silence, fault, verdict, reports, hangs };
